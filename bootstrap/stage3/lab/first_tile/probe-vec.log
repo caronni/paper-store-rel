@@ -1,0 +1,85 @@
+[vec] scratch/typed-11-08/stage3p1-600dpi-vec.pgm: 5104 x 7016, trial pitch 2.709 px
+[vec] edge estimate: 27.00997312253386
+[vec] 1. the lock at the nine seeds
+  seed (0.5,0.5) px (3508,2552): sweep best at +0.5 deg: variance 52720, phase (+0.21, -0.32) cell, best/worst 1.15  -> REFUSED (ratio <= 1.2)
+  seed (0.35,0.5) px (2456,2552): sweep best at +0.0 deg: variance 52010, phase (+0.35, -0.26) cell, best/worst 1.26
+  seed (0.35,0.5) px (2456,2552): rings (radius, points) [(4, 8), (8, 7), (16, 7), (32, 7), (64, 5), (128, 6), (256, 5), (512, 6), (1024, 1), (2048, 0)]; 53 points, 47 within 0.3 cell; fit |si| 2.7072 |sj| 2.6942 px (-0.07%, -0.55% of trial), angle -0.14 deg, cos(si,sj) 0.0015 -> LATTICE
+  seed (0.65,0.5) px (4560,2552): sweep best at +1.0 deg: variance 52694, phase (-0.03, -0.50) cell, best/worst 1.15  -> REFUSED (ratio <= 1.2)
+  seed (0.5,0.3) px (3508,1531): sweep best at +0.0 deg: variance 51143, phase (-0.44, -0.32) cell, best/worst 1.24
+  seed (0.5,0.3) px (3508,1531): rings (radius, points) [(4, 7), (8, 7), (16, 8), (32, 6), (64, 6), (128, 5), (256, 2), (512, 5), (1024, 3), (2048, 0)]; 50 points, 48 within 0.3 cell; fit |si| 2.7121 |sj| 2.7111 px (+0.11%, +0.08% of trial), angle -0.07 deg, cos(si,sj) 0.0003 -> LATTICE
+  seed (0.5,0.7) px (3508,3573): sweep best at -0.5 deg: variance 49418, phase (-0.52, -0.23) cell, best/worst 1.24
+  seed (0.5,0.7) px (3508,3573): rings (radius, points) [(4, 8), (8, 5), (16, 6), (32, 8), (64, 7), (128, 5), (256, 6), (512, 6), (1024, 2), (2048, 0)]; 54 points, 53 within 0.3 cell; fit |si| 2.7193 |sj| 2.7116 px (+0.38%, +0.10% of trial), angle -0.01 deg, cos(si,sj) 0.0010 -> LATTICE
+  seed (0.3,0.3) px (2105,1531): sweep best at -0.5 deg: variance 49363, phase (+0.13, -0.28) cell, best/worst 1.23
+  seed (0.3,0.3) px (2105,1531): rings (radius, points) [(4, 8), (8, 7), (16, 7), (32, 8), (64, 5), (128, 5), (256, 4), (512, 6), (1024, 4), (2048, 0)]; 55 points, 53 within 0.3 cell; fit |si| 2.6924 |sj| 2.7170 px (-0.61%, +0.30% of trial), angle -0.13 deg, cos(si,sj) 0.0022 -> LATTICE
+  seed (0.7,0.7) px (4911,3573): sweep best at +1.0 deg: variance 49670, phase (+0.16, -0.38) cell, best/worst 1.17  -> REFUSED (ratio <= 1.2)
+  seed (0.3,0.7) px (2105,3573): sweep best at +0.5 deg: variance 59246, phase (-0.35, -0.01) cell, best/worst 1.15  -> REFUSED (ratio <= 1.2)
+  seed (0.7,0.3) px (4911,1531): sweep best at -1.0 deg: variance 47094, phase (+0.26, +0.35) cell, best/worst 1.16  -> REFUSED (ratio <= 1.2)
+[vec] 4 lattices of 9 seeds, 27 s
+[vec] 2. first_tile blocks on lattice 0 (seed (0.35,0.5)): origin (2456.4,2551.4), |si| 2.7072 |sj| 2.6942, aperture 2 px step 1
+   block (-96,-96): thr 502, ink 0.60; pad-exact candidates 1071 of 65536; ORACLE best: 10 of 100 wrong at rot 2 R 56 C 52 -> page 0 tile (23, 11); of the 23 bits first_tile needs exact, 4 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 11):10, p0(22, 10):17, p0(22, 11):17, p1(4, 1):22, p1(15, 18):22, p0(9, 7):23, p0(28, 9):23, p0(5, 5):24, p0(8, 15):24, p1(26, 14):24, p0(8, 6):25, p0(9, 13):25
+      first_tile itself: None
+   block (-300,-96): thr 498, ink 0.58; pad-exact candidates 1128 of 65536; ORACLE best: 22 of 100 wrong at rot 1 R 14 C 83 -> page 0 tile (6, 19); of the 23 bits first_tile needs exact, 2 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(6, 19):22, p0(31, 5):22, p0(20, 14):23, p0(26, 11):23, p0(10, 13):24, p0(6, 0):24, p0(18, 21):24, p0(0, 16):25, p1(4, 4):25, p0(8, 10):25, p1(4, 13):25, p1(32, 11):25
+      first_tile itself: None
+   block (+108,-96): thr 503, ink 0.59; pad-exact candidates 1141 of 65536; ORACLE best: 8 of 100 wrong at rot 2 R 45 C 52 -> page 0 tile (20, 11); of the 23 bits first_tile needs exact, 3 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(20, 11):8, p0(20, 10):13, p0(19, 10):15, p1(14, 15):22, p1(16, 14):22, p1(33, 5):23, p0(0, 1):24, p0(33, 15):24, p1(31, 21):24, p0(34, 11):24, p0(22, 5):25, p1(5, 5):25
+      first_tile itself: None
+   block (-96,-300): thr 504, ink 0.59; pad-exact candidates 1124 of 65536; ORACLE best: 10 of 100 wrong at rot 2 R 56 C 63 -> page 0 tile (23, 14); of the 23 bits first_tile needs exact, 5 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 14):10, p0(23, 13):11, p0(22, 14):12, p0(22, 13):15, p1(7, 13):21, p0(30, 14):22, p1(5, 10):24, p0(6, 10):25, p0(8, 1):25, p0(8, 6):25, p1(0, 11):25, p1(2, 3):25
+      first_tile itself: None
+   block (-96,+108): thr 501, ink 0.59; pad-exact candidates 1084 of 65536; ORACLE best: 9 of 100 wrong at rot 2 R 56 C 41 -> page 0 tile (23, 8); of the 23 bits first_tile needs exact, 5 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 8):9, p0(22, 8):19, p0(4, 23):23, p0(13, 9):23, p0(24, 21):24, p1(32, 14):24, p0(22, 7):24, p1(16, 15):24, p1(28, 13):24, p0(11, 15):24, p1(30, 6):24, p0(16, 23):25
+      first_tile itself: None
+   block (-500,-96): thr 504, ink 0.59; pad-exact candidates 1202 of 65536; ORACLE best: 7 of 100 wrong at rot 2 R 12 C 52 -> page 0 tile (30, 11); of the 23 bits first_tile needs exact, 2 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(30, 11):7, p0(29, 11):11, p0(29, 10):15, p0(30, 10):22, p1(6, 13):22, p1(26, 12):23, p0(8, 6):23, p0(22, 18):24, p0(22, 22):24, p0(17, 1):25, p0(18, 7):25, p0(22, 20):25
+      first_tile itself: None
+   block (+308,-96): thr 497, ink 0.59; pad-exact candidates 1128 of 65536; ORACLE best: 22 of 100 wrong at rot 2 R 2 C 23 -> page 0 tile (18, 23); of the 23 bits first_tile needs exact, 6 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(17, 10):22, p0(16, 10):22, p0(18, 23):22, p0(26, 16):23, p1(18, 20):23, p0(34, 15):24, p1(14, 15):24, p0(16, 11):24, p0(17, 11):24, p0(2, 7):25, p1(4, 1):25, p1(33, 17):25
+      first_tile itself: None
+   block (-96,-500): thr 503, ink 0.59; pad-exact candidates 1036 of 65536; ORACLE best: 12 of 100 wrong at rot 2 R 56 C 70 -> page 0 tile (23, 17); of the 23 bits first_tile needs exact, 3 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 17):12, p0(22, 17):20, p0(11, 13):24, p0(23, 18):24, p0(31, 0):24, p0(10, 17):25, p0(12, 5):25, p0(22, 21):25, p1(7, 13):25, p0(2, 10):25, p0(8, 10):25, p0(17, 17):25
+      first_tile itself: None
+   block (-96,+308): thr 495, ink 0.59; pad-exact candidates 1084 of 65536; ORACLE best: 18 of 100 wrong at rot 2 R 56 C 34 -> page 0 tile (23, 5); of the 23 bits first_tile needs exact, 2 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 5):18, p0(22, 5):19, p0(6, 1):22, p0(9, 3):22, p1(21, 5):22, p0(28, 7):23, p1(13, 9):23, p1(15, 23):23, p0(18, 6):23, p0(1, 19):24, p0(25, 4):24, p0(23, 4):24
+      first_tile itself: None
+[vec] 3. from the oracle's best tile (err 7, block (-500,-96), rot 2, R 12, C 52, counter 731):
+   place() on that tile: net 0.25: residual (+0.062, +0.000) cell, 6 of 100 sites wrong (gate 20), paper-ink 414
+   place_page walk: 840 of 840 tiles placed in 3 s
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+   decode_tile on the first 16 placed: 16 certified, 1 s
+[vec] done, 35 s

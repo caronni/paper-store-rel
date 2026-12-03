@@ -13,8 +13,9 @@ from analyzer.types import (BAND_DEAD, BAND_LIVE, BAND_MARGINAL,
                             BAND_UNCLASSIFIED)
 
 from ._analyzer_fixtures import (FRAGMENT_TX, RESIDUE_WITHHELD,
-                                 fossil_i_inputs, fragment_run, needs_sim,
-                                 residue_census, residue_run)
+                                 emitted_inputs, emitted_volume,
+                                 fragment_run, needs_sim, residue_census,
+                                 residue_run)
 
 
 # ------------------------------------------------------------- synthetic
@@ -225,20 +226,21 @@ def test_the_census_columns_are_the_ones_design_section_3_names():
     assert corner.known_cells_in_halo < target.known_cells_in_halo
 
 
-def test_i_own_payload_never_labels_itself():
-    """Sheet I's identity, every tile-stream certified (F3): (26, 18)'s
-    whole Y halo is known, so the counts are the format's own."""
-    run = fossil_i_inputs()
-    known, disc = residue.halo_label_counts(run, 0, 26, 18, "Y")
+def test_own_payload_never_labels_itself():
+    """The emitted 10x10 volume, every tile-stream certified (F3 over F1;
+    sheet I's identity until 2026-11-24): interior (5, 5)'s whole Y halo
+    is known, so the counts are the format's own."""
+    run = emitted_inputs(emitted_volume())
+    known, disc = residue.halo_label_counts(run, 0, 5, 5, "Y")
     bits, mask = residue._projection_page(run, 0)
-    own = residue._own_payload_counts(run, 0, 26, 18, "Y")
+    own = residue._own_payload_counts(run, 0, 5, 5, "Y")
     assert own[0] == 3976, "the tile is certified, so its payload is known"
     assert known == 128 * 128 - 3976
     assert disc + own[1] == int(np.count_nonzero(
-        residue.discriminating_mask(bits[26 * 64 - 32:27 * 64 + 32,
-                                         18 * 64 - 32:19 * 64 + 32],
-                                    mask[26 * 64 - 32:27 * 64 + 32,
-                                         18 * 64 - 32:19 * 64 + 32], "Y")))
+        residue.discriminating_mask(bits[5 * 64 - 32:6 * 64 + 32,
+                                         5 * 64 - 32:6 * 64 + 32],
+                                    mask[5 * 64 - 32:6 * 64 + 32,
+                                         5 * 64 - 32:6 * 64 + 32], "Y")))
 
 
 @needs_sim
@@ -249,10 +251,11 @@ def test_the_census_carries_the_report_rank_without_recomputing_it():
     assert all(row.rank_recomputed is None for row in rows[:10])
 
 
-def test_i_rank_report_equals_the_recomputed_rank():
-    check = residue.rank_check(fossil_i_inputs())
-    assert check["rank_report"] == 5277
-    assert check["rank_recomputed"] == 5277
+def test_rank_report_equals_the_recomputed_rank():
+    """F1's K (sheet I's 5,277 until 2026-11-24, pinned in the close tests)."""
+    check = residue.rank_check(emitted_inputs(emitted_volume()))
+    assert check["rank_report"] == 78
+    assert check["rank_recomputed"] == 78
     assert check["agree"] is True
 
 

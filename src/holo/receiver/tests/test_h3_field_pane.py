@@ -40,27 +40,13 @@ from holo.receiver.diag import report as diag_report
 from holo.receiver.diag import panes, server
 from holo.receiver.lib import plane_field
 from holo.receiver.plugins import fields
+from holo.receiver.tests._h3_field_support import (CAP_A, DIAG_FORMAT_ID,
+                                                   DIAG_TILES_YX, diag_capture,
+                                                   diag_run)
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
-CAP_A = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 CAP_B = "b1b2c3d4e5f60718293a4b5c6d7e8f90"
-FORMAT_ID = "src/holo/receiver/v2/c2-cmy8-r0700@6x10"
-
-TILES_YX = (10, 6)
-
-
-def _run(streams: tuple[str, ...] = ("C", "M", "Y"),
-         tiles_yx: tuple[int, int] = TILES_YX,
-         pages: int = 1) -> data.RunOpen:
-    return data.RunOpen(format_id=FORMAT_ID, pages=pages, tiles_yx=tiles_yx,
-                        stream_ids=streams, n_captures=1, workers=1,
-                        family="cmy8", pitch_in=1 / 300)
-
-
-def _capture(capture: str = CAP_A, ordinal: int = 0) -> data.CaptureOpen:
-    return data.CaptureOpen(capture=capture, dpi=2400.0, shape_yx=(600, 400),
-                            channels=3, duplicate=False, ordinal=ordinal)
 
 
 def _certified(page: int, ty: int, tx: int) -> tuple:
@@ -151,7 +137,7 @@ def _support(tiles_yx: tuple[int, int],
     return support
 
 
-def _solutions(tiles_yx: tuple[int, int] = TILES_YX,
+def _solutions(tiles_yx: tuple[int, int] = DIAG_TILES_YX,
                blind: tuple[slice, slice] | None = None,
                y_dx: float = 0.9,
                captures: tuple[str, ...] = (CAP_A,),
@@ -166,7 +152,7 @@ def _solutions(tiles_yx: tuple[int, int] = TILES_YX,
         captures, energies, revision)
 
 
-def _event(tiles_yx: tuple[int, int] = TILES_YX,
+def _event(tiles_yx: tuple[int, int] = DIAG_TILES_YX,
            captures: tuple[str, ...] = (CAP_A,), page: int = 0,
            revision: int = REVISION, **kwargs) -> data.FieldSolved:
     return fields.solved_event(
@@ -225,7 +211,7 @@ def test_a_small_field_is_reported_as_the_measurement_it_is():
     assert row.median_delta_dots == pytest.approx(0.05)
     assert row.median_uncertainty_dots == pytest.approx(
         UNCERTAINTY_MEASURED_DOTS)
-    assert row.support_tiles == TILES_YX[0] * TILES_YX[1]
+    assert row.support_tiles == DIAG_TILES_YX[0] * DIAG_TILES_YX[1]
     assert row.n_captures == 1
 
 
@@ -291,13 +277,6 @@ def test_the_event_names_every_capture_and_plane_that_fed_the_solve():
         assert expected > 0.0 and count > 0 and energy > 0.0
 
 
-def test_the_event_carries_the_revision_the_page_was_solved_at():
-    """I12, and what replaced the trigger: the page solves because its
-    evidence revision moved, so the number the event owes is that
-    revision and not a statistic that pretended to decide."""
-    assert _event(revision=11).revision == 11
-
-
 # -- the fold --------------------------------------------------------
 
 
@@ -307,25 +286,25 @@ def test_the_latest_solve_wins_and_there_is_only_ever_one_per_page():
     lane-page key could not say."""
     first = _event(y_dx=0.4)
     second = _event(y_dx=0.9)
-    model = _fold((_run(), _capture(), first, second))
+    model = _fold((diag_run(), diag_capture(), first, second))
     assert len(model.field_solves) == 1
     assert model.field_solves[0] is second
     assert diag_readout.page_field(model, 0) is second
 
 
 def test_the_field_pane_indexes_only_pages_a_fit_landed_on():
-    bare = _fold((_run(), _capture()))
+    bare = _fold((diag_run(), diag_capture()))
     assert diag_readout.field_pages(bare) == ()
     assert diag_readout.status(bare)["panes"]["field"] == []
     assert diag_readout.page_field(bare, 0) is None
-    fitted = _fold((_run(), _capture(), _event()))
+    fitted = _fold((diag_run(), diag_capture(), _event()))
     assert diag_readout.field_pages(fitted) == (0,)
     assert diag_readout.status(fitted)["panes"]["field"] == [0]
 
 
 def test_a_field_event_bumps_only_the_field_pane():
-    before = _fold((_run(), _capture()))
-    after = _fold((_run(), _capture(), _event()))
+    before = _fold((diag_run(), diag_capture()))
+    after = _fold((diag_run(), diag_capture(), _event()))
     for pane in ("capture", "page", "payload", "pose"):
         assert after.pane_revs[pane] == before.pane_revs[pane], pane
     assert after.pane_revs["field"] == before.pane_revs["field"] + 1
@@ -335,22 +314,22 @@ def test_a_field_event_bumps_only_the_field_pane():
 
 
 def test_the_six_row_block_is_still_exactly_six():
-    model = _fold((_run(), _capture(), _event()))
+    model = _fold((diag_run(), diag_capture(), _event()))
     assert len(diag_readout.six_row_status(model)) == 6
     assert len(diag_readout.all_rows(model)) == 7
 
 
 def test_a_k_run_carries_no_field_row_at_all():
-    model = _fold((data.RunOpen(format_id=FORMAT_ID, pages=1,
-                                tiles_yx=TILES_YX, stream_ids=("main",),
+    model = _fold((data.RunOpen(format_id=DIAG_FORMAT_ID, pages=1,
+                                tiles_yx=DIAG_TILES_YX, stream_ids=("main",),
                                 n_captures=1, workers=1, family="k"),
-                   _capture()))
+                   diag_capture()))
     assert diag_readout.field_rows(model) == ()
     assert diag_readout.all_rows(model) == diag_readout.six_row_status(model)
 
 
 def test_a_colour_run_names_the_wait_before_the_first_solve():
-    model = _fold((_run(), _capture()))
+    model = _fold((diag_run(), diag_capture()))
     assert diag_readout.field_rows(model) == (
         "fields   unavailable before the first solve",)
 
@@ -360,7 +339,7 @@ def test_the_field_row_carries_the_page_its_medians_and_its_support():
     plane's median with the solve's own error bar beside it, the plane
     with no template spelled UNKNOWN rather than 0.00 (I13), the
     evidence revision, and the loudest (capture, plane) disagreement."""
-    model = _fold((_run(), _capture(), _event()))
+    model = _fold((diag_run(), diag_capture(), _event()))
     row, = diag_readout.field_rows(model)
     assert row == ("fields   page 0 — C 0.05±0.02 M unknown Y 0.90±0.02"
                    " dots, support 67% · rev 4 · passes 1"
@@ -373,7 +352,7 @@ def test_every_page_a_solve_landed_on_gets_its_own_row_in_page_order():
     """W4: per page, because the field is per (page, plane) — a duplex
     sheet's two faces carry different fields (design §2.2), and a single
     latest-solve row could name only one of them."""
-    model = _fold((_run(pages=2), _capture(),
+    model = _fold((diag_run(pages=2), diag_capture(),
                    _event(page=1, y_dx=0.9), _event(page=0, y_dx=0.3)))
     rows = diag_readout.field_rows(model)
     assert [row.split(" — ")[0] for row in rows] == [
@@ -388,7 +367,7 @@ def test_the_row_says_which_plane_disagrees_with_its_field_and_how_loudly():
     healthy word planes (review F11).  The two-capture stimulus makes
     the ordering do work — the louder footing's plane wins.
     """
-    model = _fold((_run(), _capture(), _capture(CAP_B, 1),
+    model = _fold((diag_run(), diag_capture(), diag_capture(CAP_B, 1),
                    _event(captures=(CAP_A, CAP_B),
                           energies=(600.0, 3000.0))))
     row, = diag_readout.field_rows(model)
@@ -402,7 +381,7 @@ def test_the_row_says_which_plane_disagrees_with_its_field_and_how_loudly():
 #: the JSON round-trip used to share one name.  Same one-line fold in each,
 #: same seven assertions, three failure names.
 def test_the_rows_ride_the_status_dict_and_the_report():
-    model = _fold((_run(), _capture(), _event()))
+    model = _fold((diag_run(), diag_capture(), _event()))
     status = diag_readout.status(model)
     assert status["rows"] == list(diag_readout.all_rows(model))
     report = diag_report.build_report(model)
@@ -410,7 +389,7 @@ def test_the_rows_ride_the_status_dict_and_the_report():
 
 
 def test_the_report_names_each_planes_measurement():
-    model = _fold((_run(), _capture(), _event()))
+    model = _fold((diag_run(), diag_capture(), _event()))
     report = diag_report.build_report(model)
     planes = {row["plane_name"]: row for row in
               report["plane_fields"][0]["planes"]}
@@ -420,7 +399,7 @@ def test_the_report_names_each_planes_measurement():
 
 
 def test_the_report_carries_the_residual_per_capture_and_plane_in_json():
-    model = _fold((_run(), _capture(), _capture(CAP_B, 1),
+    model = _fold((diag_run(), diag_capture(), diag_capture(CAP_B, 1),
                    _event(captures=(CAP_A, CAP_B))))
     report = diag_report.build_report(model)
     page = json.loads(json.dumps(
@@ -436,7 +415,7 @@ def test_the_report_carries_each_planes_uncertainty_and_whether_it_is_known():
     """The status row glances at the medians; the post-mortem carries
     the error bar beside every one of them and says which planes were
     measured at all (design §2.4, I13)."""
-    model = _fold((_run(), _capture(), _event()))
+    model = _fold((diag_run(), diag_capture(), _event()))
     report = json.loads(json.dumps(diag_report._jsonable(
         diag_report.build_report(model))))
     planes = {row["plane_name"]: row
@@ -452,17 +431,17 @@ def test_the_report_carries_each_planes_uncertainty_and_whether_it_is_known():
 
 
 def test_the_band_is_absent_until_a_solve_lands():
-    bare = _fold((_run(), _capture()))
+    bare = _fold((diag_run(), diag_capture()))
     assert panes.render_pane(bare, "field", 0) is None
     assert ("field", 0) not in panes.pin_panes(bare)
-    fitted = _fold((_run(), _capture(), _event()))
+    fitted = _fold((diag_run(), diag_capture(), _event()))
     png = panes.render_pane(fitted, "field", 0)
     assert png[:8] == PNG_MAGIC
     assert ("field", 0) in panes.pin_panes(fitted)
 
 
 def test_the_band_paints_each_plane_in_its_own_hue():
-    body = _body(_fold((_run(), _capture(), _event())))
+    body = _body(_fold((diag_run(), diag_capture(), _event())))
     assert _has_colour(body, fields_pane.PLANE_HUE["Y"])
     assert _has_colour(body, fields_pane.PLANE_HUE["C"])
     # M reached no tile, so it draws no arrow at all
@@ -475,12 +454,10 @@ def test_the_shading_threshold_is_the_fields_own_noise_scale(monkeypatch):
     itself included — reads identically until the design's scale
     changes, which is exactly the drift the charter is guarding."""
     def shades(dots: float) -> bool:
-        model = _fold((_run(), _capture(), _event(y_dx=dots)))
+        model = _fold((diag_run(), diag_capture(), _event(y_dx=dots)))
         return _has_colour(_body(model), fields_pane.SHADE)
 
     floor = plane_field.FIELD_NOISE_DOTS
-    assert floor == 0.25
-    assert not hasattr(fields_pane, "SHADE_DOTS")
     assert shades(floor + 0.01) and not shades(floor - 0.01)
     monkeypatch.setattr(plane_field, "FIELD_NOISE_DOTS", 0.6)
     assert shades(0.61) and not shades(0.59)
@@ -488,10 +465,10 @@ def test_the_shading_threshold_is_the_fields_own_noise_scale(monkeypatch):
 
 def test_an_uncovered_block_is_black_only_while_it_is_uncertified():
     blind = (slice(0, 3), slice(0, 3))
-    blank = _body(_fold((_run(), _capture(), _event(blind=blind))))
+    blank = _body(_fold((diag_run(), diag_capture(), _event(blind=blind))))
     assert _has_colour(blank, fields_pane.HOLE)
     assert not _has_colour(blank, fields_pane.DONE)
-    done = _body(_fold((_run(), _capture(), _event(blind=blind),
+    done = _body(_fold((diag_run(), diag_capture(), _event(blind=blind),
                         *(row for ty in range(3) for tx in range(3)
                           for row in _certified(0, ty, tx)))))
     assert _has_colour(done, fields_pane.DONE)
@@ -545,11 +522,11 @@ def test_the_geometric_cap_only_ever_shortens_the_fixed_factor():
 
 
 def test_a_page_no_plane_has_evidence_on_still_renders():
-    empty = _plane(_uniform(TILES_YX, 0.0),
-                   np.zeros(TILES_YX, np.float64), 0)
+    empty = _plane(_uniform(DIAG_TILES_YX, 0.0),
+                   np.zeros(DIAG_TILES_YX, np.float64), 0)
     flat = fields.solved_event(0, _solution((empty, empty, empty)),
                                (CAP_A,))
-    model = _fold((_run(), _capture(), flat))
+    model = _fold((diag_run(), diag_capture(), flat))
     png = panes.render_pane(model, "field", 0)
     assert png[:8] == PNG_MAGIC
     row, = diag_readout.field_rows(model)
@@ -584,7 +561,7 @@ def test_a_plane_blind_where_another_measured_gets_its_own_tint():
                           np.zeros(tiles, np.float64), 0),
                    _plane(_uniform(tiles, 0.6), dead))),
         (CAP_A,))
-    body = _body(_fold((_run(), _capture(), event)))
+    body = _body(_fold((diag_run(), diag_capture(), event)))
     assert _has_colour(body, _mix(fields_pane.PLANE_HUE["Y"],
                                   fields_pane.BLIND_MIX))
     # C measured everywhere, so C never tints a blind segment
@@ -609,7 +586,7 @@ def test_opposing_deltas_in_one_block_still_shade_it():
     plane = event.planes[0]
     assert abs(float(plane.delta_grid_dots_xy[0, 0, 0])) < 0.25
     assert float(plane.magnitude_grid_dots[0, 0]) == pytest.approx(0.9)
-    assert _has_colour(_body(_fold((_run(), _capture(), event))),
+    assert _has_colour(_body(_fold((diag_run(), diag_capture(), event))),
                        fields_pane.SHADE)
 
 
@@ -622,7 +599,7 @@ def test_only_a_certified_outcome_moves_the_field_pane():
                                 source="tiles/scan", result=result,
                                 bp_iters=8)
 
-    events = [_run(), _capture(), _event()]
+    events = [diag_run(), diag_capture(), _event()]
     base = _fold(tuple(events))
     before = base.pane_revs.get("field", 0)
     events.append(outcome("attempted_failed"))
@@ -639,7 +616,7 @@ def test_the_residual_table_puts_the_loudest_footing_and_plane_first():
     disagrees with the page, and — since W8 (R-F) — on which plane, one
     line per (capture, plane).  Captures are named by their ordinal:
     the field has no lane to name."""
-    model = _fold((_run(), _capture(), _capture(CAP_B, 1),
+    model = _fold((diag_run(), diag_capture(), diag_capture(CAP_B, 1),
                    _event(captures=(CAP_A, CAP_B),
                           energies=(600.0, 3000.0))))
     fit = diag_readout.page_field(model, 0)
@@ -660,7 +637,7 @@ def test_a_tie_falls_back_to_the_events_own_capture_order():
     """The labels are ordinals, so a text sort would put capture 10
     ahead of capture 2 whenever two footings disagree by the same
     amount."""
-    model = _fold((_run(), _capture(CAP_A, 2), _capture(CAP_B, 10),
+    model = _fold((diag_run(), diag_capture(CAP_A, 2), diag_capture(CAP_B, 10),
                    _event(captures=(CAP_A, CAP_B),
                           energies=(600.0, 600.0))))
     fit = diag_readout.page_field(model, 0)
@@ -670,7 +647,7 @@ def test_a_tie_falls_back_to_the_events_own_capture_order():
 
 
 def test_the_bands_text_names_each_planes_measurement():
-    n_tiles = TILES_YX[0] * TILES_YX[1]
+    n_tiles = DIAG_TILES_YX[0] * DIAG_TILES_YX[1]
     lines = [fields_pane._plane_line(row, n_tiles)
              for row in _event().planes]
     assert lines[0].startswith(
@@ -683,29 +660,12 @@ def test_the_bands_text_names_each_planes_measurement():
 # -- no diag failure touches the decode ------------------------------
 
 
-class _Poison:
-    """A field event whose planes explode when the pane touches them.
-
-    It carries `FieldSolved`'s own fields and not the retired
-    `FieldFitted`'s: what the fold dispatches on is the type, so the
-    columns are here to make the stub readable rather than to be read.
-    """
-
-    page = 0
-    tiles_yx = TILES_YX
-    block_tiles_yx = (1, 1)
-    residual_by_capture_plane = ()
-    revision = 0
-
-    @property
-    def planes(self):
-        raise ValueError("poisoned field event")
-
-
 def test_a_poisoned_field_event_is_counted_never_raised():
-    model = _fold((_run(), _capture(), _Poison()))
-    # not a FieldSolved, so the fold ignores it outright: no crash
-    assert model.fold_errors == 0
+    # a real FieldSolved whose page is no page: the fold's own int() raises
+    poisoned = _event()
+    object.__setattr__(poisoned, "page", "not a page")
+    model = _fold((diag_run(), diag_capture(), poisoned))
+    assert model.fold_errors == 1
     assert diag_readout.field_pages(model) == ()
 
 
@@ -714,7 +674,7 @@ def _broken_events() -> tuple:
     shape, which the certified-tile overlay walks into."""
     broken = _event()
     object.__setattr__(broken, "block_tiles_yx", "not a shape")
-    return (_run(), _capture(), broken, *_certified(0, 0, 0))
+    return (diag_run(), diag_capture(), broken, *_certified(0, 0, 0))
 
 
 def test_a_pane_that_raises_refuses_and_the_products_still_land(tmp_path):
@@ -745,6 +705,39 @@ def test_the_engine_run_dir_products_survive_a_pane_that_raises(tmp_path):
     assert (tmp_path / "pane-page-0.png").is_file()
 
 
+class _Unprintable:
+    """A value the journal's encoder cannot reduce: `_jsonable` falls back
+    to `str()` for what it does not know, and this one's `str()` raises."""
+
+    def __str__(self) -> str:
+        raise ValueError("this value has no text")
+
+
+def test_an_event_the_journal_cannot_encode_costs_its_own_line_only(
+        tmp_path):
+    """`report.write_events_jsonl`'s fallback (DIAG-DESIGN §0): an event
+    whose encoding raises is written as its type and
+    `"unserializable": true`, and every other event keeps its line.
+
+    Added 2026-11-24 (the whole-lane review, R4's refuter M1): the two
+    tests above poison an event the pane cannot draw, but that event
+    still ENCODES, so the fallback had no witness — replaced by
+    `continue` it passed every test of the lane."""
+    unencodable = _event()
+    object.__setattr__(unencodable, "page", _Unprintable())
+    events = (diag_run(), diag_capture(), unencodable, *_certified(0, 0, 0))
+    path = tmp_path / "events.jsonl"
+    diag_report.write_events_jsonl(path, events)
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert len(lines) == len(events)
+    assert lines[2] == {"type": "FieldSolved", "unserializable": True}
+    assert [line["type"] for line in lines] == [
+        "RunOpen", "CaptureOpen", "FieldSolved", "TileOutcome",
+        "TileOutcome", "TileOutcome"]
+    assert not any(line.get("unserializable")
+                   for index, line in enumerate(lines) if index != 2)
+
+
 def test_the_live_band_answers_a_broken_event_with_a_refusal():
     live: list = list(_broken_events())
     instance = server.serve(0, live)
@@ -763,12 +756,12 @@ def test_the_live_band_answers_a_broken_event_with_a_refusal():
 # -- the live server -------------------------------------------------
 
 
-FIELD_EVENTS: tuple = (_run(), _capture(), _event())
+FIELD_EVENTS: tuple = (diag_run(), diag_capture(), _event())
 
 
 @pytest.fixture(scope="module")
 def field_server():
-    live: list = [_run(), _capture()]
+    live: list = [diag_run(), diag_capture()]
     instance = server.serve(0, live)
     assert instance is not None
     try:

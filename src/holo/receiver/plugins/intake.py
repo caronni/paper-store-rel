@@ -12,7 +12,6 @@ from ..data import (
     IntegrityError,
     Level,
     PlaneRaster,
-    Region,
 )
 from ..format.identity import Family
 from ..lib.decimate import (
@@ -186,12 +185,18 @@ def ingest_capture(
     run_dir: Path,
     ordinal: int = 0,
     dpi_forced: bool = False,
+    capture_id: str | None = None,
 ) -> tuple[Capture, tuple[PlaneRaster, ...], tuple[object, ...]]:
     # The source SHA is the ACQUISITION identity, not just a cache key: a
     # re-encoded, cropped or decimated copy hashes differently but is
     # correlated evidence, and submitting it as a second capture
     # double-counts it (e018/e023b; spec 06 §4).  Only the ladder decimates.
-    capture_id = sha256_file(path)
+    # `capture_id` is that sha256 when the caller has already read the
+    # file for it (`ingest_captures`, which hashes every scan to spot a
+    # duplicate): handed on, so a scan is hashed once (2026-11-27,
+    # MAIN-THREAD 4.2).  A caller that has not hashed it leaves it None.
+    if capture_id is None:
+        capture_id = sha256_file(path)
     native = load_native(path)
     channels = 1 if native.ndim == 2 else 3
     shape_px = (int(native.shape[0]), int(native.shape[1]))
@@ -278,7 +283,7 @@ def ingest_captures(
             continue
         capture, planes, opened = ingest_capture(
             path, dpi, pitch_in, family, run_dir, ordinal=len(captures),
-            dpi_forced=bool(dpi_forced))
+            dpi_forced=bool(dpi_forced), capture_id=capture_id)
         seen[capture_id] = capture
         captures.append(capture)
         rasters.extend(planes)
@@ -307,30 +312,3 @@ def level_extent(level: Level, native_extent: tuple[int, int, int, int],
     if fy1 <= fy0 or fx1 <= fx0:
         return None
     return int(fy0), int(fx0), int(fy1), int(fx1)
-
-
-#: Rung pixel j covers native [j*p/q, (j+1)*p/q); its centre is
-#: (p(2j+1) - q) / 2q, taken in INTEGER arithmetic.  A float here would
-#: make support a function of rounding at exactly the coarse rungs where
-#: the boxes are widest (holo2's footing-frame rule; spec 06 §2.5).
-def level_centres(level: Level, indices: np.ndarray) -> np.ndarray:
-    p, q = level.scale.numerator, level.scale.denominator
-    return (p * (2 * indices + 1) - q) // (2 * q)
-
-
-def region_support_crop(region: Region, level: Level, r0: int, r1: int,
-                        c0: int, c1: int) -> np.ndarray:
-    rows = level_centres(level, np.arange(r0, r1, dtype=np.int64))
-    cols = level_centres(level, np.arange(c0, c1, dtype=np.int64))
-    origin_y, origin_x = region.origin_yx
-    height, width = region.extent_px
-    inside_y = (rows >= origin_y) & (rows < origin_y + height)
-    inside_x = (cols >= origin_x) & (cols < origin_x + width)
-    out = np.zeros((r1 - r0, c1 - c0), bool)
-    if not inside_y.any() or not inside_x.any():
-        return out
-    grid_y = ((rows[inside_y] - origin_y) // region.step_px).astype(np.intp)
-    grid_x = ((cols[inside_x] - origin_x) // region.step_px).astype(np.intp)
-    out[np.ix_(np.flatnonzero(inside_y), np.flatnonzero(inside_x))] = (
-        region.cells[np.ix_(grid_y, grid_x)])
-    return out

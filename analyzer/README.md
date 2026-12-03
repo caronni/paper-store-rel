@@ -23,7 +23,7 @@ two batteries, +156 handed back, and what a capture was worth:
 
 ---
 
-## 1. Footing
+## 1. Basis
 
 Run everything from the repo root, as a module, with the root virtualenv —
 free-threaded CPython 3.14 (`python3.14t`), threads and no processes,
@@ -62,6 +62,27 @@ line (`targets N arms …`) never arrives when you want it.  Progress goes
 to **stderr**, so a log that should hold it needs `2>&1` before the
 `| tee`.
 
+**The command line, one module per command** (2026-11-30).  Each
+subcommand is a module of its own under `analyzer/commands/`, named after
+the command with `-` as `_` (`export-facts` is
+`commands/export_facts.py`).  A command module holds three names:
+`SUMMARY`, the command's one help line, an assigned string so that it
+survives a tree stripped of docstrings; `arguments(item)`, which adds the
+command's flags to its sub-parser; and `run(args)`, the command itself,
+which returns the exit code.  `score` holds a fourth, `EPILOG`, its
+paragraph at the foot of the top `--help`.  `analyzer/cli.py` is the
+dispatcher and nothing else: it imports each command module whose file is
+present, and `--help` lists the commands from their `SUMMARY` lines, so the
+commands a tree offers are the names in its `COMMAND_NAMES` tuple, in that
+order, whose module is present; a new command is a module and its name in
+that tuple.  What the run commands
+share (the common flags, the knob door, the profile and knob merge in
+`_config`, the census and targets helpers) is `commands/_shared.py`.
+`analyzer/subset.py`'s `closure(sources, commands)` gives the files a set
+of commands needs.  The bootstrap's stage 4 ships an analyzer light: the
+closure of `ladder`, `export-facts`, `union-base`, `close` and
+`merge-facts`, cut by `bootstrap/stage4/make_d_ata.py`.
+
 **One analyzer at a time, and never beside a holo3 decode.**  A sheet-H
 pass peaks near 50 GB of resident memory on a 64 GB machine.  Check `ps`
 before launching.
@@ -78,12 +99,18 @@ before launching.
                                                               │          │
                                      union-base ◄─────────────┤          │
                                           │                   │          │
+                                          │                   ▼          │
+   other runs' facts.npz ─────────────────┼──────────►   merge-facts     │
+                                          │                   │          │
                                           ▼                   ▼          ▼
                                    next ladder pass    holo3 --resume   score
 ```
 
 Steps 2.1–2.3 are setup, 2.4–2.6 are the pass, 2.7–2.9 are what you do with
-its harvest.
+its harvest.  `merge-facts` (2.7a, 2026-11-13) needs no pass: it carries the
+certificates of other runs' snapshots of the same volume into the base, a
+run's own `facts.npz` or an `export-facts` output.  Which passes to run in
+which order, from a fresh receiver run to an exhausted volume, is §2.11.
 
 ### 2.1 Mirror the run dir (only if its rasters are remote)
 
@@ -119,10 +146,12 @@ Nothing has to be stripped to run a pass on a current run dir.
 
 What still cannot be read is the other direction.  An ARCHIVED snapshot
 written before the receiver's W2 re-key carries the ten-field per-lane
-`PlaneField`, and `snapshot.read` refuses it with `TypeError:
-PlaneField.__init__() got an unexpected keyword argument 'capture_id'`.
-There is no version stamp either way (`snapshot.py` says so out loud), so
-the refusal arrives as an exception rather than a verdict.
+`PlaneField`, and `snapshot.read` refuses it (since 2026-11-26) with a
+`ValueError` that begins "snapshot PATH: its PlaneField carries ...",
+names the fields this tree's `PlaneField` does not hold and says it
+"was written by an earlier tree and does not load", before any of its
+values is read.  There is no version stamp either way,
+so the refusal names the family, not the tree that wrote it.
 
 The conversion is two commands and no new instrument.  Germano's
 tag-based filter (`util/strip_page_fields.py`, main `efc839e5`,
@@ -170,7 +199,8 @@ every file of the original but the snapshot, carrying its own
 eight sheet-J tests red until this branch merges: main's fixture guard
 catches the pre-W2 `TypeError` and skips on it, and it does not catch the
 `AttributeError` an appended corpus raises under main's per-capture
-reader.
+reader. [2026-11-27: since 2026-11-26 a pre-W2 snapshot raises a
+`ValueError` at `snapshot.read`, not that `TypeError`.]
 
 **The three corpora converted 2026-09-12.**  Each manifest is the recipe
 log — source, format ref, folded census, field revision, observations,
@@ -240,7 +270,7 @@ any other pair:
 
 - **`field`, `field+offset`** — the production field.  Certificate-fed BY
   CONSTRUCTION (every page field is solved from certified templates plus
-  furniture), applied unrotated, and gated on nothing.  Where the
+  pilots), applied unrotated, and gated on nothing.  Where the
   standing field reads exactly zero over every observed cell of the
   footprint, halo included (the per-owner affine is fitted over them —
   review F4), the arm COLLAPSES by name to `committed` / `offset`
@@ -257,7 +287,7 @@ any other pair:
   the analyzer's OWN pooled fit, one per (page, plane) over every lane of
   the page, from word and dust anchors alone.  Certificate-free, so the
   withholding controls ADMIT it; it refuses by name
-  (`field2_reason "no_support"`) outside its furniture coverage, because
+  (`field2_reason "no_support"`) outside its pilot coverage, because
   nothing pulls it to the pose.  Its rules are its OWN since 2026-09-12 —
   the clamp is `field2_kernel.BOUND_DOTS` (2.0 dots, unchanged in value,
   argued on field2's terms and REPORTED when it bites, `clamped_tiles` /
@@ -424,24 +454,25 @@ of 508 on sheet H's.  `--profile` is applied after the other flags and
 records itself in the ledger header as `knobs_from = "profile:<name>"`.
 
 **A killed pass writes NOTHING — the door or nothing.**  `_out_dir(args)` is
-called only after `fp.run` RETURNS (`cli.py`, `_pass`), and the stop door
-writes the ledger, the close and the export through that same path, so a
-pass that is killed rather than stopped leaves no directory at all and its
-certificates are gone.  Measured twice on sheet J: the default battery's
-last line is `2470/2688 done, +39 certified, 2.7 s/key, elapsed 1:50:23` and
-there is no ledger, no close and no export anywhere for it; the all-arms
-battery on the already-closed ten-capture run ended at `350/2740 done, +51
-certified, 22.4 s/key, elapsed 2:10:36` and left only its `-input/`
-directory.  Neither log carries the door's `stop: signal N …` line (further
-down this section), which is how you tell a hard kill from an orderly stop.
-4 h 01 m of work and 90 certificates.  So: stop a long pass with ONE ctrl-C
-and let it linger, never `kill -9`, and never close the terminal it runs in.
+called only after `fp.run` RETURNS (`commands/ladder.py`, `_pass`), and the
+stop door writes the ledger, the close and the export through that same
+path, so a pass that is killed rather than stopped leaves no directory at
+all and its certificates are gone.  Measured twice on sheet J: the default
+battery's last line is `2470/2688 done, +39 certified, 2.7 s/key, elapsed
+1:50:23` and there is no ledger, no close and no export anywhere for it; the
+all-arms battery on the already-closed ten-capture run ended at `350/2740
+done, +51 certified, 22.4 s/key, elapsed 2:10:36` and left only its
+`-input/` directory.  Neither log carries the door's `stop: signal N …` line
+(further down this section), which is how you tell a hard kill from an
+orderly stop.  4 h 01 m of work and 90 certificates.  So: stop a long pass
+with ONE ctrl-C and let it linger, never `kill -9`, and never close the
+terminal it runs in.
 
 **`everything+field2` is RETIRED (2026-09-12, page-field plan A2)**, and
 so are the two `field2c` arms it existed for — the certificate-anchored
 PER-LANE page-field fit, a refit per lane per generation.  The page-field
 design abolishes the lane-keyed field on both sides of the certificate
-door: `field2` is now the pooled furniture fit alone, one per (page,
+door: `field2` is now the pooled pilot fit alone, one per (page,
 plane), and it is in `everything`.  Naming the retired profile exits on
 `KeyError: unknown profile`; the two profiles built on it
 (`everything+patch`, and `everything+patch+pure` through it) are rebased
@@ -488,13 +519,13 @@ becomes the log-odds `log((1−e)/e)` directly, with no PAVA, no context
 correction, no Platt and no refit between the filter and BP.  Since F2
 (2026-09-06) **the tile prices itself**: `e` is the error of the hard
 decision at the threshold under an equal-prior two-Gaussian fit on the
-filter's scores over the tile's OWN cargo cells of that state (the
-keystream makes the cargo's prior 1/2 and 1/2, so the priors are held,
+filter's scores over the tile's OWN data cells of that state (the
+keystream makes the data cells' prior 1/2 and 1/2, so the priors are held,
 not fitted; percentile init, 50 EM steps, no RNG), and the halo's
 held-out error — measured on the two cross-fit halves the filter is
 fitted on, half A's threshold pricing half B and vice versa — is a FLOOR
 under it, never the price (a certified neighbour's cells are easier than
-a dead-band tile's cargo).  The adopted `e` is clamped into [0.01,
+a dead-band tile's data cells).  The adopted `e` is clamped into [0.01,
 0.45].  A cell whose sibling state is unknown is an ERASURE (LLR 0,
 counted); a state whose halo cannot measure a floor takes the pooled
 halo's threshold and floor.  One rule (`sum`), no re-roll, `ctx_mode =
@@ -593,7 +624,7 @@ reason a searching register arm does.)
 | `patch_channels` | `r`, `rgb` | `r` |
 | `patch_features` | `pixels`, `rings` | `pixels` |
 | `patch_shrinkage` | 1e-3, 1e-2, 1e-1 | 1e-2 |
-| `aperture_cells` | 0.5, 0.7, 1.0 | 0.7 (production's box) |
+| `aperture_cells` | 0.5, 0.7, 1.0 | 0.7 (production's box aperture) |
 | `patch_min_labels_per_state`, `patch_min_labels_agnostic` | not a count at all: the tier is admitted when its own out-of-fold error beats the population's majority rate by more than two standard errors, AND its optimism does not exceed the advantage it bought, AND the score its cells would otherwise carry does not beat it by more than the same margin | 200 |
 
 An explicit value still wins (`--knob patch_samples_per_cell=16`), which
@@ -620,7 +651,7 @@ lands unconditionally and is named separately.
 
 | knob | values | ships | what it changes |
 |---|---|---|---|
-| `walk_weighting` | `none`, `cargo` | `none` — −3 alone, and exactly 0 gained / 0 lost over the shipped pair (§5.5) | W1 — the walk's held-out losses are importance-weighted so the halo's histogram over (sibling state, incumbent difficulty) matches the TARGET TILE's own cargo.  The halo's cells are 4.3–4.8× easier than the dead band's three-ink cargo, so the objective was priced on the wrong population — the same defect the pure path had fixed in `583b482` |
+| `walk_weighting` | `none`, `cargo` | `none` — −3 alone, and exactly 0 gained / 0 lost over the shipped pair (§5.5) | W1 — the walk's held-out losses are importance-weighted so the halo's histogram over (sibling state, incumbent difficulty) matches the TARGET TILE's own data cells.  The halo's cells are 4.3–4.8× easier than the dead band's three-ink data cells, so the objective was priced on the wrong population — the same defect the pure path had fixed in `583b482` |
 | `walk_franchise` | `inherit`, `pooled` | **`pooled`** (+4) | W2 — a population whose own search fold cannot carry the vote takes the POOLED (state-agnostic) walk's discovery instead of the module constant.  At halo 16, 674 of 3,186 three-ink populations (21 %) never voted and `auto_choices` recorded the pin as if it were a choice |
 | `walk_direction` | `adopt-if-better`, `nested-richer` | **`nested-richer`** (+6) | W3 — on the NESTED channel axis (`r` is literally `rgb`'s first 144 columns) the richer candidate is adopted unless the leaner one clears the bar.  Channel axis only: window and samples keep ties-to-inherited |
 
@@ -631,7 +662,7 @@ itself) are what make a VOTE countable apart from an INHERITANCE,
 actually fitted at rather than the inherited one, `shrinkage_fitted` is
 the ridge it was actually fitted at, and `auto_detail.loss_population`
 names the population the published losses are the mean over (the halo's
-own labels, or those labels weighted onto the cargo under W1).
+own labels, or those labels weighted onto the data cells under W1).
 
 One change is NOT a knob and lands unconditionally: the REGULARISER left
 the coordinate order and became an inner minimisation under every
@@ -856,14 +887,174 @@ Certificate `source` is spelled `analyzer/<certifying rung>`, e.g.
 string, so the `:` and `@` are safe and the spelling names the rung that
 paid for the bits.
 
-**The caveat that matters:** a resume from the exported snapshot must
-declare the SAME captures the base snapshot's poses were fitted on.  Export
-from the base snapshot of the run you intend to resume, and never pair one
-run's snapshot with another run's ledger.
+**The caveat that matters:** the BASE snapshot must be the run you resume.
+A resume from the exported snapshot must declare the SAME captures the base
+snapshot's poses were fitted on, because its poses bind to its scans.
+Certificates may come from any run of the same volume, by ledger here or by
+snapshot through `merge-facts` (§2.7a): a certificate carries no geometry.
+Corrected 2026-11-13; until then this paragraph said "never pair one run's
+snapshot with another run's ledger", which the code never enforced (it
+accepts such a ledger) and which was wrong for certificates: on 2026-11-13
+another run's mint file was exported onto a base in a trial (3,725 + 1,002 =
+4,727, no refusal), and the result agreed, certificate for certificate, with
+the snapshot route of §2.7a.
 
 Sheet I, measured: 5,880 + 3 = 5,883 certificates, 0 already certified,
 output 227.8 MB, 75 s and 8.6 GB peak (the write's DEFLATE is nearly all of
 it); 4.8 s and 6.6 GB for `--dry-run`.
+
+### 2.7a Merge certificates from other runs (merge-facts)
+
+`merge-facts` writes a NEW snapshot: the base snapshot's facts verbatim
+and in order, with the certificates held in OTHER runs' snapshots of the
+same volume appended.  `export-facts` carries a ledger; this carries a
+snapshot.  Built 2026-11-13 from the lab script that made that day's resume
+file (`scratch/typed-11-11/merge_certificates.py`), for two cases:
+
+- **Other scans of the same sheets.**  On 2026-11-13 one printed volume (7
+  pages of 52 x 36 tiles, C, M, Y) was read by receiver runs on two
+  machines from DIFFERENT scan files.  Each run's certificates are good on
+  the other's scans; its poses are not.
+- **Pages spread over machines.**  Each machine reads its own pages; the
+  merged file holds every page's certificates.  When they already close
+  the volume it verifies at the resume's first close consult, before anything
+  is scheduled (engine.py `run`, the S8 consult of 2026-10-03), unless
+  `--complete` or `--no-close`: the close consult solves when `CloseProgress`
+  reports count readiness per block (`format/close.py`), not when the
+  total reaches K; `--complete` (which §2.8's command passes) defers the
+  decision to the final close consult and `--no-close` only observes.  Such
+  source snapshots share no key by design, so pass `--allow-no-overlap`.
+
+```
+PYTHONPATH=src:. env/bin/python -m analyzer merge-facts \
+    --base scratch/typed-11-11/ladder-p7-reinserted/facts.npz \
+    --from scratch/typed-11-11/m4-ladder-pass2-facts.npz \
+    --format-ref 1i300-cmy8-r0775x0850x0700-p120-v1@52x36 \
+    --max-pages 7 \
+    --out <dir>/facts.npz
+```
+
+**What is carried, and what never is.**  A certificate is (page, ty, tx,
+stream, user bits, source), `data.Certificate`: no geometry and no capture
+id, so it is valid for any scan of the same volume.  Every other family
+except `PlaneField` and `PooledColorCtx` is bound to one scan file by its
+capture id, the sha256 of the file, and a resume that does not declare
+that file stops in the survey fold (`snapshot.py`'s docstring, ruled
+2026-08-30).  `PooledColorCtx` is keyed by (page, ppc) with no capture
+id, but it is a colour context fitted on the source run's own lanes, so it
+stays behind too; `PlaneField` travels only with `--fields`.  So the
+BASE is the run you resume, kept fact for fact, and only it decides which
+scans the resume declares; from each `--from` only the certificates are
+taken, and every other fact is counted by family in the manifest
+(`ignored_by_family`) and left behind.  New certificates go after every
+base fact, sorted by key, with their source strings unchanged (a conflict
+message in the resumed run then names the stage that minted them, e.g.
+`tiles/planek150` or `analyzer/L0`).  A key the union already holds with
+the same bits is skipped and counted.  A certificate on a page with no
+pose yet folds safely (the certificate fold needs the row, not a pose),
+and nothing is lost when the pose comes later: the field collector is born
+by the Placement as well as the Certificate.
+
+**Refused, nothing written:** different bits for one key (the message
+names the key and both sources, as `export-facts` does: both passed a CRC,
+so one is a false accept); a certificate on a page at or beyond
+`--max-pages` (default: the format row's own page bound), on a tile outside
+the row's grid, on a stream the row does not have, or with another bit
+count or dtype than the row's (all taken from the resolved row, never from
+the base, which may hold no certificate); a `--max-pages` above the row's
+own page bound, or a `--format-ref` that does not resolve; a base whose
+own certificates do not fit the row (the `--format-ref` names another
+format); a source snapshot sharing no key without `--allow-no-overlap` (below);
+`--fields-min-support` outside 0..1; an absent base or `--from`; the
+consistency check failing on the union (the fountain check, or the
+metadata solve's `IntegrityError`); an `--out` that exists or is one of
+the inputs.
+
+**Volume identity is the operator's.**  Nothing in a snapshot names its
+volume.  For each source snapshot the manifest reports how many of its keys the
+union already held (`shared_keys`, all with identical bits or the merge
+refused), and a source snapshot that shares NO key with what came before it is
+refused unless `--allow-no-overlap` is given.  Beyond that, the metadata
+equations (every certificate's first user bit is one equation of the
+metadata word) catch a volume of another K once enough equations exist;
+NOTHING catches another payload of
+the same format and the same size below K.  Merge only snapshots you know
+read this volume.
+
+**The exposure a pre-loaded certificate adds.**  A tile-stream certified in
+the snapshot is never decoded again, so a false certificate among the
+merged ones cannot be contradicted during the run.  It surfaces only at the
+close: here as a failed consistency check once the union is over-determined,
+there as an envelope that does not verify.  A merged certificate is trusted
+exactly as much as one the resumed run minted itself.
+
+**`--fields`** (off by default).  The owner's idea, 2026-11-13: carry a
+page's fields "so the receiver has something to start from, but can easily
+improve at the next page field iteration".  A `PlaneField` is keyed by
+(page, plane) only ("the displacement is the printer's, frozen at print
+time", `data.py`).  The rule:
+
+- A page's fields are carried only when the base holds NO field for that
+  page, and all planes of the page come from ONE source snapshot, the first `--from`
+  holding a field for it whose planes all pass `--fields-min-support` (no
+  mixing of a page's planes between runs; a source snapshot whose page is too thin
+  is skipped and the page passes to the next source holding it).
+- Each carried field keeps everything but its ordinal, which becomes 1.
+  The store adopts a field only at a strictly higher ordinal and reports 0
+  for "no field" (`store_folds._adopts`, `store.field_revision`), so a
+  field at 1 is used from the start and gives way to the first own solve
+  past evidence revision 1 that publishes.  A solve publishes only when
+  the page moved (`fields.moved`: a support mask changed, or a shift past
+  `FIELD_NOISE_DOTS`); otherwise the carried field stands at ordinal 1,
+  the solve agreeing with it.  At its original ordinal (1,352 to 2,201 on
+  2026-11-13) it would have outranked the resumed run's own solves for a
+  long time.
+- A carried field lasts in the resumed run's own snapshots only once its
+  page is live.  `snapshot.collect` writes fields for live pages only
+  (`snapshot.py`), and a page turns live when a Placement folds on it
+  (`store_folds.py`; page 0 is live from the start, the store's `{0}`
+  prior).  A carried field on a page the run has not placed yet is
+  dropped from its next RunDone or `--snapshot-every` snapshot; the
+  certificates stay.  The stage-5 base of 2026-11-13 places only page 6,
+  so pages 1 to 5's carried fields would last only until its first
+  snapshot unless the run placed them by then.
+- The fields go into the snapshot's fields slot, after the base's
+  placements, ctx and fields and before its first certificate, pooled ctx
+  or evidence revision, where `snapshot.collect` writes them.
+- Skipped and listed, not refused: a field on a page outside the volume, a
+  page the base has a field for, a page with a plane whose share of tiles
+  with support > 0 is below `--fields-min-support` (the whole page is
+  skipped; default 0.0 carries all, and no default has been measured).
+  Refused: array shapes other than the row's tile grid, a plane the row
+  does not have.  The manifest lists every carried and skipped field with
+  its source snapshot, original ordinal, support share, median uncertainty in dots,
+  `n_observations` and `n_captures`.
+
+Two cautions.  Nothing in the receiver gates on a field's support or
+uncertainty: readers sample where the field says, and a sparse field is
+used as it stands until the run's own solve replaces it.  And a field is
+valid only for the SAME physical sheets in the SAME scan geometry: the
+fields of machine 4's runs on 2026-11-13 were solved on scans with a geometry
+defect the repaired scans no longer have, so carrying them into the run on
+the repaired scans would have started its pages from a registration that
+is not theirs.  That run was resumed without them.
+
+**Measured 2026-11-13** on the stage-5 cmy8 volume (the command above,
+with 64 GB): 4,071 + 3,010 = 7,081 certificates, 403 shared keys
+all with identical bits, 0 conflicts, 9,330 facts out.  The output is
+byte-identical to the lab script's `facts-all-sources.npz` (sha256
+`70a589d9bc9c…`), the file the resumed run started from.  Consistency: K
+23,058, 7,081 symbols, nothing over-determined yet (`checked` False).  The
+source snapshot's other 62,461 facts stayed behind (56,816 windows, 5,419
+placements, 173 seeds, 24 plane fields, 15 revisions, 14 surveys).
+Wall time and peak RSS (`/usr/bin/time -l`): 17.0 s and 2.0 GB for the full
+write and its read-back, 3.0 to 3.6 s and 1.9 GB for `--dry-run`; with
+`--fields` 18.2 s and 2.0 GB written, 3.4 s and 1.9 GB dry.
+With `--fields`: 18 fields carried at ordinal 1 (pages 0 to 5), page 6
+kept from the base (its own fields at ordinal 5,439), page 7 skipped as
+outside `--max-pages 7`.  The carried fields' support shares were 0.62 to
+0.76 on C and M and 0.45 to 0.55 on Y, their median uncertainty 1.72 to
+1.89 dots on C and M and 2.54 to 2.82 dots on Y (the manifest has each).
 
 ### 2.8 Resume production from it
 
@@ -911,6 +1102,32 @@ where the store is consistent:
 
 A signal that lands while the loop waits takes effect at the next completed
 job.
+
+**A resume that placed nothing listed page 0 only, before 2026-11-27.**
+`report.json`'s `pages` are the diag's page selectors
+(`src/holo/receiver/diag/report.py:204`, `readout.py:600`, `648`).  Until
+2026-11-27 they were page 0 and every page on which the run itself
+committed an accepted pose, and only `place` commits one
+(`plugins/place_pass.py:487`).  So a resume whose `place` committed no
+pose listed page 0 alone, though its snapshot carried the placements it
+resumed.  `load_run` keeps only the placed pages the report declares and
+refuses when none is left: "no page carries an accepted placement"
+(`analyzer/inputs.py:376-383`).  On e049's page 7 the resume2 run, truth2
+and truth3 listed page 0 only, their `place` rows with 0 poses
+(`experiments/049-stage5-cmy8-dropped-lines.md` sections 049.17.2 and
+049.17.6).  The owner, 2026-11-27: "currently new logical pages only get
+added at placement. this is a bad trigger for resumes."  Since then the
+selectors are page 0 and every page the run holds a placement or a
+certificate on, a resume's replayed ones included (`readout.py:570-578`,
+`diag/model.py:107-111`, `src/holo/receiver/engine.py:368-378`).  So such
+a resume now lists its pages (inf.: no resume of a real scan has run on
+that tree).  For a run dir written before then the way through is §2.5's
+`union-base` with `--run-dir` a run whose report lists the page and
+`--facts` the refused run's snapshot.  union2 took the resume run's report
+over the resume2 run's facts (machine 5's
+`scratch/e049-phase2/run-p7-2400-union2/union-base.json`).  The union's
+copied report then carries the base run's certified count, not its facts'
+(049.17.6).  `load_run`'s intersection is unchanged.
 
 ### 2.9 Score — offline, after the fact
 
@@ -1094,6 +1311,285 @@ wrong is the invariant every tier has held:
 env/bin/python -m analyzer score --ledger build/analyzer/W8/X1/ledger.jsonl --payload <evidence>/analyzer/H14-pass1/payload.bin --out build/analyzer/W8/X1-score
 ```
 
+### 2.11 The escalation path
+
+The owner's order, 2026-11-25: "what the right analyzer escalation path
+is to achieve maximal results in the shortest possible time with multiple
+runs".  From e040 on the record ran one chain: a cheap pass, a fold, the
+maximal pass, a receiver `--resume --complete`, at times the maximal pass
+again on the receiver's run dir.  "(inf.)" marks an inference or a
+computed figure, not a measurement.  `NNN:lines` cites
+`experiments/NNN-*.md`; W8, J-CONFETTI and HALO-CHANNEL are this folder's
+`W8-2026-09-06.md`, `J-CONFETTI-2026-09-10.md` and
+`HALO-CHANNEL-2026-09-07.md`.  `049.17.N` cites a subsection of
+experiment 049's addendum on page 7 (section 049.17 of
+`experiments/049-stage5-cmy8-dropped-lines.md`); the run files lie on
+machine 5's share, `<volume>/scratch/e049-phase2/` and
+`<volume>/build/analyzer/p7-phase2-*/`.
+
+**Rung 0: the receiver, run to its stop** (`./confetti3.py decode ...
+--diag 8023`, `src/holo/receiver/docs/API.md`).  Its cheap rows earn
+first: on e042's sheet I, scan, union and retry took 3,623 in the first
+90 min, then `tiles.local` 642 for 159,585 cpu-s (042:391-394).  Its run
+dir is the first base (§2.1 if the rasters are remote).
+
+**Rung 1: the cheap pass, once.**  It takes the easy keys so the maximal
+pass has fewer targets.  The lean line:
+
+```analyzer-cmd
+env/bin/python -m analyzer ladder --run-dir <run-dir> --targets residue \
+    --rules sum,best --reroll-only-arms head+offset,subtract+field,subtract+field+offset \
+    --rungs L0,L1,L2,L4 --fixed-point --max-generations 8 --workers 14 --out <dir>/cheap
+```
+
+The recorded lean lines carry no cascade flag (040:374-378, 634-635;
+042:377).  Yet G's ran two generations (040:376-377) and e042's eight
+(042:377), so one was given (inf.).  On G the lean pass took 1,612 of
+1,811 at 1.0 to 1.2 s a key and 21 GB (040:374-378).  On e042 it took 395
+in 35 min (042:377).  The other form is §2.4's plain `everything
+--fixed-point --max-generations 8`: on e049, 3,309 of 13,125 in 13:12:21
+at 38.84 GB (049:776).  No pass compares the two on one state, and none
+runs the maximal pass first against a cheap pass first.  e042's reading
+is one sheet's: the lean pass "is cheap (35 min, +395) and keeps the
+maximal pass's targets down" (042:434-435).
+
+**The hand-back between rungs.**  `export-facts` over the base's snapshot
+and the pass's ledger (§2.7), then `union-base` (§2.5, seconds) or the
+receiver resumed from the export (§2.8), whose run dir is then the base;
+`--complete` on that resume only where the volume can close, since it does
+nothing but run the rows past a close, and a page far from one has none.
+It pays twice.  A folded certificate is a neighbour from the next pass's
+first generation: e040 H's maximal pass ran `open-after` pass 3 on a run
+dir that did not hold pass 3's 158 and minted all 158 again
+(040:644-651).  And the receiver's rows take keys the analyzer cannot: on
+e037 the maximal pass took 0 of the last 4, the resume all 4 by
+`tiles.scan` (037:105-107, 176).  After a maximal pass the resume earned
+little: e040 G 0 in 2.6 cpu-hours (040:402-406), e040 H 1 in 55.9
+cpu-hours (040:632, 654-656), e042 0 in 9 min (042:380), e046 1 in 5,092.5
+cpu-s (046:89), e049 0 (049:859).  Before it, e040 H's receiver runs took
+383, with the 4800s captures added, and 50 (040:627-629), and e049's
+resume 117 (049:850).
+
+**Rung 2: the maximal pass.**
+
+```analyzer-cmd
+env/bin/python -m analyzer ladder --run-dir <union-base> --targets residue \
+    --profile everything+patch+pure --halo-cells C=48,M=48,Y=32 \
+    --rungs L0,L1,L2,L4,L3,L3f,L7,L7c --knob refit_rounds=2 --knob refit_max_evidence=26 \
+    --cover-fraction 0.5 --fixed-point --max-generations 32 --workers 14 --out <dir>/max
+```
+
+Profile, halo, rungs, knobs and cover fraction are e040's verbatim line
+(040:634-638).  The cap of 32 is e046 A4's and e049's (046:90, 049:778).
+e040's line carries no cascade flag and ran eight generations, the default
+cap under `--fixed-point` (`types.py:651`; inf.).  The two refit knobs
+restate the code's defaults (`refit.py:63`, `66`).  e046 A3's line omits
+them and its header shows 2 and 26 (046:88).  e049's lines are recorded
+only in part (049:820-821, 826-827); they ran the same L3f budget either
+way (inf.).  Over the profile the line adds L3f, the wide halo and a cover
+fraction under the ruled 0.9 (`types.py:939-947`, `DESIGN.md:365`).  The
+base is a union base, where `residue` is the open set after every folded
+ledger (§2.5), or the receiver's run dir after a hand-back (e040 G,
+040:384-389).  Then export and the receiver `--resume --complete`.
+
+The wide halo stays in rung 2 on the record's measurement.  At a fixed
+channel set it is neutral-to-harmful, 109 to 104 and 128 to 127, at 4.3 x
+the CPU and +8 GiB (`DESIGN.md:1572-1574`).  The patch profiles run
+`patch_channels=auto` (`types.py:904`), and in that column on H it was
+115 to 127, at 4,849 against 24,628 CPU s (HALO-CHANNEL:45-48, 66).  So
+on the profile as run the wide halo earned 12 more for about 5 x the CPU
+(inf.).  HALO-CHANNEL reads that win as the walk's franchise and bar, to
+lose its edge once the criterion changes land (HALO-CHANNEL:389-397).  No
+pass measured the maximal form at 16/16/32.
+
+Rung 2 departs from the owner's rule on two parts the profile carries:
+`rings+offset` and self-training at 4 rounds (`types.py:939-947`).  On H
+rings were harmful (W8:345-347).  Self-training cost five certificates,
+X1 127 to X2 122, at 1.21 x the CPU (W8:339-341).  Both are composition
+A/Bs on H, and every maximal yield below was minted with both in the
+pass.  The line keeps them because no maximal pass ran without them.
+`--knob patch_selftrain_rounds=0` turns self-training off; the knob lands
+after the profile (`commands/_shared.py`, `_config`; `patchspec.py:127`).
+`rings+offset` leaves only through an `--arms` list that spells the
+profile's arms without it (`commands/_shared.py`, `_config`, its
+explicit-over-profile block).
+
+Measured, against the pass just before it:
+
+- e040 H: 2,195 over 2,564 keys in 39.8 h at 64.95 GB, after lean pass 3's
+  158 (040:630, 639-641).  The patch arms carried about 95 % (040:643-644).
+- e042: 778 of 786 in 1 h 44, after the default battery's 10 in 315 keys
+  and 12 min (042:378-379, 410).
+- e046: 438 in 2,607 s at 11.19 GiB, after A2's 47 (046:87-88).  C's dead
+  band took 205 of 207 (046:263).  Pass order and arm family are
+  "CONFOUNDED" there (046:252).
+- e049: 846 of 874 in 0:56:54 at 12.39 GB, after an `everything` pass's 37
+  of 911 to its fixed point (049:777-778).  Then 8,275 of 8,695 in
+  19:47:58 at 45.67 GB, after 121 of 8,788 (049:779-780).
+- H, the nearest form and not this line: `everything+patch` 200 of 200 in
+  17,458 s (W8:254-267), after the retired `everything+field2`'s 1 and the
+  I6 isolation's 102 (036:67-68).
+- A key: 7.9 s against the default battery's 2.7 on sheet J (§3).  Wall
+  over targets above runs from 3.9 s (e049 page 0) to 56 s (e040 H; inf.).
+
+**Rung 3: the maximal pass again, on the receiver's run dir.**  Rung 2's
+line, `--run-dir` the resumed run.  e046 A4 took 15 more in 613.7 s at
+8.81 GiB (046:90).  e042 I-A4 took 3 in 5 min after a resume that minted
+0 (042:380-381).  e049 took 7 of 420 in 0:46:13, with `--arms
+subtract+offset` added (049:781, 830-831).  It pays even when the resume
+mints nothing.  A pass re-targets a key only on a same-stream neighbour
+or its own tile's other streams (`fixedpoint.py:596-628`).  So a
+neighbouring tile's certificate in another stream wakes nothing within a
+pass, and a fresh pass attacks every open key (042:450-459; open,
+`docs/TODO.md`, the analyzer items).  Run again without a receiver run between, the
+maximal pass took 0 of 4 on e037 (037:105) and 0 on G with a new seed
+(040:401-402).
+
+**Rung 4: the scrape.**  The owner, 2026-11-25: "when you say an arm or
+option is harmful, i think it's only to be used at some point to try and
+eeke out one or two more certs from an otherwise exhausted escalation."
+Much that W8 measured as nothing on sheet H is already in rung 2 by the
+union ruling ("why not all of the above?", `DESIGN.md:918-921`):
+`platt-state`, `L7c`, `rings+offset`, `mixture+offset`, self-training (4
+rounds) and the affine arms (`types.py:939-947`).  On H they earned
+nothing, with rings harmful (W8:345-347).  Self-training cost 5
+(W8:339-341), and affine gave 1 for 1.7 x the CPU (W8:341-342).  On e046
+`patch+affine` alone took 121 of A3's 438 (046:247-248).  What rung 2
+does not carry, one item a pass, each on the resumed run dir with
+`--targets residue`, or `open-after` the last ledger only on a base that
+holds it (fold first):
+
+- The halo `--halo-cells C=16,M=16,Y=32`, the patch profiles' own
+  (`types.py:917`).  On H at `auto` channels the two halos crossed: 16
+  held 3 certificates that 48 did not (HALO-CHANNEL:66-67).  J ran
+  16/16/32 on another sheet (J-CONFETTI:68-69).  On e049's page 7
+  (2026-11-26) it ran as rung 2's line with only the halo changed, after
+  the maximal pass max4 and its fold: base union5, 5,451 certificates; 165
+  targets; 2 generations; 0:10:44 at 8.96 GB.  It added 5: C 1, M 4, Y 0
+  (049.17.2).  The 165 are the keys max4 left open at 48/48/32 (inf.:
+  max4's 167 targets less its 2, 049.17.2).  All five certified in
+  generation 0, four with `patch+affine` (one through the re-roll) and one
+  with `patch+field2+offset` (049.17.4).
+- Rung 2 with `--knob patch_selftrain_rounds=0`, or with `rings+offset`
+  dropped from an `--arms` list: not measured.
+- The pure path alone, §2.4's two-pass form (`--profile pure` or
+  `pure-self`): 38 to 50 against the battery's 122 to 128 on H
+  (W8:351-358).  Rung 2 already re-rolls `pure+committed` and
+  `pure+field2` (`types.py:1033-1035`).
+- The label floors and the aperture named over the auto walk (§2.4's
+  table: `--knob patch_min_labels_per_state=N`, `--knob aperture_cells=X`):
+  nothing on H, the high floors harmful (W8:345-347).
+- A new `--seed`: 0 on G (040:401-402).  e042's 3 under a new seed were,
+  by e042's reading of its ledgers, the re-target gap (042:437-458); the
+  same-seed A/B was not run (042:462-465).
+- `--ctx-mode local5` with plain `everything` only, for label-starved
+  footprints (`DESIGN.md:657-658`), never with a patch arm (below).  On
+  page 7, `--profile everything --ctx-mode local5 --cover-fraction 0.5
+  --fixed-point --max-generations 8` after the halo-16 scrape and its
+  fold: base union6, 5,456 certificates; 160 targets; 1 generation;
+  0:05:54 at 8.65 GB.  It added 0 (049.17.2).
+- The heavy patch filter with a low cover fraction: rung 2's line with
+  `--knob patch_samples_per_cell=16 --knob patch_window_cells=2.0` over
+  the profile's `auto`, `--cover-fraction 0.3` and a cap of 8 (049.17.2,
+  049.17.8).  On page 7 after the local5 scrape and its fold: base union7,
+  5,456 certificates; 160 targets; 2 generations; 0:15:52 at 12.45 GB.  It
+  added 1 C (049.17.2), at `L2:layered@300` on an edge tile (049.17.4),
+  with `patch+affine` (the pass's `mints.jsonl` among the run files on
+  machine 5).  A cover fraction below 0.5 alone is not measured.
+- A higher cap, only when the ledger's `stop_reason` says `cap reached`
+  (§2.4).  e046 A3 stopped at 16 with a key pending; A4 at 32 converged in
+  13 (046:88, 90).
+
+The three page 7 scrapes ran one after another, each on the fold of the
+one before, so they are no A/B on one state (inf.).  Together they added 6
+to max4's 5,451 in 0:32:30 of wall on 18 workers (inf.: 049.17.2).  After
+them the receiver's resume on the harvest (truth3) attempted 134 keys and
+certified 0 in 0:05:35 (049.17.2, 049.17.4).  Rung 2's line on it once
+more (max5: base union9, 5,457 certificates; 159 targets; 1 generation;
+0:14:00 at 11.07 GB) added 0 (049.17.2).
+
+`everything+field2` and the `field2c` arms are retired (`DESIGN.md:924`,
+`types.py:868-876`) and sit in no rung, not even the scrape.
+
+| rung | flags | base and targets | cost | earned in the record | citation |
+|---|---|---|---|---|---|
+| 0 receiver | `decode --diag 8023` | the scans | hours | 4,633 in 4 h 25 (e042) | 042:375 |
+| 1 cheap | the lean line, or `everything` to a fixed point | run dir, `residue` | 1.0 to 1.2 s a key, 21 GB (G) | 1,612 of 1,811 (G), 395 (e042) | 040:374-378; 042:377 |
+| hand-back | `export-facts`, then `union-base` or `--resume --complete` | the export | seconds; a resume hours of cpu | after rung 2, 0 to 4 | 037:107; 042:380; 046:89; 049:859 |
+| 2 maximal | e040's line, `--fixed-point --max-generations 32` | union base, `residue` | 3.9 to 56 s a key; 11.19 GiB (e046) to 64.95 GB (e040 H) | 438 to 8,275; 846 of 874 | 040:639-641; 046:88; 049:778-780 |
+| 3 again | rung 2 on the resumed run dir | run dir, `residue` | 5 to 46 min | 3, 7, 15 | 042:381; 049:781; 046:90 |
+| 4 scrape | one item of the list above | resumed run dir, `residue` | as rung 2; 6 to 16 min a scrape on page 7's 160 to 165 keys | page 7: halo 16 +5, local5 +0, heavy +1; as A/Bs on H -5 to +1, a new seed +0 on G | 049.17.2; W8:339-358; DESIGN.md:1573; 040:401-402 |
+
+**What not to do.**
+
+- A default battery between the cheap and the maximal pass: "not worth its
+  12 min here" (042:435).
+- `--max-generations N` without `--fixed-point` on a tree before R1: one
+  generation, without a word (`APPROACHES-2026-09-06.md:1939-1945`).
+- `--ctx-mode local5` or `page` with any patch-family arm: a worker dies on
+  `UnmixError` and the pass writes nothing (040:453-459); no guard yet
+  (`docs/TODO.md`, the analyzer items).
+- A pass `open-after` a ledger its base does not hold: it mints those keys
+  again, without them as neighbours (040:644-651).  Fold first.
+- A resume from another run's snapshot: the base snapshot is the run you
+  resume (§2.7's caveat); other runs give certificates only (§2.7a).
+- A pass stacked on a base that lacks the earlier passes' ledgers.  Export
+  each ledger onto the previous export (046:87; 049:828-829), then
+  `union-base`, or resume the receiver on the export, whose run dir is then
+  the base (e040 G, e049).
+
+**Not measured about the path.**  Maximal first against cheap first on one
+state.  The maximal form at 16/16/32 against 48/48/32.  The maximal form
+without self-training or `rings+offset`.  Which arm earned what in e049's
+maximal passes (049:1202-1203).  The seed apart from the re-target gap
+(042:462-465).  Rung 3 on a union base against rung 3 on a receiver run
+dir, on one sheet.  Isolation passes on the maximal form (046:529).
+
+The owner's run of 2026-11-25 on e049's page 7 follows rungs 0 to 2: "right
+now we are doing an all-out run after two receiver and an 'everything'
+analyzer pass, and it's gaining quite a bit."  Its numbers and the chain
+after it to 2026-11-26 are in 049.17.2: an `everything` pass, five maximal
+passes, three scrapes and six receiver runs.  Between max2 and the truth
+run the lab's list replaced the detector's lines in the exported facts,
+the windows unplaced and the certificates kept, by a tool that is not on
+main (049.17.1).  On main a lab's list becomes a line list through the
+sawtooth command's list mode
+(`src/holo/receiver/docs/SAWTOOTH-SPLIT-2026-11-26.md` section 6).
+
+**What the maximal passes did on page 7.**  Every tile of the page lies on
+two or three of the lab's row lines and two or three of its column lines
+(049.17.4).  So the record cannot set tiles on a line against tiles off
+every line; it splits them by the count of lines.  By that count no one
+direction holds.  max certified C 1 of 19 targets on r2c2 tiles and 83 of
+201 on r3c3 tiles.  max certified M 30 of 49 on r2c2 tiles and 378 of 552
+on r3c3 tiles.  P3 certified M 91 of 150 r2c2 tiles and 339 of 962 r3c3
+tiles (049.17.4).  The record does not separate the count of lines from a
+tile's place on the page (inf.).  max3 certified C 13 of 17 and 69 of 99,
+M 10 of 16 and 98 of 153 (049.17.4).  Six of the eight mints after max3
+(max4 and the two scrapes that minted) lie on r3c3 tiles (049.17.4;
+inf.).  r3c3 tiles held 29 of the halo-16 scrape's 53 C targets and 55 of
+its 94 M targets (049.17.4).  The record reads tiles, not cells: whether a
+mint's gain came on a tile's thinned cells needs per-cell reads the files
+do not hold (049.17.4).  The chain does show where the receiver was weak.
+On tile columns 10 to 12, where the detector held column lines wrong, P3
+certified C 0, M 0 and Y 45 of their 156 tiles (049.17.3).  On the tiles
+of the detector's wrong columns the first maximal pass under the
+detector's lines certified C 2 of 147, M 44 of 146 and Y 50 of 77 targets
+(049.17.4).  At the injection the
+three columns held C 4, M 46 and Y 127 of 156.  Under the lab's lines the
+truth run certified there C 5, M 12 and Y 13.  max3, the maximal pass on
+the truth run, certified there C 107 of 147, M 66 of 98 and Y 8 of 16.
+max3's targets held a dead C band of 103 rows, and it certified 72 of
+them.  From max4 on no stream's targets hold a dead band.  At the end the
+three columns hold C 117, M 125 and Y 148 of 156 (049.17.3).  The lab's
+list replaced D and S at once, and every placement was dropped and the
+truth run placed 944 windows anew; the record separates none of the three
+(inf.; 049.17.7).  Wall over
+targets on 18 workers (inf.: 049.17.2): the `everything` pass 2.3 s a key;
+the maximal passes 6.3 (max), 5.3 (max2), 5.3 (max3), 5.8 (max4) and 5.3
+(max5); the scrapes 3.9 (halo 16), 2.2 (local5) and 6.0 (heavy).  Peak RSS
+ran 8.65 to 13.60 GB (049.17.2).  The record gives no pass a cpu total.
+
 ---
 
 ## 3. Time and memory
@@ -1113,6 +1609,9 @@ facts, on a 64 GB machine.
 | `close --localize` | 6.4 s | 11.8 GB |
 | `export-facts` (sheet I, full write) | 75 s | 8.6 GB |
 | `export-facts --dry-run` | 4.8 s | 6.6 GB |
+| `merge-facts` (stage-5 cmy8, a 59 MB base and a 144 MB source, full write; machine 1) | 17.0 s | 2.0 GB |
+| `merge-facts --fields` (the same, 18 fields carried) | 18.2 s | 2.0 GB |
+| `merge-facts --dry-run` (with or without `--fields`) | 3.0 to 3.6 s | 1.9 GB |
 | `score`, five H ledgers (18 GB JSON), no run dir | 183 s | 0.52 GB |
 | `score --run-dir --gt-dir --limit 3` | 52 s | 11.9 GB |
 | `emit-plane`, seven captures | 101 s | 18 GB |
@@ -1154,7 +1653,7 @@ more at the point it was killed.  A pass's own `seconds` is **WALL, not
 CPU** — `fixedpoint.py:900` sets it from `time.perf_counter()` over the
 whole pass — and the analyzer records no CPU total anywhere, so it must
 never be added to a receiver run's cpu column; that pass's wall, and the
-estimate of machine 4 CPU behind it, are in `J-CONFETTI-2026-09-10.md` §5.
+estimate of the machine 4 CPU behind it, are in `J-CONFETTI-2026-09-10.md` §5.
 
 ---
 
@@ -1228,7 +1727,7 @@ cost on the select fold), `branches` per state with `branch_fallback`,
 `pure_populations`, `pure_threshold_by_state`, `pure_fallback_states`
 (states the POOLED halo priced — a pool of known-state rows only, and
 never a state that priced no cell), `pure_erased_cells`,
-`pure_unknown_state_cells`, `pure_floor_only_cargo_cells` (cargo cells
+`pure_unknown_state_cells`, `pure_floor_only_cargo_cells` (data cells
 whose state had no self fit at all, not even the tile-pooled one) and
 `pure_self_excluded_cells` (rows the decoder's pseudo labels trained the
 filter on, subtracted from the self population).
@@ -1273,7 +1772,7 @@ nothing anyway.
   the pooled context rebuilt without them, and with the production
   `field` arms REFUSED outright (§2.1b: a page field is certificate-fed
   by construction, so there is no rebuilding it blind; the analyzer's own
-  furniture-fitted `field2` arms stay in).  Leave-one-out,
+  pilot-fitted `field2` arms stay in).  Leave-one-out,
   stratified by source and band, Clopper–Pearson intervals, pre-registered
   bar (≥ 70% recovered in each stratum of ≥ 20 keys).
 - **Stratified holdout** (`--holdout-stratified "Y:tiles/planek150=60,

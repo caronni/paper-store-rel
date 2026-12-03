@@ -80,7 +80,7 @@ from __future__ import annotations
 import functools
 import time
 from dataclasses import dataclass, replace
-from typing import Sequence
+from typing import Mapping, Sequence
 
 import numpy as np
 
@@ -109,7 +109,7 @@ from ..descriptor import (
 )
 from ..format import tile_codec
 from ..format.identity import FormatRow, SiteGeometry
-from ..lib import page_map
+from ..lib import aperture, page_map
 from ..lib import spectral
 from . import calibrate, color_region, local_ctx, tiles
 
@@ -213,10 +213,15 @@ def shift_grid() -> tuple[float, ...]:
 
 @dataclass(frozen=True)
 class LanePlan:
-    """One capture-level's covering windows, read from the store once."""
+    """One capture-level's covering windows, read from the store once.
+
+    `windows` as the prepare captured them (`color_region.placed_window`);
+    the job maps them before it reads them (`mapped_lane`, in `lane_read`
+    and `plane_label.label_rows`; 2026-11-27).
+    """
 
     lane: LaneKey
-    windows: tuple[color_region.RegionWindow, ...]
+    windows: tuple[color_region.WindowSource, ...]
     placements: tuple[Placement, ...]
     region_indices: tuple[int, ...]
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster]
@@ -405,7 +410,8 @@ def choose_offset(mix: spectral.PlaneMix, read: WindowRead,
     field_scored = False
     for at, shift, source in candidates:
         points = offset_points(read.window, cell_dots, at, shift)
-        if not calibrate.points_inside_raster(points, shape):
+        if not calibrate.points_inside_raster(points, shape,
+                                              read.window.pitch_px):
             continue
         values = sample_channels(crops, points)
         loss = heldout_loss_at(mix, read, values, plane, mode)
@@ -422,16 +428,19 @@ def choose_offset(mix: spectral.PlaneMix, read: WindowRead,
 
 
 def raster_margin_px(points_yx: np.ndarray,
-                     raster_shape_yx: tuple[int, int]) -> float:
+                     raster_shape_yx: tuple[int, int],
+                     pitch_px: float) -> float:
     """How far inside the raster the tightest of these points sits.
 
     The ADMISSION ORDERING KEY, in pixels and signed the obvious way:
     negative is exactly `calibrate.points_inside_raster`'s refusal, and
     that call stays the gate.  What this ranks is how much scan a
     candidate still has around it, which is the only thing separating
-    two declared shifts before either has been sampled.
+    two declared shifts before either has been sampled.  So it measures
+    what that refusal tests: the lookup coordinates of the sample points
+    at the read aperture of `pitch_px` (`lib/aperture`).
     """
-    points = np.asarray(points_yx, np.float64)
+    points = aperture.lookup_yx(points_yx, aperture.width_px(pitch_px))
     return float(min(points[:, 0].min(), points[:, 1].min(),
                      raster_shape_yx[0] - 1 - points[:, 0].max(),
                      raster_shape_yx[1] - 1 - points[:, 1].max()))
@@ -454,7 +463,8 @@ def shifted_starts(window: color_region.RegionWindow, cell_dots: int,
     grid = page_map.raster_point_grid(
         offset_points(window, cell_dots, delta, 0.0), window.page_linear,
         offsets, cell_dots)
-    margins = [raster_margin_px(points, raster_shape_yx) for points in grid]
+    margins = [raster_margin_px(points, raster_shape_yx, window.pitch_px)
+               for points in grid]
     order = sorted(range(len(shifts)), key=margins.__getitem__, reverse=True)
     return tuple((delta, shifts[index], SOURCE_FIELD_SHIFT)
                  for index in order)
@@ -491,7 +501,7 @@ def start_candidates(window: color_region.RegionWindow, cell_dots: int,
 def read_window(row: FormatRow, geometry: SiteGeometry,
                 window: color_region.RegionWindow, placement: Placement,
                 region_index: int, planes: Sequence[np.ndarray],
-                cell_dots: int, certificates: dict, memo: dict,
+                cell_dots: int, certificates: Mapping, memo: dict,
                 field: PlaneField | None,
                 plane: int) -> tuple[WindowRead, np.ndarray | None] | None:
     """Nominal read of one window: truth, labels, channel means.
@@ -516,7 +526,7 @@ def read_window(row: FormatRow, geometry: SiteGeometry,
     for at, shift, source in start_candidates(window, cell_dots, delta,
                                               shape):
         points = offset_points(window, cell_dots, at, shift)
-        if calibrate.points_inside_raster(points, shape):
+        if calibrate.points_inside_raster(points, shape, window.pitch_px):
             break
     else:
         return None
@@ -599,7 +609,7 @@ class LaneRead:
 
 
 def plane_reads(row: FormatRow, geometry: SiteGeometry, plan: LanePlan,
-                certificates: dict, plane: int,
+                certificates: Mapping, plane: int,
                 planes: Sequence[np.ndarray], cell_dots: int, memo: dict,
                 label_toner: bool = False,
                 ) -> tuple[spectral.PlaneMix, list[WindowRead]] | None:
@@ -608,6 +618,7 @@ def plane_reads(row: FormatRow, geometry: SiteGeometry, plan: LanePlan,
     `label_toner` is a cmy label stream's toner (`plugins/plane_label`):
     its labels are the plane's bit on proven cells only
     (`stream_labels`) and its offset is chosen on the PROJECT readout.
+    `plan`'s windows are mapped already (`mapped_lane`).
     """
     reads: list[WindowRead] = []
     deltas: list[np.ndarray] = []
@@ -634,9 +645,22 @@ def plane_reads(row: FormatRow, geometry: SiteGeometry, plan: LanePlan,
     return mix, reads
 
 
+def mapped_lane(plans: Sequence[LanePlan]) -> tuple[LanePlan, ...]:
+    """One lane's plans with their windows mapped, each windows tuple
+    once: a label stream's lane is one plan per toner over the same
+    captured windows (`prepare_planek`), mapped once for all of them."""
+    mapped: dict[int, tuple[color_region.RegionWindow, ...]] = {}
+    for plan in plans:
+        if id(plan.windows) not in mapped:
+            mapped[id(plan.windows)] = color_region.windows_of(plan.windows)
+    return tuple(replace(plan, windows=mapped[id(plan.windows)])
+                 for plan in plans)
+
+
 def lane_read(row: FormatRow, geometry: SiteGeometry, plan: LanePlan,
-              certificates: dict, plane: int) -> LaneRead | None:
+              certificates: Mapping, plane: int) -> LaneRead | None:
     """Read one capture-level's windows as a black-and-white page."""
+    (plan,) = mapped_lane((plan,))
     planes = tuple(raster.open() for raster in plan.planes)
     found = plane_reads(row, geometry, plan, certificates, plane, planes,
                         color_region.cell_dots_of(row), {})
@@ -676,7 +700,7 @@ def rows_cut(lane: LaneKey, rows: Sequence[tuple[object, int,
 
 
 def lane_cut(row: FormatRow, geometry: SiteGeometry, plan: LanePlan,
-             certificates: dict, page: int, ty: int, tx: int,
+             certificates: Mapping, page: int, ty: int, tx: int,
              plane: int) -> tiles.TileCut | None:
     """One capture-level's plane-isolated cut of one tile."""
     read = lane_read(row, geometry, plan, certificates, plane)
@@ -710,7 +734,7 @@ def attempt_components(row: FormatRow, geometry: SiteGeometry,
 
 
 def planek_job(row: FormatRow, geometry: SiteGeometry,
-               plans: Sequence[LanePlan], certificates: dict, page: int,
+               plans: Sequence[LanePlan], certificates: Mapping, page: int,
                ty: int, tx: int, stream_id: str, plane: int,
                generations: local_ctx.Generations | None = None,
                ) -> JobResult:
@@ -753,7 +777,7 @@ def lane_plans(store: object, page: int, ty: int, tx: int, ppc: object,
                plane: int) -> tuple[LanePlan, ...]:
     plans: list[LanePlan] = []
     for lane in store.cover_lanes(page, ty, tx, ppc):
-        windows: list[color_region.RegionWindow] = []
+        windows: list[color_region.PlacedWindow] = []
         placements: list[Placement] = []
         region_indices: list[int] = []
         for row_key in local_ctx.covering_color_rows(store, page, ty, tx,
@@ -763,7 +787,7 @@ def lane_plans(store: object, page: int, ty: int, tx: int, ppc: object,
             placement = store.placement(wid)
             if window is None or placement is None:
                 continue
-            windows.append(color_region.region_window(store, wid))
+            windows.append(color_region.placed_window(store, wid))
             placements.append(placement)
             region_indices.append(int(window.region_index))
         if windows:

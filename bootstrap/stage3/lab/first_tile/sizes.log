@@ -1,0 +1,20 @@
+A today (search_today) raw fn bytes 909 {'min': 15690, 'zlib': 7633, 'lzma': 7216, 'cm2': 6275, 's': 1.9}
+B low 11 bits raw fn bytes 972 {'min': 15690, 'zlib': 7634, 'lzma': 7220, 'cm2': 6278, 's': 1.9}
+C chase raw fn bytes 1297 {'min': 15881, 'zlib': 7741, 'lzma': 7332, 'cm2': 6351, 's': 2.0}
+D nine readings raw fn bytes 1923 {'min': 16161, 'zlib': 7843, 'lzma': 7428, 'cm2': 6450, 's': 2.0}
+E bch raw fn bytes 3586 {'min': 16988, 'zlib': 8246, 'lzma': 7796, 'cm2': 6768, 's': 2.2}
+R block lattice (refine) raw fn bytes 1995 {'min': 16288, 'zlib': 7899, 'lzma': 7448, 'cm2': 6492, 's': 2.0}
+R0 origin shift raw fn bytes 1103 {'min': 15805, 'zlib': 7691, 'lzma': 7268, 'cm2': 6325, 's': 1.9}
+Es/Et bch in todays scan raw fn bytes 2680 {'min': 16615, 'zlib': 8059, 'lzma': 7628, 'cm2': 6627, 's': 2.1}
+
+scheme                        raw fns  minified   zlib   lzma    cm2   (deltas against A, the whole module)
+A today (search_today)            909        +0     +0     +0     +0
+B low 11 bits                     972        +0     +1     +4     +3
+C chase                          1297      +191   +108   +116    +76
+D nine readings                  1923      +471   +210   +212   +175
+E bch                            3586     +1298   +613   +580   +493
+R block lattice (refine)         1995      +598   +266   +232   +217
+R0 origin shift                  1103      +115    +58    +52    +50
+Es/Et bch in todays scan         2680      +925   +426   +412   +352
+
+base with A: minified 15690 B, zlib 7633, lzma 7216, cm2 6275 (encode 1.9 s)

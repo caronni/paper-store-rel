@@ -76,7 +76,7 @@ each call site resolves the module attribute at call time, and
    never calls `settle()`, so `CloseProgress.result` stays None, no
    count plan is built and nothing downstream of the gate runs.
 
-NOT PATCHED, deliberately.  `intake.derived_planes` (intake.py:138-140)
+NOT PATCHED, deliberately.  `intake.derived_planes` (intake.py:137-139)
 already returns `(("g", None),)` for a single-channel raster whatever the
 family, and `store.sampling_planes` (store.py:175) returns that single
 plane.  `store._fold_certificate`'s own per-index consistency check

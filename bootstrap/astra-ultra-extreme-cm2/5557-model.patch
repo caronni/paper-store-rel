@@ -1,0 +1,489 @@
+diff --git a/bootstrap/compressor-exploration/harness/cm2lab.py b/bootstrap/compressor-exploration/harness/cm2lab.py
+index e6e72394..20c556d0 100644
+--- a/bootstrap/compressor-exploration/harness/cm2lab.py
++++ b/bootstrap/compressor-exploration/harness/cm2lab.py
+@@ -1,8 +1,8 @@
+-"""cm2lab: exact mirror of the owner's a.py d() (2026-10-20), parametrized.
++"""cm2lab: experimental 5557 mirror for the full source search (2026-11-25).
+ Model per bit: for each order o in ORDERS, counter pair c=[n0,n1] keyed by
+ (h & (256**o-1), u) where h = ALL bytes so far (primer+output) as one int and
+-u = partial byte with leading 1.  Weights p_y = 1 + sum_w c[y] << (w + boost*(c[1-y] < 1))
+-(w = index in the tuple).  Update: c[y] += 1; c[1-y] = upd(c[1-y]) (default min(c, c//4+2)).
++u = partial byte with leading 1.  Weights p_y = 5 + sum_w c[y] << (w + boost*(c[1-y] < 1))
++(w = index in the tuple).  Update: c[y] += 5; c[1-y] = upd(c[1-y]) (default min(c, c//5+7)).
+ Coder: big-int rANS, exact: slot o = x % s, y = o >= p0, x = x//s*p_y + o - p0*y.
+ ideal_bits = sum -log2(p_y/s).  Exact size = x.bit_length().
+ run(data, primer, **params) -> dict(ideal_bytes, exact_bytes, b32_chars, lines64, secs)
+@@ -10,11 +10,11 @@ Every param defaults to a.py's value, so run(data, primer) IS a.py's model."""
+ import math, time
+ 
+ def model(data, primer, orders=(0,1,2,3,4,6,8,12,16), boost=1, upd=None,
+-          shift=None, init=(0,0), tag=False, prior=1, extra=None):
++          shift=None, init=(0,0), tag=False, prior=5, extra=None):
+     """Yields (y, p0, p1) for every DATA bit (primer bits train only).
+-    upd: f(count_other)->new (default min(c, c//4+2)); shift: f(w)->weight shift (default w);
++    upd: f(count_other)->new (default min(c, c//5+7)); shift: f(w)->weight shift (default w);
+     extra: optional f(state)->list of additional (c_pair, shift) inputs (for match/word arms)."""
+-    if upd is None: upd = lambda c: min(c, c // 4 + 2)
++    if upd is None: upd = lambda c: min(c, c // 5 + 7)
+     if shift is None: shift = lambda w: w
+     z = [256 ** o - 1 for o in orders]
+     tg = [256 ** o if tag else 0 for o in orders]
+@@ -30,7 +30,7 @@ def model(data, primer, orders=(0,1,2,3,4,6,8,12,16), boost=1, upd=None,
+             if i >= m:
+                 out.append((y, p[0], p[1]))
+             for c in g:
+-                c[y], c[1 - y] = c[y] + 1, upd(c[1 - y])
++                c[y], c[1 - y] = c[y] + 5, upd(c[1 - y])
+             u = 2 * u + y
+         h = h << 8 | byte
+     return out
+diff --git a/bootstrap/stage1/gen_readable.py b/bootstrap/stage1/gen_readable.py
+index 15c2b2ae..572ab847 100644
+--- a/bootstrap/stage1/gen_readable.py
++++ b/bootstrap/stage1/gen_readable.py
+@@ -77,10 +77,10 @@ per order and bit, keyed by the last 8 * order + bit_in_byte bits of the
+ history together with bit_in_byte: the last `order` bytes and the bits of
+ the current byte so far, with their count -- the contexts the bytes before
+ and the partial byte behind a leading 1 made, so the same counters and the
+-same predictions.  p_y is 1 plus the sum over the orders (index w) of
++same predictions.  In this 5557 model, p_y is 5 plus the sum over the orders (index w) of
+ count_y shifted left by w, by w + 1 when the other count is 0.  After the
+-bit its count goes up by one and the other count is cut to the smaller of
+-itself and a quarter of itself plus 2.  The primer's bits are read, not
++bit its count goes up by 5 and the other count is cut to the smaller of
++itself and a fifth of itself, rounded down, plus 7.  The primer's bits are read, not
+ decoded: they only train the counters.  Two orders whose keys coincide
+ share one pair, updated once for each.""",
+     'Dec:Hist,Len,Pos,Table': 'the primer\'s length in bytes; the history (every bit so far as one integer, 0),\n'
+@@ -95,7 +95,7 @@ share one pair, updated once for each.""",
+                    'boosted when the pair\'s count of the other outcome is 0',
+     'Dec:Sum': 'their sum',
+     'Dec:if': 'a primer bit is read out of its byte; a message bit is decoded out of state',
+-    'Dec:PairU': 'update every pair: the count of the bit seen + 1, the count of the bit not\n'
++    'Dec:PairU': 'update every pair: the count of the bit seen + 5, the count of the bit not\n'
+                  'seen cut.  The decoded bit is a bool (a comparison), and ~ on a bool is\n'
+                  'deprecated since Python 3.12: the other count is indexed without it',
+     'Dec:Hist': 'append the bit to the history (double it, add the bit); the next bit',
+diff --git a/bootstrap/stage1/template.py b/bootstrap/stage1/template.py
+index e579b3f1..7b30f858 100644
+--- a/bootstrap/stage1/template.py
++++ b/bootstrap/stage1/template.py
+@@ -80,10 +80,10 @@ TEMPLATE = """def Dec(State,Primer,Orders=@O@):
+  Len,Hist,Table,Pos=len(Primer),0,{},0
+  while(Bit:=Pos%8)|State:
+   Pairs=[Table.setdefault((Hist&(1<<8*Order+Bit)-1,Bit),[0,0])for Order in Orders]
+-  Weights=[1+sum(Pair[Yc]<<Index+(Pair[~Yc]<1)for(Index,Pair)in enumerate(Pairs))for Yc in[0,1]]
++  Weights=[5+sum(Pair[Yc]<<Index+(Pair[~Yc]<1)for(Index,Pair)in enumerate(Pairs))for Yc in[0,1]]
+   if Len>Pos//8:Y=Primer[Pos//8]>>7-Bit&1
+   else:Sum=sum(Weights);Slot=State%Sum;Y=Slot>=Weights[0];State=State//Sum*Weights[Y]+Slot-Weights[0]*Y
+-  for PairU in Pairs:PairU[Y]+=1;PairU[Y-1]=min(PairU[Y-1]//4+2,PairU[Y-1])
++  for PairU in Pairs:PairU[Y]+=5;PairU[Y-1]=min(PairU[Y-1]//5+7,PairU[Y-1])
+   Hist+=Hist+Y;Pos+=1
+  return Hist.to_bytes(Pos//8)[Len:]
+ Prog=open('a.py').read().strip().encode()
+@@ -310,10 +310,10 @@ CANDIDATES = [
+     ('enum-paren', 'for(q,c)in as for q,c in (inside the weights)',
+      _sub('for(Index,Pair)in', 'for Index,Pair in')),
+     ('yc-tuple', 'for y in[0,1] as for y in(0,1)', _sub('for Yc in[0,1]', 'for Yc in(0,1)')),
+-    ('min-order', 'min(c//4+2,c) as min(c,c//4+2)',
+-     _re(r'min\((PairU\[[^\]]+\])//4\+2,\1\)', r'min(\1,\1//4+2)')),
+-    ('update-swap', 'the counter update with the partner first: c[h-1]=min(...);c[h]+=1',
+-     _re(r'(?m)^(  for PairU in Pairs:)(PairU\[Y\]\+=1);(.*)$', r'\1\3;\2')),
++    ('min-order', 'min(c//5+7,c) as min(c,c//5+7)',
++     _re(r'min\((PairU\[[^\]]+\])//5\+7,\1\)', r'min(\1,\1//5+7)')),
++    ('update-swap', 'the counter update with the partner first: c[h-1]=min(...);c[h]+=5',
++     _re(r'(?m)^(  for PairU in Pairs:)(PairU\[Y\]\+=5);(.*)$', r'\1\3;\2')),
+     ('walrus-swap', 'while(x:=i%8)|y: as while y|(x:=i%8): (the walrus binds either way)',
+      _re(r'while\((Bit:=[^()]*)\)\|State:', r'while State|(\1):')),
+     ('bit-and', 'i%8 as i&7 (the position in the byte)', _sub('Bit:=Pos%8', 'Bit:=Pos&7')),
+diff --git a/bootstrap/stage3/lab/cm2h.c b/bootstrap/stage3/lab/cm2h.c
+index 21c68bb3..57c3c283 100644
+--- a/bootstrap/stage3/lab/cm2h.c
++++ b/bootstrap/stage3/lab/cm2h.c
+@@ -8,31 +8,30 @@
+ #include <math.h>
+ #define KMAX 64
+ #define NOMAX 42
+-typedef struct { uint8_t k[KMAX]; uint8_t len; uint8_t pad; uint16_t u; uint32_t gen; uint32_t c[2]; } E;
++typedef struct { uint8_t k[16]; uint8_t len; uint8_t pad; uint16_t u; uint32_t gen; uint32_t c[2]; } E;
+ typedef struct { uint32_t idx; uint32_t c0, c1; uint32_t fresh; } U;
+-typedef struct { E*T; size_t M; uint32_t gen; int O[NOMAX]; int no;
++typedef struct { E*T; uint8_t*tail; size_t M; uint32_t gen; int O[NOMAX]; int no;
+   uint8_t *hist; long nh, caph;
+   U*ul; size_t nul, capul; int logging; } H;
+ static uint64_t hsh(const uint8_t*k,int len,int u){uint64_t h=1469598103934665603ULL^(uint64_t)u*0x9E3779B97F4A7C15ULL^len;for(int i=0;i<len;i++){h^=k[i];h*=1099511628211ULL;}h^=h>>29;h*=0xbf58476d1ce4e5b9ULL;h^=h>>32;return h;}
+-void cm2_free(H*h){if(!h)return;free(h->T);free(h->hist);free(h->ul);free(h);}
++void cm2_free(H*h){if(!h)return;free(h->T);free(h->tail);free(h->hist);free(h->ul);free(h);}
+ H* cm2_new(long maxbytes,const int*O,int no){
+   if(maxbytes<=0||!O||no<1||no>NOMAX)return NULL;
+-  for(int i=0;i<no;i++)if(O[i]<0||O[i]>KMAX)return NULL;
+-  /* Zero bytes can make every order share one counter for the whole input.
+-     Bound counts and summed boosted weights before allocating or shifting. */
+-  if((uint64_t)maxbytes>UINT32_MAX/(uint64_t)no)return NULL;
+-  uint64_t count=(uint64_t)maxbytes*no, factors=(1ULL<<no)-1;
+-  if(count>(UINT64_MAX-2)/2/factors)return NULL;
+-  if(count>SIZE_MAX/8)return NULL;
++  int long_keys=0;for(int i=0;i<no;i++){if(O[i]<0||O[i]>KMAX)return NULL;if(O[i]>16)long_keys=1;}
++  /* 5557 counts increase by five. Zero bytes can alias every order;
++     128-bit mixing below holds every sum of 42 boosted 32-bit counts. */
++  if((uint64_t)maxbytes>UINT32_MAX/(5ULL*no))return NULL;
++  uint64_t visits=(uint64_t)maxbytes*no;
++  if(visits>SIZE_MAX/8)return NULL;
+   H*h=calloc(1,sizeof(H));if(!h)return NULL;
+   h->M=1024;
+-  while(h->M<count*8){if(h->M>UINT32_MAX/2){cm2_free(h);return NULL;}h->M<<=1;}
+-  if(h->M>SIZE_MAX/sizeof(E)){cm2_free(h);return NULL;}
+-  h->T=calloc(h->M,sizeof(E));h->gen=1;h->no=no;memcpy(h->O,O,no*sizeof(int));
++  while(h->M<visits*8){if(h->M>UINT32_MAX/2){cm2_free(h);return NULL;}h->M<<=1;}
++  if(h->M>SIZE_MAX/sizeof(E)||(long_keys&&h->M>SIZE_MAX/48)){cm2_free(h);return NULL;}
++  h->T=calloc(h->M,sizeof(E));if(long_keys)h->tail=malloc(h->M*48);h->gen=1;h->no=no;memcpy(h->O,O,no*sizeof(int));
+   h->caph=maxbytes;h->hist=malloc(h->caph);h->capul=1<<20;h->ul=malloc(h->capul*sizeof(U));
+-  if(!h->T||!h->hist||!h->ul){cm2_free(h);return NULL;}return h;}
++  if(!h->T||!h->hist||!h->ul||(long_keys&&!h->tail)){cm2_free(h);return NULL;}return h;}
+ static void ulog(H*h,uint32_t idx,uint32_t*c,int fresh){if(!h->logging)return;if(h->nul==h->capul){h->capul*=2;h->ul=realloc(h->ul,h->capul*sizeof(U));}U*x=&h->ul[h->nul++];x->idx=idx;x->c0=c[0];x->c1=c[1];x->fresh=fresh;}
+-static uint32_t* look(H*h,const uint8_t*k,int len,int u,uint32_t*ix){size_t x=hsh(k,len,u)&(h->M-1);for(;;){E*e=&h->T[x];if(e->gen!=h->gen){e->gen=h->gen;e->len=len;e->u=u;memcpy(e->k,k,len);e->c[0]=e->c[1]=0;*ix=x;ulog(h,x,e->c,1);return e->c;}if(e->len==len&&e->u==u&&!memcmp(e->k,k,len)){*ix=x;return e->c;}x=(x+1)&(h->M-1);}}
++static uint32_t* look(H*h,const uint8_t*k,int len,int u,uint32_t*ix){size_t x=hsh(k,len,u)&(h->M-1);for(;;){E*e=&h->T[x];if(e->gen!=h->gen){e->gen=h->gen;e->len=len;e->u=u;memcpy(e->k,k,len<16?len:16);if(len>16)memcpy(h->tail+x*48,k+16,len-16);e->c[0]=e->c[1]=0;*ix=x;ulog(h,x,e->c,1);return e->c;}if(e->len==len&&e->u==u&&(!memcmp(e->k,k,len<16?len:16)&&(len<=16||!memcmp(h->tail+x*48,k+16,len-16)))){*ix=x;return e->c;}x=(x+1)&(h->M-1);}}
+ static double feed(H*h,const uint8_t*D,long nd,int count){
+   double bits=0; int no=h->no;
+   for(long q=0;q<nd;q++){
+@@ -42,11 +41,11 @@ static double feed(H*h,const uint8_t*D,long nd,int count){
+     for(int j=0;j<8;j++){
+       uint32_t*g[NOMAX]; uint32_t ix[NOMAX];
+       for(int w=0;w<no;w++) g[w]=look(h,ks[w],ls[w],u,&ix[w]);
+-      uint64_t p[2];
+-      for(int y=0;y<2;y++){uint64_t s=1;for(int w=0;w<no;w++)s+=(uint64_t)g[w][y]<<(w+(g[w][1-y]<1));p[y]=s;}
++      __uint128_t p[2];
++      for(int y=0;y<2;y++){__uint128_t s=5;for(int w=0;w<no;w++)s+=(__uint128_t)g[w][y]<<(w+(g[w][1-y]<1));p[y]=s;}
+       int y=byte>>(7-j)&1;
+       if(count) bits-=log2((double)p[y]/(double)(p[0]+p[1]));
+-      for(int w=0;w<no;w++){ulog(h,ix[w],g[w],0);uint32_t a=g[w][y],b=g[w][1-y],nb=b/4+2;g[w][y]=a+1;g[w][1-y]=b<nb?b:nb;}
++      for(int w=0;w<no;w++){ulog(h,ix[w],g[w],0);uint32_t a=g[w][y],b=g[w][1-y],nb=b/5+7;g[w][y]=a+5;g[w][1-y]=b<nb?b:nb;}
+       u=2*u+y;
+     }
+   }
+diff --git a/bootstrap/typed/cm2_dec.py b/bootstrap/typed/cm2_dec.py
+index 9f7bf9a2..9e670716 100644
+--- a/bootstrap/typed/cm2_dec.py
++++ b/bootstrap/typed/cm2_dec.py
+@@ -17,9 +17,10 @@ are used as they are, and x has as many digits as the message needs.
+ The model: before the output come the primer's bytes (decoded from the
+ primer itself, they only train the model).  For every bit, one counter pair
+ per order k: the key is (the last k bytes as one integer, the bits of the
+-current byte so far with a leading 1); p_y = 1 + sum over the orders (index
+-w) of count_y << (w + [count_other == 0]); after the bit, count_y += 1 and
+-count_other = min(count_other, count_other // 4 + 2).  Two orders whose keys
++current byte so far with a leading 1); the experimental 5557 rule of
++2026-11-25 uses p_y = 5 + sum over the orders (index w) of count_y <<
++(w + [count_other == 0]); after the bit, count_y += 5 and
++count_other = min(count_other, count_other // 5 + 7).  Two orders whose keys
+ coincide (the last bytes are 0, as at the start) share one counter pair, and
+ it is updated once for each.  Everything is exact integer arithmetic."""
+ import sys
+@@ -31,7 +32,7 @@ def decode(x, primer):
+     c0 = 1
+     for j in range(8):
+       cs = [t.setdefault((h & q, c0), [0, 0]) for q in ms]
+-      p = [1 + sum(c[y] << w + (c[1 - y] == 0) for w, c in enumerate(cs)) for y in (0, 1)]
++      p = [5 + sum(c[y] << w + (c[1 - y] == 0) for w, c in enumerate(cs)) for y in (0, 1)]
+       if i < m:
+         y = primer[i] >> 7 - j & 1
+       else:
+@@ -39,7 +40,7 @@ def decode(x, primer):
+         y = slot >= p[0]
+         x = f * p[y] + slot - p[0] * y
+       for c in cs:
+-        c[y], c[1 - y] = c[y] + 1, min(c[1 - y], c[1 - y] // 4 + 2)
++        c[y], c[1 - y] = c[y] + 5, min(c[1 - y], c[1 - y] // 5 + 7)
+       c0 = c0 * 2 + y
+     h = h << 8 | c0 & 255
+     i += 1
+diff --git a/bootstrap/typed/cm2_enc.py b/bootstrap/typed/cm2_enc.py
+index 0a933366..06563c57 100644
+--- a/bootstrap/typed/cm2_enc.py
++++ b/bootstrap/typed/cm2_enc.py
+@@ -11,11 +11,11 @@ The decoder pops them in forward order (slot = x % s; y = slot >= p0;
+ x = x // s * p_y + slot - cum_y) and ends with x == 0.  No window, no
+ renormalisation, no probability clamp: x is one Python int, the printed
+ number itself.
+-Model (cm2's, unchanged in its counts): for every bit, one counter pair per
++Model (experimental 5557 rule, 2026-11-25): for every bit, one counter pair per
+ order k in the tuple, keyed by (the last k bytes as one integer, the partial
+-byte u with its leading 1); weights p_y = 1 + sum over the orders (index w)
+-of count_y << (w + [count_other == 0]); update count_y += 1, count_other =
+-min(count_other, count_other // 4 + 2).  With tag=True the key adds 256**k,
++byte u with its leading 1); weights p_y = 5 + sum over the orders (index w)
++of count_y << (w + [count_other == 0]); update count_y += 5, count_other =
++min(count_other, count_other // 5 + 7).  With tag=True the key adds 256**k,
+ so the orders never share a counter (with tag=False an order-k key equals an
+ order-j key while the last k - j bytes are 0, e.g. at the start, and the
+ shared counter is updated once per order that names it -- mirrored here).
+@@ -42,12 +42,12 @@ def model(data, primer, orders, tag=False):
+         hs = [h % q + (q if tag else 0) for q in z]
+         for j in range(8):
+             g = [t.setdefault((c, u), [0, 0]) for c in hs]
+-            p = [1 + sum(c[y] << w + (c[1 - y] < 1) for w, c in enumerate(g)) for y in (0, 1)]
++            p = [5 + sum(c[y] << w + (c[1 - y] < 1) for w, c in enumerate(g)) for y in (0, 1)]
+             y = byte >> 7 - j & 1
+             if i >= m:
+                 out.append((y, p[0], p[1]))
+             for c in g:
+-                c[y], c[1 - y] = c[y] + 1, min(c[1 - y], c[1 - y] // 4 + 2)
++                c[y], c[1 - y] = c[y] + 5, min(c[1 - y], c[1 - y] // 5 + 7)
+             u = 2 * u + y
+         h = (h << 8 | byte) % top
+     return out
+diff --git a/bootstrap/typed/cm2x.c b/bootstrap/typed/cm2x.c
+index 0ca80da7..17b811e2 100644
+--- a/bootstrap/typed/cm2x.c
++++ b/bootstrap/typed/cm2x.c
+@@ -1,3 +1,5 @@
++/* Study arm 5557 (2026-11-25): prior5, increment5, losing count min(c,c/5+7).
++   Folded count storage widened to32 bits: +5 breaks the original16-bit bound. */
+ /* cm2x: the cm2 model's ideal bits (a.py's d(), typed/cm2_enc.py), exact integer
+    counts and weights, keys up to KMAX = 64 bytes, one handle per text reused for
+    any number of order tuples.  2026-11-03, after cm2h.c (whose 16-byte key is
+@@ -29,7 +31,7 @@
+      cm2h.c.
+    The sequences hold c_y << [c_(1-y) == 0] (the weight's flag folded in), so a
+    tuple's per-order pass is a uniform shift by w.
+-   Bounds (asserted): primer + data < 32000 bytes (the folded counts fit 16 bits), orders
++   Bounds (asserted): primer + data < 32000 bytes (the folded counts fit 32 bits), orders
+    <= kmax <= 64, at most 42 orders in a tuple (the weights' sum fits 64 bits). */
+ #include <stdlib.h>
+ #include <string.h>
+@@ -38,9 +40,9 @@
+ 
+ #define KMAX 64
+ #define NOMAX 42
+-#define NMAX 32000   /* primer + data: a count is < NMAX + NOMAX, doubled it fits 16 bits */
++#define NMAX 32000   /* primer + data: a folded count is < 10 * NOMAX * NMAX, so fits 32 bits */
+ 
+-typedef struct { int32_t b; uint16_t c0, c1; } Pt;              /* patch entry */
++typedef struct { int32_t b; uint32_t c0, c1; } Pt;              /* patch entry */
+ typedef struct { Pt *p; int n; } Patch;
+ typedef struct { uint64_t key; uint32_t gen; uint32_t c[2]; } DE; /* direct-mode entry */
+ 
+@@ -49,14 +51,14 @@ typedef struct {
+   uint8_t *buf;          /* primer + data */
+   uint32_t *id[KMAX + 1];/* id[L][i], i in [L, n) ; id[0] unused (0) */
+   uint8_t *y;            /* the data's bits, nb = 8 nd */
+-  uint16_t *base[KMAX + 1];   /* per order: interleaved s0, s1 (c0, c1 folded) per data bit at m = 1 */
++  uint32_t *base[KMAX + 1];   /* per order: interleaved s0, s1 (c0, c1 folded) per data bit at m = 1 */
+   Patch *patch[KMAX + 1];     /* per order: [m] for m = 0..NOMAX */
+-  uint16_t **full[KMAX + 1];  /* per order: [m], base + patch, built when the patch is long */
++  uint32_t **full[KMAX + 1];  /* per order: [m], base + patch, built when the patch is long */
+   uint64_t *P0, *P1;     /* scratch */
+   /* direct mode */
+   DE *T; size_t M; uint32_t gen;
+   /* node scratch for building */
+-  uint32_t *nk; uint16_t *nc; size_t nm;
++  uint32_t *nk; uint32_t *nc; size_t nm;
+ } X;
+ 
+ static uint64_t mix64(uint64_t h) { h ^= h >> 33; h *= 0xff51afd7ed558ccdULL; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53ULL; h ^= h >> 33; return h; }
+@@ -93,7 +95,7 @@ X *cmx_new(const uint8_t *P, long np, const uint8_t *D, long nd, int kmax) {
+   for (long q = 0; q < nd; q++) for (int j = 0; j < 8; j++) x->y[8 * q + j] = D[q] >> (7 - j) & 1;
+   x->P0 = malloc(x->nb * sizeof(uint64_t)); x->P1 = malloc(x->nb * sizeof(uint64_t));
+   x->nm = 1024; while (x->nm < (size_t)2 * 8 * n) x->nm <<= 1;
+-  x->nk = malloc(x->nm * sizeof(uint32_t)); x->nc = malloc(x->nm * 2 * sizeof(uint16_t));
++  x->nk = malloc(x->nm * sizeof(uint32_t)); x->nc = malloc(x->nm * 2 * sizeof(uint32_t));
+   return x;
+ }
+ 
+@@ -111,8 +113,8 @@ void cmx_free(X *x) {
+ /* ---- separable form ---- */
+ 
+ /* order o alone at m = 1: the read counts of every data bit */
+-static uint16_t *build_base(X *x, int o) {
+-  uint16_t *s = calloc((size_t)2 * x->nb, sizeof(uint16_t));
++static uint32_t *build_base(X *x, int o) {
++  uint32_t *s = calloc((size_t)2 * x->nb, sizeof(uint32_t));
+   size_t nm = x->nm;
+   memset(x->nk, 0, nm * sizeof(uint32_t));
+   for (int i = o; i < x->n; i++) {
+@@ -123,12 +125,12 @@ static uint16_t *build_base(X *x, int o) {
+       uint32_t key = (ctx << 8 | u) + 1;  /* ctx < 2^24 since n < NMAX */
+       size_t k = (hc ^ (uint64_t)u * 0x9E3779B97F4A7C15ULL) & (nm - 1);
+       while (x->nk[k] && x->nk[k] != key) k = (k + 1) & (nm - 1);
+-      uint16_t *c = &x->nc[2 * k];
++      uint32_t *c = &x->nc[2 * k];
+       if (!x->nk[k]) { x->nk[k] = key; c[0] = c[1] = 0; }
+       int y = byte >> (7 - j) & 1;
+       if (i >= x->np) { long b = 8L * (i - x->np) + j; s[2 * b] = c[0] << (c[1] == 0); s[2 * b + 1] = c[1] << (c[0] == 0); }
+-      uint16_t a = c[y], bb = c[1 - y], nb = bb / 4 + 2;
+-      c[y] = a + 1; c[1 - y] = bb < nb ? bb : nb;
++      uint32_t a = c[y], bb = c[1 - y], nb = bb / 5 + 7;
++      c[y] = a + 5; c[1 - y] = bb < nb ? bb : nb;
+       u = 2 * u + y;
+     }
+   }
+@@ -136,11 +138,11 @@ static uint16_t *build_base(X *x, int o) {
+ }
+ 
+ /* order o at m > 1: only the nodes of the context B[0:o] differ from the base */
+-static Patch build_patch(X *x, int o, int m, const uint16_t *base) {
++static Patch build_patch(X *x, int o, int m, const uint32_t *base) {
+   Patch pt = {0, 0};
+   if (o >= x->n) return pt;
+   uint32_t ctx0 = o ? x->id[o][o] : 0;
+-  uint16_t c[256][2]; memset(c, 0, sizeof c);
++  uint32_t c[256][2]; memset(c, 0, sizeof c);
+   int cap = 64; pt.p = malloc(cap * sizeof(Pt));
+   for (int i = o; i < x->n; i++) {
+     if (o && x->id[o][i] != ctx0) continue;
+@@ -149,15 +151,15 @@ static Patch build_patch(X *x, int o, int m, const uint16_t *base) {
+       int y = byte >> (7 - j) & 1;
+       if (i >= x->np) {
+         long b = 8L * (i - x->np) + j;
+-        uint16_t s0 = c[u][0] << (c[u][1] == 0), s1 = c[u][1] << (c[u][0] == 0);
++        uint32_t s0 = c[u][0] << (c[u][1] == 0), s1 = c[u][1] << (c[u][0] == 0);
+         if (s0 != base[2 * b] || s1 != base[2 * b + 1]) {
+           if (pt.n == cap) { cap *= 2; pt.p = realloc(pt.p, cap * sizeof(Pt)); }
+           pt.p[pt.n].b = (int32_t)b; pt.p[pt.n].c0 = s0; pt.p[pt.n].c1 = s1; pt.n++;
+         }
+       }
+       for (int r = 0; r < reps; r++) {
+-        uint16_t a = c[u][y], bb = c[u][1 - y], nb = bb / 4 + 2;
+-        c[u][y] = a + 1; c[u][1 - y] = bb < nb ? bb : nb;
++        uint32_t a = c[u][y], bb = c[u][1 - y], nb = bb / 5 + 7;
++        c[u][y] = a + 5; c[u][1 - y] = bb < nb ? bb : nb;
+       }
+       u = 2 * u + y;
+     }
+@@ -165,7 +167,7 @@ static Patch build_patch(X *x, int o, int m, const uint16_t *base) {
+   return pt;
+ }
+ 
+-static const uint16_t *get_base(X *x, int o) { if (!x->base[o]) x->base[o] = build_base(x, o); return x->base[o]; }
++static const uint32_t *get_base(X *x, int o) { if (!x->base[o]) x->base[o] = build_base(x, o); return x->base[o]; }
+ 
+ static const Patch *get_patch(X *x, int o, int m) {
+   if (!x->patch[o]) x->patch[o] = calloc(NOMAX + 1, sizeof(Patch));
+@@ -185,11 +187,11 @@ static int check(X *x, const int *O, int no) {
+ 
+ /* order o at m as a full sequence (the base with its patch applied); used when
+    the patch is long (orders 0..3: their first context is everywhere) */
+-static const uint16_t *get_full(X *x, int o, int m) {
+-  if (!x->full[o]) x->full[o] = calloc(NOMAX + 1, sizeof(uint16_t *));
++static const uint32_t *get_full(X *x, int o, int m) {
++  if (!x->full[o]) x->full[o] = calloc(NOMAX + 1, sizeof(uint32_t *));
+   if (!x->full[o][m]) {
+-    const uint16_t *s = get_base(x, o); const Patch *pt = get_patch(x, o, m);
+-    uint16_t *f = malloc((size_t)4 * x->nb); memcpy(f, s, (size_t)4 * x->nb);
++    const uint32_t *s = get_base(x, o); const Patch *pt = get_patch(x, o, m);
++    uint32_t *f = malloc((size_t)8 * x->nb); memcpy(f, s, (size_t)8 * x->nb);
+     for (int e = 0; e < pt->n; e++) { f[2 * pt->p[e].b] = pt->p[e].c0; f[2 * pt->p[e].b + 1] = pt->p[e].c1; }
+     x->full[o][m] = f;
+   }
+@@ -206,7 +208,7 @@ static const uint16_t *get_full(X *x, int o, int m) {
+ double cmx_bits(X *x, const int *O, int no) {
+   if (!check(x, O, no)) return -1;
+   int nb = x->nb;
+-  const uint16_t *src[NOMAX]; const Patch *pat[NOMAX]; int pe[NOMAX];
++  const uint32_t *src[NOMAX]; const Patch *pat[NOMAX]; int pe[NOMAX];
+   for (int w = 0; w < no; w++) {
+     int m = 0; for (int v = 0; v < no; v++) m += O[v] >= O[w];
+     pat[w] = NULL; pe[w] = 0;
+@@ -222,12 +224,12 @@ double cmx_bits(X *x, const int *O, int no) {
+   double bits = 0;
+   for (int b0 = 0; b0 < nb; b0 += BLK) {
+     int n = nb - b0 < BLK ? nb - b0 : BLK;
+-    for (int b = 0; b < n; b++) { P0[b] = 1; P1[b] = 1; }
++    for (int b = 0; b < n; b++) { P0[b] = 5; P1[b] = 5; }
+     for (int w = 0; w < no; w++) {
+-      const uint16_t *restrict s = src[w] + 2 * b0;
++      const uint32_t *restrict s = src[w] + 2 * b0;
+       for (int b = 0; b < n; b++) { P0[b] += (uint64_t)s[2 * b] << w; P1[b] += (uint64_t)s[2 * b + 1] << w; }
+       if (pat[w]) {
+-        const Patch *pt = pat[w]; const uint16_t *bs = src[w];
++        const Patch *pt = pat[w]; const uint32_t *bs = src[w];
+         int e = pe[w];
+         for (; e < pt->n && pt->p[e].b < b0 + n; e++) {
+           int B = pt->p[e].b; uint64_t c0 = bs[2 * B], c1 = bs[2 * B + 1], n0 = pt->p[e].c0, n1 = pt->p[e].c1;
+@@ -254,10 +256,10 @@ double cmx_bits_exactsum(X *x, const int *O, int no) {
+   if (!check(x, O, no)) return -1;
+   int nb = x->nb;
+   uint64_t *restrict P0 = x->P0, *restrict P1 = x->P1;
+-  for (int b = 0; b < nb; b++) { P0[b] = 1; P1[b] = 1; }
++  for (int b = 0; b < nb; b++) { P0[b] = 5; P1[b] = 5; }
+   for (int w = 0; w < no; w++) {
+     int m = 0; for (int v = 0; v < no; v++) m += O[v] >= O[w];
+-    const uint16_t *restrict s = m == 1 ? get_base(x, O[w]) : get_full(x, O[w], m);
++    const uint32_t *restrict s = m == 1 ? get_base(x, O[w]) : get_full(x, O[w], m);
+     for (int b = 0; b < nb; b++) { P0[b] += (uint64_t)s[2 * b] << w; P1[b] += (uint64_t)s[2 * b + 1] << w; }
+   }
+   double bits = 0;
+@@ -295,10 +297,10 @@ double cmx_bits_direct(X *x, const int *O, int no) {
+         }
+       }
+       uint64_t p[2];
+-      for (int yy = 0; yy < 2; yy++) { uint64_t s = 1; for (int w = 0; w < no; w++) s += (uint64_t)g[w][yy] << (w + (g[w][1 - yy] < 1)); p[yy] = s; }
++      for (int yy = 0; yy < 2; yy++) { uint64_t s = 5; for (int w = 0; w < no; w++) s += (uint64_t)g[w][yy] << (w + (g[w][1 - yy] < 1)); p[yy] = s; }
+       int y = byte >> (7 - j) & 1;
+       if (i >= x->np) bits -= log2((double)p[y] / (double)(p[0] + p[1]));
+-      for (int w = 0; w < no; w++) { uint32_t a = g[w][y], b = g[w][1 - y], nb = b / 4 + 2; g[w][y] = a + 1; g[w][1 - y] = b < nb ? b : nb; }
++      for (int w = 0; w < no; w++) { uint32_t a = g[w][y], b = g[w][1 - y], nb = b / 5 + 7; g[w][y] = a + 5; g[w][1 - y] = b < nb ? b : nb; }
+       u = 2 * u + y;
+     }
+   }
+@@ -309,9 +311,9 @@ double cmx_bits_direct(X *x, const int *O, int no) {
+ long cmx_cached(X *x) {
+   long s = 0;
+   for (int o = 0; o <= KMAX; o++) {
+-    if (x->base[o]) s += 4L * x->nb;
++    if (x->base[o]) s += 8L * x->nb;
+     if (x->patch[o]) for (int m = 0; m <= NOMAX; m++) s += (long)x->patch[o][m].n * sizeof(Pt);
+-    if (x->full[o]) for (int m = 0; m <= NOMAX; m++) s += x->full[o][m] ? 4L * x->nb : 0;
++    if (x->full[o]) for (int m = 0; m <= NOMAX; m++) s += x->full[o][m] ? 8L * x->nb : 0;
+   }
+   return s;
+ }
+diff --git a/bootstrap/r2reader/reader_template.py b/bootstrap/r2reader/reader_template.py
+--- a/bootstrap/r2reader/reader_template.py
++++ b/bootstrap/r2reader/reader_template.py
+@@ -83,10 +83,10 @@
+  m,s,u,i=len(r),0,{},0
+  while(x:=i%8)|y:
+   z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]
+-  g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
++  g=[5+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
+   if m>i//8:h=r[i//8]>>7-x&1
+   else:a=sum(g);n=y%a;h=n>=g[0];y=y//a*g[h]+n-g[0]*h
+-  for c in z:c[h]+=1;c[h-1]=min(c[h-1]//4+2,c[h-1])
++  for c in z:c[h]+=5;c[h-1]=min(c[h-1]//5+7,c[h-1])
+   s+=s+h;i+=1
+  return s.to_bytes(i//8)[m:]
+ #--- end shared ---
+diff --git a/bootstrap/r2reader/reader_lite_v1.py b/bootstrap/r2reader/reader_lite_v1.py
+--- a/bootstrap/r2reader/reader_lite_v1.py
++++ b/bootstrap/r2reader/reader_lite_v1.py
+@@ -43,10 +43,10 @@
+  m,s,u,i=len(r),0,{},0
+  while(x:=i%8)|y:
+   z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]
+-  g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
++  g=[5+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
+   if m>i//8:h=r[i//8]>>7-x&1
+   else:a=sum(g);n=y%a;h=n>=g[0];y=y//a*g[h]+n-g[0]*h
+-  for c in z:c[h]+=1;c[h-1]=min(c[h-1]//4+2,c[h-1])
++  for c in z:c[h]+=5;c[h-1]=min(c[h-1]//5+7,c[h-1])
+   s+=s+h;i+=1
+  return s.to_bytes(i//8)[m:]
+ #--- end shared ---
+diff --git a/bootstrap/r2reader/reader_long_v1.py b/bootstrap/r2reader/reader_long_v1.py
+--- a/bootstrap/r2reader/reader_long_v1.py
++++ b/bootstrap/r2reader/reader_long_v1.py
+@@ -98,10 +98,10 @@
+  m,s,u,i=len(r),0,{},0
+  while(x:=i%8)|y:
+   z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]
+-  g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
++  g=[5+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
+   if m>i//8:h=r[i//8]>>7-x&1
+   else:a=sum(g);n=y%a;h=n>=g[0];y=y//a*g[h]+n-g[0]*h
+-  for c in z:c[h]+=1;c[h-1]=min(c[h-1]//4+2,c[h-1])
++  for c in z:c[h]+=5;c[h-1]=min(c[h-1]//5+7,c[h-1])
+   s+=s+h;i+=1
+  return s.to_bytes(i//8)[m:]
+ #--- end shared ---

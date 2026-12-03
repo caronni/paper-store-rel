@@ -1,0 +1,27 @@
+survey: WARNING: capture 4c0d2a128a15 voted no printed pitch (declared dpi forced (--dpi-force)); proceeding on the declared pitch 1/300 in
+snapshot: 1797 certificates written to scratch/e049-qual/run-p7-unrepaired-2400-growth-1ad387ee.12312/facts.npz
+operator: signal 2, stopping at the next consistent point: in-flight jobs drain into the snapshot (a second ctrl-C abandons them)
+stop requested: draining 7 in-flight jobs
+format   c2-cmy8-r0775x0850x0700@52x36 · 52x36 tiles · 7 possible · streams C,M,Y · PROVISIONAL
+capture  1 ingested · 4c0d2a128a15… · regions 8 · support 7375996 cells · calibrated 3/3
+frontier queued 16868 [color 3 · fields.collect 1 · place 158 · refine.color 11 · tiles.local 3785 · tiles.planek 8648 · tiles.swim 4256 · tiles.uplift 6] · in flight 0 · workers 8
+work     jobs 55998 · cpu 10654.9s · certs by plugin [color:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · steps:0 · survey:0 · tiles.local:262 · tiles.retry:92 · tiles.scan:1705]
+tiles    UNKNOWN 5628 · ADDRESSED 3 · FLOOR 86 · ATTEMPTED 3456 · CERTIFIED 2059 [C 837 · M 232 · Y 990]
+close    open · K 2059/23058 · metadata rank 24/24 · equations 2059/48 · blocks 0/2
+fields   page 6 — C 0.43±1.73 M 0.44±1.74 Y 0.25±2.31 dots, support 96% · rev 2646 · passes 119 · worst M 0.81x
+planes   certified [C:837 · M:232 · Y:990]
+needs    open · block #0 short 10654 rows in 21/21 groups
+churn    color: 3.44 cpu-s/fire at price 21 · 42.0 fires/subject; place: 0.136 cpu-s/fire at price 49 · 3.1 fires/subject; refine.color: 0.308 cpu-s/fire at price 200 · 3.4 fires/subject; steps: 249 cpu-s/fire at price 10 · 1.0 fires/subject; tiles.scan: 0.109 cpu-s/fire at price 22 · 3.2 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color           126    433.79      0      0      0
+fields            2     81.77      0      0      0
+fields.collect      2    127.66      0      0      0
+place          2999    408.84      0    797      4
+refine.color   2669    822.78      0    605      0
+steps             1    248.60      0      0      0
+survey            1     11.24      0      0      0
+tiles.local    2238   2340.31    262      0      0
+tiles.retry   31361   4377.27     92      0      0
+tiles.scan    16599   1802.65   1705      0      0
+run dir: scratch/e049-qual/run-p7-unrepaired-2400-growth-1ad387ee.12312
+NOT RECOVERED — status open, 2059 certificates

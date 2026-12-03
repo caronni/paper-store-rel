@@ -1,0 +1,30 @@
+E as measured (c[~h] on a bool)      a.py 751 chars 23 lines (longest 67) | glyphs 1888 on 32 | TOTAL 2767 (-27) | real run, deprecations as errors: exit 1, b.py exact False; stderr DeprecationWarning: Bitwise inversion '~' on bool is deprecated and wi
+E with c[h-1]                        a.py 754 chars 23 lines (longest 67) | glyphs 1887 on 32 | TOTAL 2769 (-25) | real run, deprecations as errors: exit 0, b.py exact False; stderr silent
+E with h=+(n>=g[0]), c[~h] kept      a.py 754 chars 23 lines (longest 67) | glyphs 1889 on 32 | TOTAL 2771 (-23) | real run, deprecations as errors: exit 0, b.py exact False; stderr silent
+F (flat walrus) with h=+(...)        a.py 744 chars 21 lines (longest 66) | glyphs 1899 on 32 | TOTAL 2771 (-23) | real run, deprecations as errors: exit 0, b.py exact False; stderr silent
+
+== Python here: 3.15.2
+== the text of E with h=+(n>=g[0])
+ 1 def d(y,r,o=(0,1,2,3,4,6)):                                            27
+ 2  m,s,u,i=len(r),0,{},0                                                 22
+ 3  while y:                                                               9
+ 4   for x in range(8):                                                   20
+ 5    z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]                55
+ 6    g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]    67
+ 7    if m>i:h=r[i]>>7-x&1                                                23
+ 8    else:a=sum(g);n=y%a;h=+(n>=g[0]);y=y//a*g[h]+n-g[0]*h               56
+ 9    for c in z:c[h]+=1;c[~h]=min(c[~h]//4+2,c[~h])                      49
+10    s+=s+h                                                               9
+11   i+=1                                                                  6
+12  return s.to_bytes(i)[m:]                                              25
+13 c=open('a.py').read().strip().encode()                                 38
+14 i,m,n=0,'0123456789ABCDEFGHJKMNPQRSTVWXYZ',1                           44
+15 def f(t,r):                                                            11
+16  for x in r:t=(x+t)*1000003                                            27
+17  return''.join(m[t>>r&31]for r in(15,10,5,0))                          45
+18 for t in c.splitlines()+[c]:print(n,f(n,t));n+=1                       48
+19 while n<57:                                                            11
+20  s=input([n]).replace(' ','');t=s[-4:]==f(n,s[:-4].encode());n+=t      65
+21  for j in s[:-4]*t:i=32*i+m.find(j)                                    35
+22 assert'G6RZ'==f(0,y:=d(i,c))                                           28
+23 open('b.py','wb').write(c[:380]+y)                                     34

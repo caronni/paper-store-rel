@@ -1,0 +1,21 @@
+== b: the reader under the new a.py; exhaustive over 4 .. 20 (131,072 tuples); ideal bits re-ranked by the typed total
+   scan's own optimum (bytes): [0, 1, 2, 3, 4, 6, 11, 18, 22, 23] 1177 B; baselines {'chain': 1178, 'header': 1186}
+   top 8 by the estimated typed total (chars of the inline tuple counted):
+     2769  (0, 1, 2, 3, 4, 6)  ideal 9419.3 bits
+     2772  (0, 1, 2, 3, 4, 6, 11)  ideal 9415.9 bits
+     2772  (0, 1, 2, 3, 4, 6, 12)  ideal 9418.5 bits
+     2772  (0, 1, 2, 3, 4, 6, 13)  ideal 9417.0 bits
+     2772  (0, 1, 2, 3, 4, 6, 16)  ideal 9419.4 bits
+     2772  (0, 1, 2, 3, 4, 6, 17)  ideal 9416.6 bits
+     2772  (0, 1, 2, 3, 4, 6, 18)  ideal 9416.1 bits
+     2772  (0, 1, 2, 3, 4, 6, 19)  ideal 9416.9 bits
+
+== c: c.py under the new b.py; pool 0 .. 24 ; optimum (0, 1, 2, 3, 4, 6, 19, 24) 5592 B; baselines {'chain': 5594, 'header': 5605}
+   top 5: [((0, 1, 2, 3, 4, 6, 19, 24), 5592), ((0, 1, 2, 3, 4, 6, 19, 22), 5592), ((0, 1, 2, 3, 4, 6, 19, 21), 5592), ((0, 1, 2, 3, 4, 6, 19, 23), 5592), ((0, 1, 2, 3, 4, 6, 19, 22, 24), 5592)]
+   dropping one of 0..3 at the optimum (ideal B): [{'order': 0, 'orders': [1, 2, 3, 4, 6, 19, 24], 'ideal_bytes': 5806.07665011857, 'cost_bytes': 215.06559959822334}, {'order': 1, 'orders': [0, 2, 3, 4, 6, 19, 24], 'ideal_bytes': 6159.943098493569, 'cost_bytes': 568.9320479732223}, {'order': 2, 'orders': [0, 1, 3, 4, 6, 19, 24], 'ideal_bytes': 5870.144759858952, 'cost_bytes': 279.1337093386055}, {'order': 3, 'orders': [0, 1, 2, 4, 6, 19, 24], 'ideal_bytes': 5667.835533136643, 'cost_bytes': 76.82448261629634}]
+
+== exact cross-evaluation on the all-applied a.py
+tuple                                     data sheet typed  glyphs/lines  R2 payload B
+chain (0,1,2,3,4,6)                                   2770       1885/32          5594   (rt True)
+b's optimum (0,1,2,3,4,6)                             2770       1885/32          5594   (rt True)
+c's optimum (0,1,2,3,4,6,19,24)                       2774       1883/32          5591   (rt True)

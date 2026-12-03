@@ -3,10 +3,9 @@ every swept value in both constructs, the checkerboard and band ground truth, th
 is the plan dot for dot."""
 from __future__ import annotations
 
-import importlib.util
 import io
+import os
 import shutil
-import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -15,17 +14,13 @@ import pytest
 
 from holo.devices.registry import PRINTERS
 
-PROBE2 = Path(__file__).resolve().parents[2] / "experiments" / "043-m281-cmy-probe" / "probe_sheet2.py"
+from _e043_sheets import EXPERIMENT_043, assert_lean_job, load_experiment_script
+
+PROBE2 = EXPERIMENT_043 / "probe_sheet2.py"
 
 
 def _load() -> ModuleType:
-    name = "e043b_probe_sheet2"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, PROBE2)
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    return load_experiment_script(PROBE2, "e043b_probe_sheet2")
 
 
 @pytest.fixture(scope="module")
@@ -114,11 +109,9 @@ def test_band_fields_and_gt(built) -> None:
 def test_job_is_lean(built) -> None:
     p, job, *_ = built
     text = job.decode("ascii")
-    assert text.startswith("%!PS-Adobe-3.0\n%%Title: e043b M281 cmy probe 2 J=")
-    assert "@PJL" not in text and "\x1b" not in text
-    assert text.count("showpage") == 1 and text.rstrip().endswith("%%EOF")
-    for word in ("RunLengthDecode", "FlateDecode", "LZWDecode", "DCTDecode", "sethalftone", "setscreen"):
-        assert word not in text
+    assert_lean_job(text, title="e043b M281 cmy probe 2 J=",
+                    absent=("@PJL", "RunLengthDecode", "FlateDecode", "LZWDecode", "DCTDecode", "sethalftone",
+                            "setscreen"))
     n_iref = sum(b["arm"] == "I-ref" for b in p.bands) + sum(b["construct"] == "I-ref" for b in p.bars)
     assert n_iref == 4
     for op in ("HPImageNeutralAxis", "ColorSmartImageHalftone", "HPColorTrapping",
@@ -128,7 +121,8 @@ def test_job_is_lean(built) -> None:
     assert _load().iref_matches(text, p)
 
 
-@pytest.mark.skipif(shutil.which("gs") is None, reason="ghostscript missing")
+@pytest.mark.skipif(os.environ.get("HOLO_RUN_GS_TESTS") != "1" or shutil.which("gs") is None,
+                    reason="gs gate needs HOLO_RUN_GS_TESTS=1 and ghostscript (test diet 2026-11-24: whole-A4 render)")
 def test_gs_render_is_the_plan(built, tmp_path: Path) -> None:
     mod = _load()
     p, job, *_ = built

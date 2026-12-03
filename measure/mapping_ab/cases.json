@@ -1,0 +1,136 @@
+{
+  "note": "The cases of the mapping A/B measurement. Capture paths are absolute and read-only (the owner's scratch). Each case's arguments are the record's; the harness adds --workers 8 --diag 8023 --run-dir --out. Lines cite the worktree's documents at 29017a2f unless the path is absolute.",
+  "cases": [
+    {
+      "name": "k-stage4-90pct-540",
+      "plane": "K",
+      "captures": [
+        {
+          "path": "scratch/typed-11-08/stage3p1-600dpi-vec.pgm",
+          "bytes": 35809701,
+          "sha256": "af4f6cd90016de6eaa8c5b84b349542660aa48f3706d3f9d949f73d00b742391",
+          "dpi": "540"
+        }
+      ],
+      "dpi_flag": "--dpi",
+      "format": "c3-k-r0547@35x24",
+      "max_pages": 2,
+      "extra": [],
+      "expected_payload_sha256": "acc3edcb584310e5b56a1f67142e1670c1d63b75bb3a6179b7e9a334c7d1e341",
+      "record": "VERIFIED 201,817 B at 770 certificates, 77.9 cpu-s, closed with 229 jobs queued (run.16973, tree release-1-69-g0ebccb4c)",
+      "sources": [
+        "scratch/typed-11-08/release/release/run.16973/argv (the argv; it also carries --snapshot-every 5, which this harness leaves out)",
+        "scratch/typed-11-08/release/release/run.16973/report.json (run_done, rows)",
+        "docs/EXPERIMENT-LOG.md:29 (the run, the 90 % print declared at 540 dpi)",
+        "docs/EXPERIMENT-LOG.md:28 (the capture, 35,809,701 B, sha256 af4f6cd90016de6e...)",
+        "bootstrap/stage3/FIRST-TILE-2026-11-08.md:11"
+      ]
+    },
+    {
+      "name": "k-stage4-100pct-600",
+      "plane": "K",
+      "captures": [
+        {
+          "path": "scratch/typed-11-08/stage3p1-600dpi.pgm",
+          "bytes": 35809701,
+          "sha256": "ad4b736be95dfe86add86c97779b6c48d5f2ff7f56d63575c6984caaa161d62a",
+          "dpi": "600"
+        }
+      ],
+      "dpi_flag": "--dpi",
+      "format": "c3-k-r0547@35x24",
+      "max_pages": 2,
+      "extra": [],
+      "expected_payload_sha256": "acc3edcb584310e5b56a1f67142e1670c1d63b75bb3a6179b7e9a334c7d1e341",
+      "record": "no holo3 decode in the record; c.py read the same page to the stage-4 payload. Format and --max-pages are run.16973's, the dpi the capture's own 600 (the 100 % print; coarsest level scale 3/2)",
+      "sources": [
+        "docs/EXPERIMENT-LOG.md:28 (the capture, the 100 % print at 600 dpi, 35,809,701 B, sha256 ad4b736be95dfe86...)",
+        "bootstrap/stage3/FIRST-TILE-2026-11-08.md:10 (holo3: not run; c.py: volume complete)",
+        "scratch/typed-11-08/release/release/run.16973/argv (format and --max-pages of the same page)"
+      ]
+    },
+    {
+      "name": "k-e048-a-strips-2400",
+      "plane": "K",
+      "captures": [
+        {
+          "path": "scratch/e048/captures/fine-k-cuts-2400-1.tiff",
+          "bytes": 572954846,
+          "sha256": "1e5423893788a97d104f8dbf08265bd087f8200cb7f262907cefe833fdb3ccd9",
+          "dpi": "2400"
+        },
+        {
+          "path": "scratch/e048/captures/fine-k-cuts-2400-2.tiff",
+          "bytes": 572954846,
+          "sha256": "c1fd98a63edd5fd68e1f779b0904df5b06ef438dc27c567b862e97d6625b8b78",
+          "dpi": "2400"
+        }
+      ],
+      "dpi_flag": "--dpi",
+      "format": "c2-k-r0547-p300@20x20",
+      "max_pages": 1,
+      "extra": ["--complete"],
+      "expected_payload_sha256": "217b081f375104e2b91a740311f336ca593f35b1450ab61f5bfb831db2001e4a",
+      "record": "run M4: VERIFIED 43,825 B at 219 certificates, 10,930 jobs, 847.0 cpu-s, 15:39:45 to 15:42:15 (tree b3077a34)",
+      "sources": [
+        "experiments/048-fine-k-cuts-p300.md:103 (M4: both captures, --max-pages 1 --complete)",
+        "experiments/048-fine-k-cuts-p300.md:92-96 (the common part of every argv)",
+        "experiments/048-fine-k-cuts-p300.md:56 (payload sha256)",
+        "experiments/048-fine-k-cuts-p300.md:129 (M4: jobs, cpu-s)",
+        "scratch/e048/JOB-SHA256.txt (capture sha256)",
+        "scratch/e048/runs/M4/rundir.34839/argv"
+      ]
+    },
+    {
+      "name": "cmy-e048-d-600-whole",
+      "plane": "colour",
+      "captures": [
+        {
+          "path": "scratch/e048/captures/fine-cmy-cuts-600-whole.tiff",
+          "bytes": 107429232,
+          "sha256": "ec43bc939aac53ad19a8a978558c020d16ef112c23ec0924af6a125922d0faf6",
+          "dpi": "600"
+        }
+      ],
+      "dpi_flag": "--dpi",
+      "format": "c2-cmy-r0547-p200@20x20",
+      "max_pages": 1,
+      "extra": ["--complete"],
+      "expected_payload_sha256": "2fa329b24e1c71be137d4f373e2c1b486ea1d08c4e3001393e2bd68f318409a7",
+      "record": "run D0: VERIFIED 96,300 B at 796 certificates, 1,871 jobs, 1,104.2 cpu-s, 17:21:25 to 17:25:02 (tree df9e3f60)",
+      "sources": [
+        "experiments/048-fine-k-cuts-p300.md:360 (D0)",
+        "experiments/048-fine-k-cuts-p300.md:344-348 (the argv of every sheet-D run)",
+        "experiments/048-fine-k-cuts-p300.md:377 (D0: jobs, cpu-s)",
+        "experiments/048-fine-k-cuts-p300.md:301-302 (payload sha256)",
+        "experiments/048-fine-k-cuts-p300.md:768 (capture sha256)",
+        "scratch/e048/runs/D0/rundir.38437/argv"
+      ]
+    },
+    {
+      "name": "cmy-e048-d-2400-1",
+      "plane": "colour",
+      "captures": [
+        {
+          "path": "scratch/e048/captures/fine-cmy-cuts-2400-1.tiff",
+          "bytes": 1718864112,
+          "sha256": "b70d3227f58ff7983300833732632e793cefbccb9f8c92b34f4496598920d56f",
+          "dpi": "2400"
+        }
+      ],
+      "dpi_flag": "--dpi",
+      "format": "c2-cmy-r0547-p200@20x20",
+      "max_pages": 1,
+      "extra": ["--complete"],
+      "expected_payload_sha256": "2fa329b24e1c71be137d4f373e2c1b486ea1d08c4e3001393e2bd68f318409a7",
+      "record": "run D3: NOT RECOVERED, open at 352 certificates (needs 32 more), 10,253 jobs, 1,303.7 cpu-s, 20:08:56 to 20:12:48 (tree df9e3f60)",
+      "sources": [
+        "experiments/048-fine-k-cuts-p300.md:364 (D3)",
+        "experiments/048-fine-k-cuts-p300.md:344-348 (the argv of every sheet-D run)",
+        "experiments/048-fine-k-cuts-p300.md:380 (D3: jobs, cpu-s)",
+        "experiments/048-fine-k-cuts-p300.md:770 (capture sha256)",
+        "scratch/e048/runs/D3/rundir.41048/argv"
+      ]
+    }
+  ]
+}

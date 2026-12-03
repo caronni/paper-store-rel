@@ -2,7 +2,10 @@
 never exercised): base-r0550 (frozen, error floor) on bsc p=0.05 and awgn -1.25 dB, 400 trials each."""
 import sys
 from concurrent.futures import ProcessPoolExecutor
-sys.path.insert(0, "scratch/rung-ladder-20260930/search")
+from pathlib import Path
+_ROOT: Path = Path(__file__).resolve().parents[4]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+sys.path.insert(0, str(MAIN / "scratch/rung-ladder-20260930/search"))
 import common
 
 CASES = [("bsc", {"p": 0.05}, 0), ("bsc", {"p": 0.05}, 400), ("awgn", {"esn0_db": -1.25, "sigma": common.sigma_of(-1.25)}, 0),

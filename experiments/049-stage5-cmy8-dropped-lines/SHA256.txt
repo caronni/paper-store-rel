@@ -1,0 +1,47 @@
+# The lines of scratch/e049/SCAN-SHA256.txt: 15 scans of the stage-5 cmy8 print (seven pages at 1200 dpi, seven at 2400 dpi, one page of the print of 2026-11-12) and the 14 repaired twins made from them, in name order; after them five products of the recovery: out-reinserted.tar, e.ata, e.py, facts-all-sources.npz, m4-ladder-pass2-facts.npz
+b2012f96cfc27be2544f06352d22de6f093a39f20c417679a55174eed96ce27a  stage5-cmy8-1200-p1-reinserted.tiff
+56e0a463b7ecbca8a88bc61fb5c4d87e565c1a5bb7764fc871ba20ff96deb0b4  stage5-cmy8-1200-p1.tiff
+2f7e0a39422e0c69b8e72e9521df71ed1d9b35e06519316fa596e6b3c94ffc3b  stage5-cmy8-1200-p2-reinserted.tiff
+f5632f3ec2b410bf1e891dab81070f8cdf489e5f5c117a6de3e47b0289a36c46  stage5-cmy8-1200-p2.tiff
+cf5a5fa465eb0b7b6dd6ee58d20038e8b6841d97188e00b1fcef0d775e7a8101  stage5-cmy8-1200-p3-reinserted.tiff
+e21fa9530f57821e681f1b82ab7d9d5d6311180be950d8cb909887869b72e037  stage5-cmy8-1200-p3.tiff
+94eef495ab2f0ff2ab0ee9a7120a3b35cfe445d4580fb41e31cd74483581f9bf  stage5-cmy8-1200-p4-reinserted.tiff
+a27ab75829ae41ed85b7a59363c757c9fe8ab912755ba96dcb0ef5d100ac9e94  stage5-cmy8-1200-p4.tiff
+514cf0b2808e1d9057695f39470c580f8550891c9c44eb709819b0ada68592ab  stage5-cmy8-1200-p5-reinserted.tiff
+b56b3a13f915389aff9035ded4e53232b1a44a959dd58e2d1d51f04039adc21f  stage5-cmy8-1200-p5.tiff
+0f4f4c7e6ae11536c0b6a873095f985124924bed214ade8572819a9c6b409ae4  stage5-cmy8-1200-p6-reinserted.tiff
+8e35f03580ed192c893daf86930d4853500d3b1e767b0f4c94b2b4d636130dac  stage5-cmy8-1200-p6.tiff
+254b40f3b510d8d973c7594836dfd87329478c3ee09a8bc159d21e26f3799fec  stage5-cmy8-1200-p7-reinserted.tiff
+b902c3bb2b2737a878bdfb9deab20a48ff238b08759d40e3a19c36f0c20bd945  stage5-cmy8-1200-p7.tiff
+8bfb1b23a41fe978a0af17d690ce444631a099feceb44c352c25db44ee85ed47  stage5-cmy8-2400-p1-print-11-12.tiff
+9fa3a395b0e6f79a70cb7fda44eb10b2e27e7be60d69a1bc7998e2e3024fc1f1  stage5-cmy8-2400-p1-reinserted.tiff
+738b5636236334018c07f7d6b54186e3635620457ea48a13644c1fedcf3675b5  stage5-cmy8-2400-p1.tiff
+49ef8e6e3a421333f278b2e28163814807f48e65f030d8d760e8f79534e0547a  stage5-cmy8-2400-p2-reinserted.tiff
+3af94a98bd85d41adaabbed6e11f74a3c1262e6f873d83b2b26e093ee1c5823c  stage5-cmy8-2400-p2.tiff
+f2d717a83bbb8de671a0a040659364827e529715deb122209f54af4a2c6f76e2  stage5-cmy8-2400-p3-reinserted.tiff
+5178393dd03786cd79b914116f990f7a7674d8530e56079508e20afa0f88231d  stage5-cmy8-2400-p3.tiff
+f46ae5d02b511b2ba3bb13b742084c6f25f52fd544397577ae47debb00a60d5b  stage5-cmy8-2400-p4-reinserted.tiff
+e5295f0230b03f6534cf8a658adfc9406f897d7f6f52191085a6b5fe83dd9009  stage5-cmy8-2400-p4.tiff
+44c151c59eb9a014a6fd44e5b8db7e853ddcdef6b4122dc563fe611fcdc24731  stage5-cmy8-2400-p5-reinserted.tiff
+f8479e0545fb39d729822074a3a034f100ec377df1d9da57d3e9c43fa538113f  stage5-cmy8-2400-p5.tiff
+6f459cdd27b3bc6e75e3ee0cf9df074aa2afdc17179b8f23a33b74b01cc120f5  stage5-cmy8-2400-p6-reinserted.tiff
+0da449331108707bad4aeb4c15964f06fd39f21bcd12c3244a15b9c97c7a3aa9  stage5-cmy8-2400-p6.tiff
+9033edaa915602de0cca9e7ecf65462c8288a192c10c5cb4b6b26a2f30606690  stage5-cmy8-2400-p7-reinserted.tiff
+4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc  stage5-cmy8-2400-p7.tiff
+a54ffb5e418d0489b49f78c686b4e8b153ee3a855df772c3b4c4e1d810fa6666  out-reinserted.tar
+2d8e69a0f76a5d6e337c54bc12735cf27b277ab8511eb5b1a5dd3c6f7b168060  e.ata
+c06213de95ff06834255ae18bf6f77082ec8c1e099e992aceed05060715a58d4  e.py
+70a589d9bc9cd09590b9575ac1741575547d2efbd817c03dc9d95aa9b95eb79a  facts-all-sources.npz
+51a979edba346ddab7c7f8dad661a2999fba3894cf2aca1a254c95c033624b23  m4-ladder-pass2-facts.npz
+# The lines of scratch/e049/TOOL-SHA256.txt: the two repair scripts, the merge script and the two print files, by their paths from the project root (the copies in this folder have the same bytes)
+699fd3fc7e2d4ab7db90be08a63a3548d21b00c48e1bb745929ed0123fceb482  scratch/typed-11-11/dots-2400/reinsert/reinsert_lines.py
+b6644785259a49acdb6d80e2b4714760e5bb323698925aa3f52803fbb6111b92  scratch/typed-11-11/dots-2400/reinsert/reinsert_lines_v2.py
+e5acc90219d1df37da658c471f1cb6c7d2e56a1223cc4df16ffc429082f1100b  scratch/typed-11-11/merge_certificates.py
+5b1e9687a9d5d636a39b74fc171f33e4aaf064bce10b47cd997f1f71446c3201  bootstrap/build/print/2026-11-09-360db5eb/stage5/cmy8-r0775x0850x0700-q07/print.pdf
+8d641e53e46216d96a37c58ae518f801cd6df68045ff15edd0907a1a5ab9d95d  bootstrap/build/print/2026-11-09-360db5eb/stage5/cmy8-r0775x0850x0700-q07/print-duplex.ps
+# What the AltaLink reported about itself over IPP on 2026-11-17 (ipptool get-printer-attributes)
+73e2d7154c89f957ec22ed3b95331888b6647f762ab1b15ae263c59260c36bd7  scratch/e049/altalink-ipp-attributes.txt
+# The table script and its outputs after its last run of 2026-11-17 (PYTHONPATH=src:. env/bin/python -m measure.e049_dropped_lines.tables --runs scratch/e049 --out scratch/e049/analysis --check)
+d8f05bb26ee6f00dffa634e850441caa3be05584ab922ce5c298ca278ea47ff9  measure/e049_dropped_lines/tables.py
+0f908a6482db6cfd53f9136b5e8c5affdb700ece94dd7e09fb78cfab07e1e70d  scratch/e049/analysis/tables.md
+7e9ed3cff7b07e5018cd05aa1693b0db52e66b1c862a12d802059b183ebba2fa  scratch/e049/analysis/tables.json

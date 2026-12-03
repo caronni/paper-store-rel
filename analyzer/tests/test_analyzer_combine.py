@@ -1,9 +1,10 @@
 """W1d: combination across lanes — DESIGN §5.
 
 Synthetic only.  Every rule here is a function of per-lane LLR vectors
-and per-lane label views, both of which the tests build directly; the
-sheet-I evidence that feeds them is exercised in
-`test_analyzer_arms.py`'s parity leg.
+and per-lane label views, both of which the tests build directly.  Real
+evidence reaches them through `fixedpoint`'s combination in the TIER S
+controls of `test_analyzer_controls.py` (2026-11-24: the arms parity leg
+this pointed at is gone).
 """
 
 from __future__ import annotations

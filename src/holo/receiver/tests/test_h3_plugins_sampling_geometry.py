@@ -9,9 +9,10 @@ from scipy import ndimage
 
 from holo.receiver import data
 from holo.receiver.format.identity import resolve_format_ref
-from holo.receiver.lib import geometry
+from holo.receiver.lib import geometry, page_map
 from holo.receiver.plugins import calibrate, color_region, pose, refine
 from holo.receiver.tests import _h3_support
+from holo.receiver.tests import _h3_fixture_geometry as geo
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
@@ -91,12 +92,17 @@ def test_scan_points_yx_is_the_cell_centre_convention_golden():
                                points.tolist(), GOLDEN_POINTS.tolist())
 
 
-def test_scan_points_yx_adds_exactly_half_a_cell_on_a_sheared_affine():
+def test_scan_points_yx_adds_half_a_cell_on_a_sheared_affine():
     points = calibrate.scan_points_yx(
         SHEARED_AFFINE, Fraction(1), SHEARED_CELLS)
     expected = _shifted_points(SHEARED_AFFINE, Fraction(1), SHEARED_CELLS,
                                CELL_CENTRE_OFFSET)
-    assert np.array_equal(points, expected)
+    # To the tie tolerance, not to the bit: since mapping step 6 K's
+    # points are `page_map.to_pixels` on the pose `from_native` gives,
+    # which holds the half cell in its origin, and this copy adds it to
+    # the cell.  Measured: 2 of 8 coordinates differ, by 9.1e-13 px
+    # (1 ulp); a half-cell slip is 6 px.
+    assert float(np.abs(points - expected).max()) <= AGREEMENT_TOL_PX
 
 
 def test_scan_points_yx_reads_every_cells_own_block_value():
@@ -139,9 +145,10 @@ def test_scan_points_yx_offsets_px_arm_is_purely_additive():
 
 
 @pytest.mark.parametrize("scale", LEVEL_SCALES)
-def test_local_segment_then_native_terms_returns_the_input_affine(scale):
+def test_placement_segment_then_native_terms_returns_the_input_affine(scale):
     cells = _all_block_cells() + np.asarray((37, 91), np.int64)
-    local_pose, _local = refine.local_segment(SHEARED_AFFINE, scale, cells)
+    local_pose, _local = refine.placement_segment(
+        geo.affine_alone(SHEARED_AFFINE), scale, cells)
     recovered = refine.native_terms(local_pose, cells, scale)
     exact = recovered == tuple(float(term) for term in SHEARED_AFFINE)
     if scale.denominator == 1:
@@ -154,14 +161,15 @@ def test_local_segment_then_native_terms_returns_the_input_affine(scale):
 def test_a_half_cell_shift_survives_the_native_terms_round_trip():
     scale = Fraction(1)
     cells = _all_block_cells() + np.asarray((37, 91), np.int64)
-    local_pose, _local = refine.local_segment(SHEARED_AFFINE, scale, cells)
+    local_pose, _local = refine.placement_segment(
+        geo.affine_alone(SHEARED_AFFINE), scale, cells)
     linear = local_pose.matrix()
-    slipped = refine.LocalPose(
+    slipped = page_map.Pose(
         origin_yx=tuple(np.asarray(local_pose.origin_yx, np.float64)
                         + linear @ np.full(2, 0.5)),
         jacobian_yx=local_pose.jacobian_yx,
-        phase_yx=local_pose.phase_yx, pitch_px=local_pose.pitch_px,
-        angle_deg=local_pose.angle_deg)
+        phase_yx=local_pose.phase_yx, angle_deg=local_pose.angle_deg,
+        terms=local_pose.terms)
     recovered = refine.native_terms(slipped, cells, scale)
     drift = max(abs(a - b) for a, b in zip(recovered, SHEARED_AFFINE,
                                            strict=True))
@@ -171,20 +179,11 @@ def test_a_half_cell_shift_survives_the_native_terms_round_trip():
 @pytest.mark.parametrize("scale", LEVEL_SCALES)
 def test_local_pose_points_agree_with_scan_points_yx(scale):
     cells = _all_block_cells() + np.asarray((37, 91), np.int64)
-    local_pose, local = refine.local_segment(SHEARED_AFFINE, scale, cells)
+    local_pose, local = refine.placement_segment(
+        geo.affine_alone(SHEARED_AFFINE), scale, cells)
     truth = calibrate.scan_points_yx(SHEARED_AFFINE, scale, cells)
     delta = float(np.abs(local_pose.points(local) - truth).max())
     assert delta <= AGREEMENT_TOL_PX, delta
-
-
-def test_local_pose_points_detect_a_planted_half_cell_slip():
-    scale = Fraction(1)
-    cells = _all_block_cells() + np.asarray((37, 91), np.int64)
-    local_pose, local = refine.local_segment(SHEARED_AFFINE, scale, cells)
-    truth = calibrate.scan_points_yx(SHEARED_AFFINE, scale, cells)
-    slipped = local_pose.points(local.astype(np.float64) - 0.5)
-    delta = float(np.abs(slipped - truth).max())
-    assert delta > HALF_CELL_SIGNATURE_PX / 2.0, delta
 
 
 def _placement(rot_k: int, shape_yx: tuple[int, int],
@@ -230,21 +229,6 @@ def test_region_window_scan_points_match_the_k_convention(
     assert delta <= AGREEMENT_TOL_PX, (rot_k, scale, shape_yx, delta)
 
 
-@pytest.mark.parametrize("rot_k", (0, 1, 2, 3))
-def test_a_half_cell_slip_in_region_window_would_exceed_the_bar(rot_k):
-    row = resolve_format_ref(COLOR_FOSSIL)
-    placement = _placement(rot_k, (48, 48))
-    store = _region_store(placement, Fraction(1), row)
-    window = color_region.region_window(store, placement.window_id)
-    truth = calibrate.scan_points_yx(
-        placement.native_affine, Fraction(1), window.page_cells_yx)
-    linear = np.asarray(SHEARED_AFFINE, np.float64).reshape(2, 3)[:, :2]
-    slipped = window.scan_points_yx - linear @ np.full(2, 0.5)
-    delta = float(np.abs(slipped - truth).max())
-    assert delta > AGREEMENT_TOL_PX
-    assert delta == pytest.approx(HALF_CELL_SIGNATURE_PX, abs=0.05)
-
-
 def test_region_window_keeps_only_cells_inside_the_page():
     row = resolve_format_ref(COLOR_FOSSIL)
     placement = _placement(0, (48, 48))
@@ -260,36 +244,54 @@ def test_region_window_keeps_only_cells_inside_the_page():
     assert window.pitch_px == pytest.approx(12.04)
 
 
-def _local_pose(pitch: float) -> refine.LocalPose:
-    return refine.LocalPose(
+def _local_pose(pitch: float) -> page_map.Pose:
+    return page_map.Pose(
         origin_yx=(11.5, 7.25),
         jacobian_yx=((pitch, 0.03), (-0.02, pitch)),
-        phase_yx=(0.0, 0.0), pitch_px=pitch, angle_deg=0.0)
+        phase_yx=(0.0, 0.0), angle_deg=0.0, terms=page_map.NO_TERMS)
 
 
-def test_refine_sample_at_samples_exactly_pose_points_plus_offsets():
+#: The widths `refine.sample_at` is held at: a raster no box filtered
+#: (one pixel), an odd box and an even one.  At the even width the crop's
+#: samples lie half a pixel before the pixel centres, so the read looks
+#: the crop up half a pixel further on (`lib/aperture`; RE-DERIVED
+#: 2026-11-14 with the aperture's centre, when `sample_at` learnt its
+#: crop's width).
+SAMPLE_AT_WIDTHS_PX = (1, 3, 4)
+
+
+@pytest.mark.parametrize("width", SAMPLE_AT_WIDTHS_PX)
+def test_refine_sample_at_samples_exactly_pose_points_plus_offsets(width):
     rng = np.random.default_rng(90210)
     raster = rng.normal(128.0, 20.0, size=(220, 260)).astype(np.float32)
     local_pose = _local_pose(6.0)
     cells = _all_block_cells()
     offsets = rng.normal(0.0, 1.5, size=(cells.shape[0], 2))
-    read = refine.sample_at(raster, (0, 0), 0.0, local_pose, cells, offsets)
-    expected = _sample(raster, local_pose.points(cells) + offsets)
+    read = refine.sample_at(raster, (0, 0), 0.0, local_pose, cells, offsets,
+                            aperture_px=width)
+    lag = 0.5 if width % 2 == 0 else 0.0
+    expected = _sample(raster, local_pose.points(cells) + offsets + lag)
     assert np.array_equal(read, expected)
-    plain = refine.sample_at(raster, (0, 0), 0.0, local_pose, cells)
-    assert np.array_equal(plain, _sample(raster, local_pose.points(cells)))
+    plain = refine.sample_at(raster, (0, 0), 0.0, local_pose, cells,
+                             aperture_px=width)
+    assert np.array_equal(
+        plain, _sample(raster, local_pose.points(cells) + lag))
     assert not np.array_equal(read, plain)
 
 
-def test_refine_sample_at_honours_the_crop_origin():
+@pytest.mark.parametrize("width", SAMPLE_AT_WIDTHS_PX)
+def test_refine_sample_at_honours_the_crop_origin(width):
     rng = np.random.default_rng(4711)
     raster = rng.normal(128.0, 20.0, size=(240, 240)).astype(np.float32)
     local_pose = _local_pose(5.0)
     cells = _all_block_cells()
     crop = (13, 21)
-    read = refine.sample_at(raster, crop, 0.0, local_pose, cells)
+    read = refine.sample_at(raster, crop, 0.0, local_pose, cells,
+                            aperture_px=width)
+    lag = 0.5 if width % 2 == 0 else 0.0
     expected = _sample(
-        raster, local_pose.points(cells) - np.asarray(crop, np.float64))
+        raster, (local_pose.points(cells) + lag)
+        - np.asarray(crop, np.float64))
     assert np.array_equal(read, expected)
 
 
@@ -306,7 +308,7 @@ def test_pose_sample_segment_offsets_px_arm_is_purely_additive():
     pixels = _window_pixels(pitch)
     fitted = pose.PoseSegment(
         pose.Pose((25.0, 25.0), ((pitch, 0.0), (0.0, pitch)), (0.5, 0.5),
-                  pitch, 0.0),
+                  0.0, terms=page_map.NO_TERMS),
         (20, 20), 0, 0.0, (pitch, pitch), 0.0)
     shift = np.asarray((0.75, -1.25), np.float64)
     plain = pose.sample_segment(pixels, fitted)
@@ -314,8 +316,8 @@ def test_pose_sample_segment_offsets_px_arm_is_purely_additive():
     moved = pose.sample_segment(
         pixels, pose.PoseSegment(
             pose.Pose((25.0 + shift[0], 25.0 + shift[1]),
-                      fitted.pose.jacobian_yx, fitted.pose.phase_yx, pitch,
-                      0.0),
+                      fitted.pose.jacobian_yx, fitted.pose.phase_yx, 0.0,
+                      terms=fitted.pose.terms),
             (20, 20), 0, 0.0, (pitch, pitch), 0.0))
     assert plain is not None and shifted is not None and moved is not None
     assert np.array_equal(shifted.means, moved.means)

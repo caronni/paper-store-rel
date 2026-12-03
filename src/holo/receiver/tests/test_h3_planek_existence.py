@@ -69,6 +69,8 @@ TARGET_RESIDUE = 8
 # recovers the whole band; the null arm certifies nothing at all.
 CONTROL_GAIN = 0
 PLANEK_GAIN = 8
+#: PIN LEDGER (2026-11-24: the heading; the dated re-pins of this module's
+#: measured pins are the notes below, 2026-09-07 and 2026-09-08)
 #: the same probe with a standing field under the sweep (re-measured
 #: 2026-09-07, when the field became the point the sweep starts from
 #: instead of a reason to skip it).  It is EQUAL to `PLANEK_GAIN`, so
@@ -123,9 +125,13 @@ def test_the_fixture_aims_at_cell_centres_not_corners():
     for window in windows:
         wy, wx = divmod(int(window.patch_ordinal), channel.windows_side)
         # `render` lays window (wy, wx)'s first cell as a PPC-sized block
-        # starting here, so the cell's CENTRE is half a cell further on.
-        expected = (fixture.MARGIN_PX + (wy * span + 0.5) * fixture.PPC,
-                    fixture.MARGIN_PX + (wx * span + 0.5) * fixture.PPC)
+        # starting at this pixel index, so the block's edge is half a
+        # pixel before it in the pixel-centre frame and the cell's CENTRE
+        # is half a cell further on (RE-DERIVED 2026-11-14 with the
+        # aperture's centre, as the uplift twin).
+        expected = (
+            fixture.MARGIN_PX - 0.5 + (wy * span + 0.5) * fixture.PPC,
+            fixture.MARGIN_PX - 0.5 + (wx * span + 0.5) * fixture.PPC)
         first = window.scan_points_yx[0]
         assert (float(first[0]), float(first[1])) == expected, (
             "the fixture is aiming at a cell CORNER: half a cell here is "
@@ -264,7 +270,9 @@ def _seam_store(row, geometry, windows, places, planes, frontier,
         page_plane_fields=lambda page: (None, None, None),
         certificates=lambda: dict(frontier),
         has_certificate=lambda key: key in frontier,
-        union_rung_ordinal=lambda ppc: 0)
+        union_rung_ordinal=lambda ppc: 0,
+        union_generation=lambda page, ty, tx, ppc: 0,
+        tile_lane_generation=lambda key: 0)
 
 
 def test_prepare_builds_a_plan_whose_job_certifies_through_the_row_seam(

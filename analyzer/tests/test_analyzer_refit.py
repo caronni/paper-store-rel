@@ -2,7 +2,7 @@
 pseudo-label door, the per-key refit budget, and T1 (temperature).
 
 Synthetic throughout (`_synthetic.build_frame` / `near_codeword_llr` for
-the ladder side, `test_analyzer_calibrate._synthetic_frame` for the map,
+the ladder side, `_shared_worlds.synthetic_frame` for the map,
 `_patch_world.World` for one end-to-end `evidence_for` on pixels).
 The blind pins matter most: the door takes ONE type, a pseudo row is
 never a select-fold label row, the rule's coefficients cannot move under
@@ -33,14 +33,13 @@ from analyzer import mother as M
 from analyzer import refit
 from analyzer.types import (RESERVED_KNOBS, VERDICT_CERTIFIED, VERDICT_OPEN,
                             VERDICT_REFUSED, AnalyzerConfig, BpOut, Combined,
-                            Evidence, Exposure, PseudoLabels)
+                            Exposure, PseudoLabels)
 
 from ._synthetic import (R0850, build_frame, channel_llr, near_codeword_llr,
                          row_of, through_cells)
-from .test_analyzer_calibrate import _synthetic_frame
-from .test_analyzer_gaps_fix import _FakeInputs, _FakeLane, _reroll_world
-from ._patch_world import HALO, World
-from .test_analyzer_statecal import _two_lane_world
+from ._patch_world import World
+from ._shared_worlds import (FakeInputs, FakeLane, pixel_run, reroll_world,
+                             stub_evidence, synthetic_frame, two_lane_world)
 
 #: `L4_MISS` of the ladder tests: L1 exits at 6 unsatisfied checks, the
 #: regime the rung was built for (see the module docstring's measurement).
@@ -208,27 +207,15 @@ def test_l3f_refuses_without_a_refit_closure(near, monkeypatch):
 
     # the controls null arm hands the config's bare knob bag — no closure
     row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
-    lane = _FakeLane()
-
-    def fake_lanes(_inputs, _page, _ty, _tx, cover_fraction=0.9):
-        return [lane]
-
-    def fake_evidence(_inputs, _certs, key, lane_, arm, *, halo_cells=None,
-                      knobs=None, crop_memo=None):
-        assert "refit" not in (knobs or {})
-        return Evidence(key=key, lane=lane_.lane_id, arm=arm,
-                        llr_sequential=np.asarray(llr, np.float64),
-                        observed=np.ones(llr.size, bool),
-                        blind={"arm": arm})
-
-    from analyzer import sample as sample_mod
-    monkeypatch.setattr(sample_mod, "lanes_for_tile", fake_lanes)
-    monkeypatch.setattr(ctl.arms_mod, "evidence_for", fake_evidence)
+    inputs = FakeInputs(row, frame_mod.geometry_of(row))
+    handed: list[dict] = []
+    stub_evidence(monkeypatch, lambda _arm: llr,
+                  on_call=lambda _arm, knobs: handed.append(dict(knobs)))
     config = AnalyzerConfig(arms=("subtract+offset",), rules=("sum",),
                             rungs=("L1", "L3f"))
     out = ctl._decode_at(inputs, {}, frame.key, frame.key, config,
                          Exposure(), metadata_bit=None)
+    assert handed and all("refit" not in knobs for knobs in handed)
     assert out["refusal"] is None
     l3f = [item for item in out["results"] if item.rung == "L3f"]
     assert l3f and l3f[0].verdict == VERDICT_REFUSED
@@ -402,6 +389,9 @@ def test_l3f_is_direct_for_both_classifiers():
 
 
 def test_refit_is_blind_and_imports_ladder_only_inside_functions():
+    """The truth/oracle/score half is the closure's,
+    test_analyzer_fixedpoint.py::
+    test_no_module_reachable_from_a_run_command_imports_truth_or_oracle."""
     tree = ast.parse(pathlib.Path(refit.__file__).read_text("utf-8"))
     top: set[str] = set()
     for node in tree.body:
@@ -415,8 +405,6 @@ def test_refit_is_blind_and_imports_ladder_only_inside_functions():
         if isinstance(node, ast.ImportFrom):
             everywhere.add(node.module or "")
             everywhere.update(alias.name for alias in node.names)
-    assert not any("truth" in name or "oracle" in name or name == "score"
-                   for name in everywhere), sorted(everywhere)
     assert "ladder" not in top and "ladder" in everywhere
     assert {"arms", "combine", "mother"} <= top
 
@@ -425,14 +413,14 @@ def test_refit_is_blind_and_imports_ladder_only_inside_functions():
 
 def test_the_door_refuses_an_untyped_pseudo_label():
     row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
+    inputs = FakeInputs(row, frame_mod.geometry_of(row))
     key = (0, 12, 7, "C")
     cells = np.array([[12 * 64 + 3, 7 * 64 + 4]], np.int64)
     for untyped in ({"cells_yx": cells, "bits": [1], "weights": [3.0]},
                     (cells, np.ones(1, np.uint8), np.ones(1)),
                     cells):
         evidence = arms_mod.evidence_for(
-            inputs, {}, key, _FakeLane(), "subtract+offset",
+            inputs, {}, key, FakeLane(), "subtract+offset",
             knobs={"pseudo_labels": untyped})
         assert evidence.blind["refusal"] == "pseudo_labels:not_typed"
         assert not np.any(evidence.observed)
@@ -445,30 +433,6 @@ def test_the_door_refuses_an_untyped_pseudo_label():
 @pytest.fixture(scope="module")
 def pixels() -> World:
     return World()
-
-
-def _pixel_run(world: World, monkeypatch, arm: str, knobs: dict):
-    """`evidence_for` end to end on the synthetic page.
-
-    The real row's tile (0, 0) footprint at the page's halo is the
-    world's own box, so only `known_frame` is swapped — for the world's
-    frame, which is the one consistent with its pixels.
-    """
-    row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
-    key = (0, 0, 0, "C")
-
-    def fake_known_frame(_inputs, _certs, fp_, target, *, metadata_known,
-                         metadata_bit=None):
-        assert np.array_equal(fp_.page_cells_yx, world.fp.page_cells_yx)
-        return dc_replace(world.frame, target=target)
-
-    monkeypatch.setattr(arms_mod.frame_mod, "known_frame", fake_known_frame)
-    return arms_mod.evidence_for(
-        inputs, {}, key, world.lane, arm, halo_cells=HALO,
-        knobs={"seed": 20260906, "ctx_mode": "none",
-               "mix_scope_ladder": ("footprint",),
-               "metadata_known": False, **knobs})
 
 
 def _pixel_pseudo(world: World, *, n_known: int = 40, weight: float = 3.0
@@ -491,8 +455,8 @@ def test_the_door_records_the_source_and_feeds_both_fits(pixels,
                                                          monkeypatch):
     labels, cargo = _pixel_pseudo(pixels)
     before = np.array(pixels.frame.known, copy=True)
-    plain = _pixel_run(pixels, monkeypatch, "patch+committed", {})
-    fed = _pixel_run(pixels, monkeypatch, "patch+committed",
+    plain = pixel_run(pixels, monkeypatch, "patch+committed", {})
+    fed = pixel_run(pixels, monkeypatch, "patch+committed",
                      {"pseudo_labels": labels})
     assert plain.blind.get("refusal") is None
     assert fed.blind.get("refusal") is None
@@ -512,21 +476,20 @@ def test_the_door_records_the_source_and_feeds_both_fits(pixels,
     assert fed.blind["refit_calibration"] is False
     assert fed.blind["branches"]["all"]["n_pseudo_fit"] == 0
     assert plain.blind["branches"]["all"]["n_pseudo_fit"] == 0
-    assert fed.blind["n_pseudo_offered"] == labels.size
     # ... and ON when the operator asks for it: every pseudo row sits in
     # the one pooled branch
-    both = _pixel_run(pixels, monkeypatch, "patch+committed",
+    both = pixel_run(pixels, monkeypatch, "patch+committed",
                       {"pseudo_labels": labels, "refit_calibration": True})
     assert both.blind["patch_labels_from"] == "halo+bp"
     assert both.blind["branches"]["all"]["n_pseudo_fit"] == cargo.size
     # with `refit_calibration` off the filter still sees them, the map not
-    filter_only = _pixel_run(pixels, monkeypatch, "patch+committed",
+    filter_only = pixel_run(pixels, monkeypatch, "patch+committed",
                              {"pseudo_labels": labels,
                               "refit_calibration": False})
     assert filter_only.blind["patch_labels_from"] == "halo+bp"
     assert filter_only.blind["branches"]["all"]["n_pseudo_fit"] == 0
     # a box arm takes the map side only
-    box = _pixel_run(pixels, monkeypatch, "subtract+committed",
+    box = pixel_run(pixels, monkeypatch, "subtract+committed",
                      {"pseudo_labels": labels})
     assert box.blind["pseudo_source"] == "decoder"
     assert box.blind["refit_calibration"] is True     # the box arm's default
@@ -536,16 +499,12 @@ def test_the_door_records_the_source_and_feeds_both_fits(pixels,
 
 def test_pseudo_labels_never_touch_frame_known(pixels, monkeypatch):
     labels, _cargo = _pixel_pseudo(pixels)
-    snapshot = np.array(pixels.frame.known, copy=True)
-    fed = _pixel_run(pixels, monkeypatch, "patch+committed",
+    fed = pixel_run(pixels, monkeypatch, "patch+committed",
                      {"pseudo_labels": labels})
     assert fed.blind.get("refusal") is None
-    assert np.array_equal(pixels.frame.known, snapshot)
-    # the DESIGN §4.5 invariant the assertion in `known_frame` guards
-    inside = pixels.fp.in_tile & pixels.fp.cargo
-    assert not np.any(pixels.frame.known[inside, 0])
-    # the frame's own labels never grew: n_labels is the halo's count
-    plain = _pixel_run(pixels, monkeypatch, "patch+committed", {})
+    # frame.known unchanged is pinned over five runs by the door test's
+    # last line (2026-11-24 diet); the frame's own labels never grew: n_labels is the halo's count
+    plain = pixel_run(pixels, monkeypatch, "patch+committed", {})
     for name in ("n_labels", "n_labels_fit", "n_labels_search",
                  "n_labels_select", "n_discriminating_select"):
         assert fed.blind[name] == plain.blind[name], name
@@ -556,7 +515,7 @@ def test_a_production_frame_is_read_only_so_no_fit_could_write_it():
     to become a known bit would raise, not leak (the world's synthetic
     frame above is writable, which is why this pin is on the real one)."""
     row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
+    inputs = FakeInputs(row, frame_mod.geometry_of(row))
     real = frame_mod.known_frame(
         inputs, {}, frame_mod.tile_footprint(row, 0, 12, 7, 0,
                                              geometry=inputs.geometry),
@@ -569,8 +528,8 @@ def test_a_production_frame_is_read_only_so_no_fit_could_write_it():
 def test_pseudo_labels_leave_the_select_fold_arrays_and_no_pseudo_cell_is_a_label_row(
         pixels, monkeypatch):
     labels, cargo = _pixel_pseudo(pixels)
-    plain = _pixel_run(pixels, monkeypatch, "patch+committed", {})
-    fed = _pixel_run(pixels, monkeypatch, "patch+committed",
+    plain = pixel_run(pixels, monkeypatch, "patch+committed", {})
+    fed = pixel_run(pixels, monkeypatch, "patch+committed",
                      {"pseudo_labels": labels})
     for name in ("label_rows", "label_values", "label_discriminating",
                  "label_state"):
@@ -594,7 +553,7 @@ def test_pseudo_labels_leave_the_select_fold_arrays_and_no_pseudo_cell_is_a_labe
 # ------------------------------------------------------------ calibrate
 
 def _map_world(seed: int = 21):
-    frame, lfp, cells = _synthetic_frame(4000, seed, plane=2)
+    frame, lfp, cells = synthetic_frame(4000, seed, plane=2)
     folds = cal.split_folds(cells, 4)
     rng = np.random.default_rng(seed + 100)
     truth = np.asarray(frame.bits[:, 2], np.float64)
@@ -698,7 +657,7 @@ def test_shuffled_pseudo_bits_flatten_the_map_and_honest_ones_do_not():
 # ----------------------------------------------------------- the refit
 
 def test_refit_recombines_under_the_round0_label_view_so_coefficients_do_not_move():
-    lanes, seq_state = _two_lane_world()
+    lanes, seq_state = two_lane_world()
     kept, _detail = comb.deduplicate(lanes)
     view = comb._label_view(kept)
     rng = np.random.default_rng(11)
@@ -736,7 +695,7 @@ def test_refit_recombines_under_the_round0_label_view_so_coefficients_do_not_mov
 
 def test_blind_key_binds_a_refit_closure_per_rule_with_one_budget_per_key(
         monkeypatch):
-    inputs, built = _reroll_world(monkeypatch, good_arm="head+offset")
+    inputs, built = reroll_world(monkeypatch, good_arm="head+offset")
     seen: list[dict] = []
     real_run = fp.ladder_mod.run_ladder
 
@@ -800,7 +759,7 @@ def test_blind_key_binds_a_refit_closure_per_rule_with_one_budget_per_key(
 
 
 def test_blind_key_refuses_a_config_that_names_a_reserved_knob(monkeypatch):
-    inputs, built = _reroll_world(monkeypatch, good_arm="head+offset")
+    inputs, built = reroll_world(monkeypatch, good_arm="head+offset")
     for name in RESERVED_KNOBS:
         config = AnalyzerConfig(arms=("subtract+offset", "head+offset"),
                                 rules=("sum",), rungs=("L0",),

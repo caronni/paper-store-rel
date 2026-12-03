@@ -69,6 +69,11 @@ def _build_parser() -> _Parser:
     decode.add_argument("--diag", type=int, metavar="PORT")
     decode.add_argument("--run-dir", dest="run_dir", type=Path)
     decode.add_argument("--resume", type=Path, metavar="STATE_FILE")
+    decode.add_argument("--sawtooth", type=Path, action="append",
+                        default=[], metavar="FILE",
+                        help="a scan's measured print steps and scanner "
+                             "joints (holo-sawtooth-1), matched to its scan "
+                             "by sha256; repeatable, one file a scan")
     decode.add_argument("--snapshot-every", dest="snapshot_every_min",
                         type=float, default=30.0, metavar="MINUTES",
                         help="safety facts.npz cadence (0 = off); SIGUSR1 "
@@ -149,6 +154,7 @@ def _request(args: argparse.Namespace) -> engine.DecodeRequest:
         pooled_color_context=bool(args.pooled_color_context),
         refine_gate=str(args.refine_gate),
         resume=args.resume,
+        sawtooth=tuple(args.sawtooth),
         snapshot_every_s=(float(args.snapshot_every_min) * 60.0
                           if args.snapshot_every_min and
                           args.snapshot_every_min > 0 else None))

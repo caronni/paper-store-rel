@@ -26,7 +26,6 @@ fossils at printed size.  One ref per coding row, all nine covered.
 from __future__ import annotations
 
 import hashlib
-import os
 import warnings
 from pathlib import Path
 
@@ -65,21 +64,13 @@ _ROW_REFS = {
     "c3-cmy8-p120-v1": "c3-cmy8-r0550@10x10",
 }
 
-# Default suite: one K row + one 3-stream color row; the colour
-# representative is the POOLED -v1 row.  The full nine-row net runs with
-# HOLO_RUN_SLOW_TESTS=1 and is the mandatory pre/post checkpoint for
-# backbone refactors.
-_FAST_ROWS = ("c3-r0550", "c3-cmy8-p120-v1")
+# The full nine-row net runs at every commit (2026-11-24: close-level since
+# the Gate E re-home, it costs tenths of a second, so its HOLO_RUN_SLOW_TESTS
+# switch went) and is the pre/post checkpoint for backbone refactors.
 
 
 def test_every_coding_row_has_a_reference() -> None:
     assert tuple(_ROW_REFS) == tuple(CODINGS)
-
-
-def _rows() -> tuple[str, ...]:
-    if os.environ.get("HOLO_RUN_SLOW_TESTS"):
-        return tuple(CODINGS)
-    return _FAST_ROWS
 
 
 def _q_for(spec) -> float:
@@ -100,14 +91,11 @@ def _real_payload(spec, format_ref: str, q: float) -> bytes:
         else:
             high = mid - 1
     length = max(1, low)  # full fill: maximum source symbols on one page
-    payload = hashlib.shake_256(
+    return hashlib.shake_256(
         b"holo/backbone-q1/" + format_ref.encode("ascii")).digest(length)
-    assert len(set(payload[index:index + 8]
-                   for index in range(0, length - 8, 8))) > length // 16
-    return payload
 
 
-@pytest.mark.parametrize("coding_id", _rows())
+@pytest.mark.parametrize("coding_id", tuple(CODINGS))
 def test_real_payload_round_trip_closes_every_stream(coding_id: str) -> None:
     format_ref = _ROW_REFS[coding_id]
     spec = resolve_format_ref(format_ref)

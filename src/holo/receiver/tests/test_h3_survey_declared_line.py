@@ -38,8 +38,8 @@ reads a 4096 window (LINE_WINDOW_PX), where the same captures read: H
 11.0-20.4 at P, G 19.9-25.2, empty rings at most 4.85 (five windows per
 capture, 2026-10-03) -- LINE_FLOOR 7.0 sits between.
 
-THE STIMULUS is the module lattice of test_h3_plugins_intake_survey (6
-px cells at 1200 dpi, 1/200 in).  The real misfire has no synthetic
+THE STIMULUS is the lattice of test_h3_plugins_intake_survey, in
+_h3_survey_lattice since 2026-11-27 (6 px cells at 1200 dpi, 1/200 in).  The real misfire has no synthetic
 twin — a random binary lattice carries no dot sub-lattice to outvote
 its cell line — so the finer vote is stimulated by patching
 `survey._pitch_vote` to return one; the refusal is real: declared 1/100
@@ -59,12 +59,12 @@ from holo.receiver import data, engine
 from holo.receiver.format.identity import Family
 from holo.receiver.lib import pitch_line
 from holo.receiver.plugins import intake, survey
-from holo.receiver.tests.test_h3_plugins_intake_survey import (
+from holo.receiver.tests._h3_survey_lattice import (
     LATTICE_DPI,
     LATTICE_MARGIN_PX,
     LATTICE_PITCH_IN,
     LATTICE_PITCH_PX,
-    _lattice_grey,
+    render_lattice_grey,
 )
 
 DECLARED_PX = float(LATTICE_PITCH_IN) * LATTICE_DPI
@@ -79,7 +79,7 @@ SMALLEST_JUDGED_SIDE_PX = 112
 
 @pytest.fixture(scope="module")
 def lattice() -> np.ndarray:
-    return _lattice_grey()
+    return render_lattice_grey()
 
 
 def _capture_and_planes(tmp_path: Path, image: np.ndarray,

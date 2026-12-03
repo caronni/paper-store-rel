@@ -18,6 +18,11 @@ as before (72 x 63, or wider when a line needs it, up to 96 columns).
 A text leaf longer than 63 lines continues on further sheets (the grey
 viewing header says "continued k of n"); the leaf text itself is unchanged.
 
+GAP MARKER: a line of a text leaf that is exactly `%gap` is not drawn; the
+lines after it are set half a line pitch lower (stage 1's listing, the
+owner's ruling of 2026-11-06: air above the whole-file code so it is not
+taken for a line of a.py).  A leaf without it is set as before.
+
 BITMAP CAPTION: an input given as (path, caption) -- from Python, see
 compose_leaves.py -- draws the caption in type below the module grid: the
 R2 page's overt leaf header (R2-FORMAT v1 "Geometry": volume, rung, leaf n
@@ -52,6 +57,7 @@ import os
 import re
 import sys
 import zipfile
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 DPI = 300
@@ -67,12 +73,14 @@ FONTS = ["/System/Library/Fonts/Menlo.ttc",
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT: Path = Path(__file__).resolve().parents[2]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
 FACES = {
     "ocrb": [os.environ.get("OCRB_FONT"),
-             "scratch/fonts/fonts-ocr-b-0.3.1/OCRB.otf"],
+             str(MAIN / "scratch/fonts/fonts-ocr-b-0.3.1/OCRB.otf")],
     "ocrb-redrawn": [os.path.join(os.path.dirname(HERE), "build", "ocr", "fonts",
                                   "ocrb-2015-10-27", "OCR-B-Regular.otf"),
-                     ("scratch/fonts/ocrb-2015-10-27.zip",
+                     (str(MAIN / "scratch/fonts/ocrb-2015-10-27.zip"),
                       "ocrb-2015-10-27/OCR-B-Regular.otf")],
     "andale": ["/System/Library/Fonts/Supplemental/Andale Mono.ttf"],
     "menlo": ["/System/Library/Fonts/Menlo.ttc"],
@@ -179,16 +187,24 @@ def sheets(lines, header):
             for k, p in enumerate(parts, 1)]
 
 
+GAP_MARK = "%gap"
+
+
 def text_page(lines, header):
     im = Image.new("L", A4, 255)
     d = ImageDraw.Draw(im)
     width = A4[0] - 2 * MARGIN
-    cols = min(96, max(COLS, max((len(l) for l in lines), default=0)))
+    cols = min(96, max(COLS, max((len(l) for l in lines if l != GAP_MARK), default=0)))
     font = font_for_width(width, cols)
     pitch = (A4[1] - 2 * MARGIN) // (ROWS + 1)
     draw_line(d, MARGIN, MARGIN // 2, header, font, fill=120)
-    for i, line in enumerate(lines[:ROWS]):
-        draw_line(d, MARGIN, MARGIN + (i + 1) * pitch, line.rstrip("\n")[:cols], font)
+    row, air = 0, 0
+    for line in lines[:ROWS]:
+        if line == GAP_MARK:                 # not drawn: half a pitch of air below
+            air += pitch // 2
+            continue
+        draw_line(d, MARGIN, MARGIN + (row + 1) * pitch + air, line.rstrip("\n")[:cols], font)
+        row += 1
     return im
 
 

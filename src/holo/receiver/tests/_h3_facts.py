@@ -1,16 +1,22 @@
 from __future__ import annotations
 
 import dataclasses
+import functools
 import tempfile
+from collections.abc import Iterable
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from holo.receiver import data, engine
 from holo.receiver.data import WindowId
+from holo.receiver.lib import sawtooth_file
+from holo.receiver.descriptor import WorkerBookmark
 from holo.receiver.format import tile_codec
-from holo.receiver.plugins import calibrate, color_model, place_pass
+from holo.receiver.plugins import calibrate, color_model, place, place_pass
 from holo.receiver.plugins import place_sched
 from holo.receiver.plugins import color_region_head, refine
 
@@ -20,26 +26,63 @@ EXTENT = (0, 0, 64, 64)
 WINDOW_ID = (CAPTURE_ID, 0, 0, EXTENT)
 PROBE_ORDINAL = 9999
 
+#: Every store cell a fold writes, and only those: `cells_written` and
+#: `store_snapshot` range over this list, so "exactly" in
+#: test_h3_store_wakes means exactly over it.  Five groups stay out on
+#: purpose: (1) the intake lanes `_rasters`, `_planes_by_lane` (written by
+#: engine._start and `declare_planes`, never by a fold); (2) the
+#: accounting `_account` (the merge's); (3) the view caches `_*_view`;
+#: (4) the done check's caches `_done_probes`, `_done_asks` (and the
+#: constant `_no_done_tiles`), which nothing decides on: written by the
+#: check, on the read path and on the placement fold's (the fold's
+#: re-opening asks the check, and the fold drops a window's ask when it
+#: places), as the done memo is; (5) the done memo
+#: `_window_done_seen`, `_window_done_region`, a memo written on a fold's
+#: path (store.reopened_done_windows pops it under `_fold_placement`) and
+#: kept out by its own comment in `_Store.__init__`.  2026-11-24
+#: (whole-lane review, R5 B1): the last four, fold-written and missing
+#: until then, appended.  2026-11-27 (MAIN-THREAD 4.3): the done grid is
+#: a fold-written cell now, `_done_grids`, and `_pose_stamp` became
+#: `_region_placed`; the caches `_done_grid_cache` and `_done_cells_cache`
+#: are gone.
 STORE_CELLS = (
-    "_captures", "_levels", "_surveys", "_frames", "_plan_total", "_windows",
+    "_captures", "_levels", "_surveys", "_capture_steps", "_frames",
+    "_plan_total", "_windows",
     "_ordinal_wid", "_place_stages", "_placements", "_page_cells",
     "_pose_gen", "_lattice_seeds", "_live_pages", "_lanes_on_page",
     "_region_pitch", "_region_sampling", "_evidence", "_region_ctx",
     "_color_rows", "_color_pops", "_pop_lanes", "_pooled_ctx",
     "_tile_cover_k", "_tile_cover_color", "_window_cover",
     "_color_row_cover", "_color_lane_assembled", "_color_lane_head",
-    "_color_lane_head_fits",
+    "_color_lane_head_fits", "_color_lane_fit_windows",
     "_certificates", "_equations", "_attempt_outcomes",
     "_attempt_latest", "_attempt_ever_failed_footing", "_tile_lane_generation",
     "_union_generation",
-    "_plane_fields", "_field_observations", "_evidence_revision")
+    "_plane_fields", "_field_observations", "_evidence_revision",
+    "_region_placed", "_lane_page_wids", "_window_reach", "_evidence_reach",
+    "_done_grids")
+
+
+@functools.cache
+def _run_root() -> tempfile.TemporaryDirectory:
+    """One temporary root a process for the benches' run dirs, removed
+    when the process exits (2026-11-24, whole-lane review R1 row 13: a
+    bare `tempfile.mkdtemp` run dir stayed behind in $TMPDIR, one per
+    engine built; the sixty-odd callers in twenty modules keep their
+    calls, so the helper owns the cleanup instead of a `tmp_path`)."""
+    return tempfile.TemporaryDirectory(prefix="h3-benches-")
+
+
+def bench_run_dir(prefix: str = "h3-facts-") -> Path:
+    """A fresh, empty run dir of its own under the process's root."""
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=_run_root().name))
 
 
 def new_engine(workers: int = 1) -> engine._Engine:
     request = data.DecodeRequest(
         scans=(Path("scan.tiff"),), dpis=(1200.0,), format_ref=FORMAT_REF,
         max_pages=1, workers=workers, complete=False, no_close=False,
-        diag_port=None, run_dir=Path(tempfile.mkdtemp(prefix="h3-facts-")))
+        diag_port=None, run_dir=bench_run_dir())
     return engine._Engine(request, [])
 
 
@@ -65,6 +108,148 @@ def survey() -> data.CaptureSurvey:
         area_mm2=100.0, median_tensor_score=1.0)
     return data.CaptureSurvey(capture_id=CAPTURE_ID, regions=(region,),
                               pitch_class=Fraction(1, 300), pitch_px=4.0)
+
+
+def capture_steps(capture_id: str = CAPTURE_ID) -> data.CaptureSteps:
+    """A small profile on both axes at the fact's widths, over the survey's
+    one region (`survey`), as a file gives it: two row lines (a loss of one
+    dot and a gain of one dot), one column line, a gain of k - 1 = 2 dots,
+    and one joint on each scan axis, a loss at its loss size and a gain at
+    its doubled size (STEP-TERMS-PLAN section 3); each axis's cell size by
+    the format's formula (`sawtooth_file.mean_cell_px`) on the survey's
+    pitch."""
+    region = survey().regions[0]
+    rows = step_axis(
+        polylines=([[0.0, 95.5], [2047.0, 96.5]],
+                   [[0.0, 1023.5], [1024.0, 1024.0], [2047.0, 1025.5]]),
+        region=(0, 0), dots=(1, 1), sign=(1, -1),
+        joint_position_px=(511.5,), joint_size_px=(2.0,))
+    cols = step_axis(polylines=([[0.0, 703.5], [2047.0, 701.5]],),
+                     region=(0,), dots=(2,), sign=(-1,),
+                     joint_position_px=(1279.5,), joint_size_px=(-2.0,))
+    return steps_fact(capture_id, 3, (region,), rows, cols,
+                      device_px=(survey().pitch_px,) * 2)
+
+
+def step_axis(*, polylines: Iterable[object] = (), region: Iterable[int] = (),
+              dots: Iterable[int] = (), sign: Iterable[int] = (),
+              joint_position_px: Iterable[float] = (),
+              joint_size_px: Iterable[float] = ()) -> data.StepAxis:
+    """One axis of the fact from records ALREADY IN NATIVE PX BY CENTRE,
+    at the fact's widths (`data.StepAxis`).  No conversion happens here."""
+    lines = [list(values) for values in (region, dots, sign)]
+    shapes = [np.asarray(points, np.float64).reshape(-1, 2)
+              for points in polylines]
+    joints = [list(values) for values in (joint_position_px, joint_size_px)]
+    if {len(column) for column in lines} - {len(shapes)} \
+            or len({len(column) for column in joints}) > 1:
+        raise ValueError("step_axis: the per-line and per-joint columns "
+                         "must each have one entry per line and joint")
+    region_, dots_, sign_ = lines
+    position_, size_ = joints
+    return data.StepAxis(
+        polylines=tuple(points.astype(np.float32) for points in shapes),
+        region=np.asarray(region_, np.int16),
+        dots=np.asarray(dots_, np.int8), sign=np.asarray(sign_, np.int8),
+        joint_position_px=np.asarray(position_, np.float32),
+        joint_size_px=np.asarray(size_, np.float32))
+
+
+def steps_fact(capture_id: str, k: int, regions: Iterable[object],
+               rows: data.StepAxis, cols: data.StepAxis, *,
+               device_px: tuple[float, float] | None = None,
+               cell_px: dict[tuple[int, str], float] | None = None,
+               ) -> data.CaptureSteps:
+    """The fact over `regions` (each with `region_index`, `origin_yx` and
+    `extent_px`, as `data.Region`), its axes `rows` and `cols`, and per
+    region and axis its cell size: `cell_px[(index, axis)]` where given;
+    else, with `device_px` (per axis, rows then cols), the format's formula
+    on that device size over the region's own lines of the axis where any
+    stands (`sawtooth_file.mean_cell_px`, as a writer gives it); else none
+    (NaN)."""
+    regions = tuple(regions)
+    cells = []
+    for region in regions:
+        index = int(region.region_index)
+        row = []
+        for side, (name, axis) in enumerate((("rows", rows),
+                                             ("cols", cols))):
+            mine = [SimpleNamespace(dots=int(d), sign=int(s))
+                    for r, d, s in zip(axis.region, axis.dots, axis.sign)
+                    if int(r) == index]
+            if cell_px is not None and (index, name) in cell_px:
+                row.append(float(cell_px[(index, name)]))
+            elif device_px is not None and mine:
+                row.append(sawtooth_file.mean_cell_px(
+                    device_px[side], mine, k, float(region.extent_px[side])))
+            else:
+                row.append(np.nan)
+        cells.append(row)
+    return data.CaptureSteps(
+        capture_id=capture_id, k=int(k),
+        region_index=np.asarray([r.region_index for r in regions], np.int16),
+        region_origin_yx=np.asarray([r.origin_yx for r in regions],
+                                    np.int64).reshape(-1, 2),
+        region_extent_px=np.asarray([r.extent_px for r in regions],
+                                    np.int64).reshape(-1, 2),
+        cell_px=np.asarray(cells, np.float64).reshape(-1, 2),
+        rows=rows, cols=cols)
+
+
+def sawtooth_file_of(capture: sawtooth_file.CaptureEntry,
+                     declared: sawtooth_file.Declared, regions: Iterable[object],
+                     lines: dict[str, Iterable[tuple]],
+                     joints: dict[str, Iterable[tuple]] | None = None, *,
+                     device_px: dict[tuple[int, str], float] | None = None,
+                     verdict: str = "",
+                     notes: dict[str, object] | None = None,
+                     ) -> sawtooth_file.SawtoothFile:
+    """A sawtooth file's content as a writer builds it: over `regions`
+    (each with `region_index`, `origin_yx` and `extent_px`, as
+    `data.Region`), per axis name the `lines` as `(points, region index,
+    dots, sign)` (native px by centre, `[cross, along]`) and the `joints`
+    as `(position, size)`; every axis measured, with `verdict`; per region
+    and axis its `device_px[(index, axis)]` (absent: none) and, where a
+    line stands, the cell size by the format's formula on that device size,
+    else on the declared cell (`sawtooth_file.mean_cell_px`)."""
+    regions = tuple(regions)
+    joints = joints or {}
+    device_px = device_px or {}
+
+    def axis_entry(region: object, side: int, name: str
+                   ) -> sawtooth_file.AxisEntry:
+        index = int(region.region_index)
+        mine = []
+        for points, line_region, dots, sign in lines.get(name, ()):
+            if int(line_region) != index:
+                continue
+            polyline = np.asarray(points, np.float64).reshape(-1, 2).copy()
+            polyline.setflags(write=False)
+            mine.append(sawtooth_file.LineEntry(polyline=polyline,
+                                                dots=int(dots),
+                                                sign=int(sign)))
+        device = device_px.get((index, name))
+        cell = (sawtooth_file.mean_cell_px(
+            declared.cell_px if device is None else device, mine,
+            declared.cell_dots, float(region.extent_px[side]))
+            if mine else None)
+        return sawtooth_file.AxisEntry(
+            measured=True, reason="", verdict=verdict, device_px=device,
+            cell_px=cell, lines=tuple(mine))
+
+    return sawtooth_file.SawtoothFile(
+        capture=capture, declared=declared,
+        regions=tuple(sawtooth_file.RegionEntry(
+            index=int(region.region_index),
+            origin_yx=(int(region.origin_yx[0]), int(region.origin_yx[1])),
+            extent_px=(int(region.extent_px[0]), int(region.extent_px[1])),
+            rows=axis_entry(region, 0, "rows"),
+            cols=axis_entry(region, 1, "cols")) for region in regions),
+        joints_rows=tuple(sawtooth_file.JointEntry(float(p), float(z))
+                          for p, z in joints.get("rows", ())),
+        joints_cols=tuple(sawtooth_file.JointEntry(float(p), float(z))
+                          for p, z in joints.get("cols", ())),
+        notes=dict(notes or {}))
 
 
 def window(wid: tuple = WINDOW_ID,
@@ -272,6 +457,7 @@ def attempt(outcome: str = "attempted_failed") -> data.AttemptFact:
 BUILD = {
     "Capture": capture,
     "CaptureSurvey": survey,
+    "CaptureSteps": capture_steps,
     "Window": window,
     "Placement": lambda: placement(page=1),
     "PlaceOutcome": place_outcome,
@@ -293,6 +479,8 @@ BUILD = {
 PREREQUISITES = {
     "Capture": (),
     "CaptureSurvey": ("Capture",),
+    # the profile's fold looks its capture up, as the survey's does
+    "CaptureSteps": ("Capture",),
     "Window": ("Capture",),
     "Placement": ("Capture", "Window"),
     "PlaceOutcome": ("Capture", "Window"),
@@ -349,11 +537,109 @@ def cells_written(before: dict, after: dict) -> tuple[str, ...]:
                  if before[name] != after[name])
 
 
+def declare_planes(instance: engine._Engine,
+                   capture_id: str = CAPTURE_ID) -> engine._Engine:
+    """The capture's native plane declared to the store, as a decode's
+    intake declares every capture's (`engine._Engine._start`: the raster
+    and its lane), for a prepare that reads the lane's planes.  No fold
+    reads it.  The file is never opened: such a prepare gets the raster,
+    not its pixels."""
+    raster = data.PlaneRaster(capture_id=capture_id, level_index=0,
+                              plane="g", path=Path("planes/l0-g.npy"),
+                              shape_px=(4096, 4096))
+    instance._rasters = tuple(instance._rasters) + (raster,)
+    lane = (raster.capture_id, raster.level_index)
+    instance._planes_by_lane.setdefault(lane, {})[raster.plane] = raster
+    return instance
+
+
+def start_as_decode(instance: engine._Engine, capture: data.Capture,
+                    planes: Iterable[str],
+                    monkeypatch: pytest.MonkeyPatch) -> engine._Engine:
+    """`instance` started as a decode starts (`_start`), its intake
+    replaced by `capture` alone with `planes` declared on its native level
+    (the last); the bench starter of test_h3_steps_facts and
+    test_h3_sawtooth_file."""
+    native = capture.levels[-1]
+    rasters = tuple(data.PlaneRaster(
+        capture_id=capture.capture_id, level_index=native.index, plane=plane,
+        path=Path(f"planes/{plane}.npy"), shape_px=capture.shape_px)
+        for plane in planes)
+    monkeypatch.setattr(engine, "_intake_run",
+                        lambda request, row: ((capture,), rasters, ()))
+    instance._start()
+    return instance
+
+
+def frozen_survey_fold(store: engine._Engine,
+                       fact: data.CaptureSurvey) -> None:
+    """`store_folds._fold_survey` as it stood before STEP-TERMS-PLAN F1
+    (ce0ae405), body for body: the reference every mint test of the
+    profile is held to (`test_h3_steps_facts`)."""
+    store._surveys[fact.capture_id] = fact
+    capture = store._captures[fact.capture_id]
+    for level in capture.levels:
+        base = 0
+        for region in fact.regions:
+            frame = place.region_frame(region, level, store.row.pitch_in,
+                                       capture.dpi, capture.platen_backing)
+            if frame is None:
+                continue
+            key = (fact.capture_id, level.index, region.region_index)
+            store._frames[key] = frame
+            plan = place.window_plan(frame, level.index, base)
+            base += len(plan)
+            for window in plan:
+                store._ingest(window)
+        store._plan_total[(fact.capture_id, level.index)] = base
+
+
+def seated_windows(store: engine._Engine) -> list:
+    """The place births in the order the engine seated them (the
+    WorkerSeated events)."""
+    return [event.subject for event in store._events
+            if isinstance(event, data.WorkerSeated)
+            and event.plugin == "place"]
+
+
+def minted(store: engine._Engine) -> tuple:
+    """What a mint wrote, by value: the windows, the ordinals, the plan
+    totals, the frames' keys and the seating order."""
+    return (tuple(store.window(wid) for wid in store.windows()),
+            dict(store._ordinal_wid), dict(store._plan_total),
+            sorted(store._frames), seated_windows(store))
+
+
 def seeded_engine(fact_name: str) -> engine._Engine:
     instance = new_engine()
     for prerequisite in PREREQUISITES[fact_name]:
         instance._ingest(BUILD[prerequisite]())
     return instance
+
+
+class Wakes:
+    """The wake probe: it records every worker the engine pushes and
+    subscribes probe bookmarks to any keys (moved 2026-11-24 from
+    test_h3_store_wakes and test_h3_cell_classes, where it stood twice
+    verbatim; whole-lane review R7 row 11)."""
+
+    def __init__(self, engine: object) -> None:
+        self.engine = engine
+        self.pushed: list = []
+        engine._push_worker = self.pushed.append
+
+    def subscribe(self, *keys: tuple) -> WorkerBookmark:
+        subject = ("probe", len(self.engine._bookmarks))
+        worker = WorkerBookmark(plugin="probe", subject=subject, reads=keys)
+        self.engine._bookmarks[("probe", subject)] = worker
+        self.engine._register_reads(worker, keys)
+        return worker
+
+
+def wakes(fact_name: str) -> tuple[engine._Engine, Wakes]:
+    """`seeded_engine(fact_name)` and its wake probe."""
+    instance = seeded_engine(fact_name)
+    return instance, Wakes(instance)
 
 
 def fold_write_map() -> dict[str, tuple[str, ...]]:

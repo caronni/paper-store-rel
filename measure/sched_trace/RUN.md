@@ -94,10 +94,10 @@ Under `<run_dir>/sched-trace/`:
 
 | file | what | written |
 |---|---|---|
-| `summary.json` | every counter: the wake fan-out matrix (key kind × plugin), the push and pop funnels per plugin, exclusive main-thread seconds by category, per-plugin per-callback time and call counts, the bookmark census, the index census, the heap and RSS peaks, the digest's own cost | atomic at each dump |
+| `summary.json` | every counter: the wake fan-out matrix (key kind × plugin), the push and pop funnels per plugin, exclusive main-thread seconds by category, per-plugin per-callback time and call counts, the bookmark census, the index census, the heap and RSS peaks, the digest's own cost; since schema 2 also the busy figure without the tracer, the engine thread's CPU, fold seconds by fact type and the store's named work (section "Schema 2" below) | atomic at each dump |
 | `subscribers.json` | per key kind: keys, subscriptions, max, mean, p99 | atomic at each dump |
 | `fires.jsonl` | one row per fire: seq, plugin, subject, stage, cost, attempts, version_at_fire, tried_version_before, wakes_since_last_fire, wake_kinds_since_last_fire, cpu_s, wall_started_s, wall_ended_s, n_certificates/poses/words, n_facts, n_facts_refused, redundant_input, input_digest, input_digest_bare, reason | appended, flushed at each dump |
-| `timeline.jsonl` | a sample at most every 2 s: inflight, frontier_len, queued per plugin, wakes, fires, certificates, cumulative main-thread seconds by category, peak RSS | appended, flushed at each dump |
+| `timeline.jsonl` | a sample at most every 2 s and one at each dump, taken after the loop's fill (the finish's is the end state): inflight, frontier_len, queued per plugin, wakes, fires, certificates, cumulative main-thread seconds by category, busy with and (schema 2) without the tracer, the engine thread's CPU (schema 2), peak RSS | appended, flushed at each dump |
 | `place-ladder.jsonl` | per window, one row per seat / fire / retire, with stage, cost and wall — the "36 WindowScheduled for one window" story, reconstructible | appended, flushed at each dump |
 
 A killed run therefore loses at most one dump interval, and never half a
@@ -105,13 +105,25 @@ file: the JSON files are written tmp-then-`os.replace`, and the JSONL
 files are block-buffered and flushed at every dump (the reducer also
 tolerates one torn last line).
 
+Since 2026-11-21 `frontier_len` and `max_frontier_len` count the heap
+only: seats of a row the operator switched off on the diag pane are
+parked beside it, counted in `queued`, and filed by the push funnel as
+`first_seat`/`reseat_price`; the switch's changes are in `events.jsonl`
+(`PluginSwitched`), not in the trace.
+
 Reading caveats from the 2026-09-17 review, so nobody discovers them
 after the run: (a) the tracer's own hot-path cost sits INSIDE the
 categories it reports — about 0.3 µs per wake and ~1.1 µs per traced
 push, so of the order of 6–9 s charged to `touch`/`push` over a 5.9 M-wake
-run; (b) `max_index_keys` and `max_subscriptions` in the headline are
+run (since schema 2 its two big costs, the input digests and the fold
+records, are in the `tracer` bucket instead; the per-wake and per-push
+bookkeeping is not, it cannot be timed without costing more than it
+is); (b) `max_index_keys` and `max_subscriptions` in the headline are
 per-dump maxima (every five minutes), while `max_frontier_len` is exact
-(updated at every seat); (c) `place-ladder.jsonl` is unbounded — one
+(updated at every seat — save an un-park, 2026-11-21: switching a row
+back on moves its parked seats into the heap without a seat event and
+the same turn's fill pops them, so that peak goes unseen); (c)
+`place-ladder.jsonl` is unbounded — one
 line per seat, fire and retire — and the reducer loads it whole, so
 reduce a very long run on a machine with memory to spare.
 
@@ -151,6 +163,10 @@ tables (default 20).
 * **Where the expensive adjudication is.**  `place/stage`,
   `place/retire` and `tiles.scan/prepare` in the callback table are
   FM-2, FM-4 and FM-5/TILE-7 respectively, per call and in total.
+  Since 2026-11-27 (MAIN-THREAD 4.4) the cut's masking and owner settle
+  are in the job's `cpu_s`, not in `tiles.scan/prepare`, and the same
+  holds for union, retry and cond: a `prepare` figure of theirs taken
+  before that date holds the build, one taken after does not.
 * **The two funnels.**  `stale_seq` and `version_floor` are separated
   here; in the shipped engine they share `_stale_skips` and mean
   opposite things.  `seat_stands` is the user's "keep only the last
@@ -217,8 +233,12 @@ Stated plainly, so nobody reads a number it does not contain.
    because digesting the real one would move the plugin's own work onto
    the engine thread and corrupt the main-thread measurement this run
    exists to make.
-6. **The timeline's resolution.**  The sample is taken at the top of the
-   engine loop, so its cadence is bounded by how often that loop turns.
+6. **The timeline's resolution.**  The sample is taken once a loop turn,
+   after the fill (since 2026-11-27; at the top of the loop before), so
+   `inflight` counts the jobs the fill just submitted; a dump, which
+   runs from the operator's doors before the fill, owes the timeline a
+   row and that turn's sample after the fill takes it.  Its cadence is
+   bounded by how often that loop turns.
    On a real sheet with twelve workers and thousands of short jobs that
    is many times a second; on a page whose workers are all inside one
    long job it can be minutes (measured on the colour sim: four 15 s
@@ -231,15 +251,107 @@ Stated plainly, so nobody reads a number it does not contain.
    done-gate relaxation) are yield questions that a sim cannot answer
    and a single sheet cannot promote.
 
+## Schema 2 (2026-11-27, MAIN-THREAD 4.1)
+
+The summary's `schema` is 2; `report.py` reads 1 and 2 and prints what a
+schema-1 run did not record as such.  What each new figure is:
+
+* **`main_thread_s.tracer`** — the instrument's own work, as an
+  exclusive category beside the others (they still sum to the traced
+  wall): every input digest (`note_input`), every fold record
+  (`FoldRecorder.note`, and a `flush` that writes), every timeline row
+  (`sample`) and every dump (`_dump`).  It leaves the categories it ran
+  inside (`fill` for a digest, `fold` for a record, the caller's,
+  `merge` in a merge, for the flush after a fold, `other` for a
+  timeline row, `operator` for a dump, which keeps only the door's own
+  bracket) and every inclusive figure below.  What a caller builds to
+  hand the tracer stays where it is built: a `prepare`'s digest parts
+  (swim's covering windows and certified neighbourhood, local's donor
+  list, the colour row's lane counters; since 2026-11-27 no tile row's
+  component signature, which the job digests) and a
+  fold record's arguments (`store_folds._note_fold`).
+  `digest.cpu_s` is the digests' share of it (a wall reading, despite
+  the name kept from schema 1).  Since 2026-11-27 (MAIN-THREAD 4.4) the
+  tile rows (`tiles.scan`, `union`, `retry`, `cond`) take their cut's
+  digests in the job, after its meter is read: they count in
+  `digest.calls` and `by_kind`, at the merge (a fire abandoned at a stop
+  is not counted), and their hashing is timed in no figure, so
+  `digest.cpu_s` is the engine thread's digests only.
+* **`main_thread_busy_without_tracer_s`** — `main_thread_busy_s` (every
+  category but `wait` and `intake`, unchanged) less `tracer`: what the
+  engine thread would have been busy untraced, but for what is still
+  in other figures: the per-wake and per-push bookkeeping of caveat (a),
+  what callers build for the tracer (above), and the store's work
+  meter's own two clock reads a charge.
+* **`engine_thread_cpu_s`** — `time.thread_time()` of the engine thread
+  since the trace was armed in `_start`, read on that thread, in the
+  summary and in every timeline row.  Against the wall and the busy
+  figure it says how much of the thread's elapsed time it really had a
+  core: on a machine with more runnable threads than cores the busy
+  seconds include waiting for one (sheet H's 12 workers on machine 1).
+* **`callbacks`** — unchanged in shape; a `prepare`'s seconds no longer
+  include its digest.
+* **`folds_by_type`** — calls and wall seconds of `_fold` by fact type
+  (`Certificate`, `Placement`, `WindowEvidence`, …), INCLUSIVE like the
+  callback table (a fold that drives nested folds carries them), without
+  the tracer's work.  Their sum is not the exclusive `fold` category: a
+  fold that drives nested ingests (a `Survey` planning windows) carries
+  those folds and their `births` and `touch` seconds too.
+* **`work`** — calls and wall seconds the store charges by name,
+  INCLUSIVE, without the tracer's work.  Since 2026-11-27 (MAIN-THREAD
+  4.3, the done check asked per window) the names are `done_hold` (one
+  ask that found a kept answer, checking whether it still holds: the
+  generations of the poses it consulted and, for a false answer, the
+  placements since and the tiles it waits on; charged whether it holds
+  or not), `done_probe` (one placed window's probe made: the tiles its
+  extent's cells land on under its standing pose), `done_judge` (one
+  asking window judged, including the probes that judging made) and
+  `done_grid_next` (the certificate fold making a page's next grid of
+  done tiles, once per tile completed).  A probe served as kept is not
+  charged; whether a certificate completes its tile is in the
+  `Certificate` fold only.  A run made from commit 96367a6d (the meters
+  on the old code) has `done_cells` (a rebuild of a region's whole
+  done map, including the `done_grid` rebuilds it caused) and
+  `done_grid` (a rebuild of one page's grid from every certificate)
+  instead, and no `done_hold`.
+  **Before against after (2026-11-27):** a before-run counts rebuilds
+  of whole maps and grids, an after-run counts single holds, probes,
+  judgings and single-tile grid steps, so the calls are different
+  things and are not compared one for one.  After, `done_hold` plus
+  `done_judge` plus `done_grid_next` is the engine thread's time in the
+  pose-free done check of an unplaced window (`window_extent_done`; in
+  a decode every probe is made inside a judging), less a few
+  dictionary reads before the first mark.  Before, only the
+  rebuilds were charged: an ask served by the standing map (its stamp
+  compared, the window's slice of the map read) is in no figure; and
+  the `done_grid` rebuilds made inside `done_cells` are in both
+  figures.  So the before figures are not the whole done check, and a
+  difference of the two sums is not what the change saved.  What holds
+  the whole check on both sides, among other work, is the place row's
+  `stage` in the callback table (an unplaced window's ask) and the
+  `Placement` fold (the re-judging of suppressed windows).
+  On a resumed run the trace is armed before the snapshot is replayed,
+  so every replayed certificate that completes a tile is one
+  `done_grid_next` at the intake; a before-run rebuilt the grid at its
+  first ask instead.
+
+The pane's scheduler state (`StatBoard`) is written at the same point as
+the timeline sample, after the fill, so "in flight" there can show every
+worker busy; it was written after the merge before.
+
 ## The enumerated table this branch amended
 
 By ADDING this module with its reason, not by weakening the law behind
 it.
 
-* `test_h3_hygiene.py`'s `WALL_LICENSED` carries `"sched_trace.py": 10`.
-  The meter-vs-clock ruling bans wall clocks in production save
-  enumerated sites; this module is ten of them and is nothing but
-  wall clocks, because it IS the measurement.
+* `test_h3_hygiene.py`'s `WALL_LICENSED` carries the instrument's wall
+  clocks: `"sched_trace.py": 2` (the trace's start and `wall_s`) and,
+  since 2026-11-27, `"sched_trace_clock.py": 6` (the category clock,
+  split off at the 1000-line seam, and the inclusive meters' reading);
+  `METER_SITES` carries `"sched_trace_clock.py": 2` (the engine thread's
+  CPU).  It was `"sched_trace.py": 10` before.  The meter-vs-clock ruling
+  bans wall clocks in production save enumerated sites; these modules
+  are nothing but clocks, because they ARE the measurement.
 
 The one table it amends is that one. (An earlier text of this page
 named a second, a clock-reader list in `test_h3_drift_declared.py`

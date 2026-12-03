@@ -49,8 +49,9 @@ SOURCE_DIGEST = hashlib.sha256(
 
 # The CHEAP displaced page (2026-09-08, W3b): the clean colour sim's own
 # emit with the Y plane out of register, and nothing else — no noise, no
-# harder rung.  The expensive pair below is the yield instrument and it
-# costs more wall than the whole slow lane; this one exists to ask the
+# harder rung.  The expensive pair (`_h3_sims.make_color_hard`) was the
+# yield instrument, whose decodes cost more wall than the whole slow lane
+# and retired 2026-09-20; this one exists to ask the
 # FRAME questions (does the field read the same displacement at a
 # rotated placement, and off a confetti page mixing all four), which
 # need a page the field can correct completely rather than one it
@@ -126,78 +127,6 @@ def make_color_shifted(outdir: Path) -> Path:
                      _render_coverage(displaced, COLOR_BORDER_DOTS))
     (outdir / COLOR_PAYLOAD_NAME).write_bytes(payload)
     return outdir
-
-
-# The Y-DISPLACEMENT twin (2026-09-08, W8 R-E): the same emit, the same
-# amplitude and the same period, turned a quarter — Y's dots move along
-# the page's y axis by a whole-dot sinusoid, one cycle ACROSS the page.
-# The M281's dominant registration term is in y and no stimulus in this
-# tree has ever exercised it; the x page above and this one differ in
-# exactly one thing, which axis the printer got wrong.
-COLOR_SHIFTED_Y_TIFF_NAME = "sim-color-shifted-y-1200dpi.tiff"
-COLOR_SHIFTED_Y_TIFF_SHA256 = (
-    "9cdcb7921d157d2953bee38853e14da68ba8c182fc7f3774efa09a1693aecee2")
-EXPECTED_COLOR_SHIFTED_Y: dict[str, str] = {
-    COLOR_SHIFTED_Y_TIFF_NAME: COLOR_SHIFTED_Y_TIFF_SHA256,
-    COLOR_PAYLOAD_NAME: COLOR_PAYLOAD_SHA256,
-    COLOR_GT_NAME: COLOR_GT_SHA256,
-}
-
-
-def shift_plane_y(coverage: np.ndarray, plane: int,
-                  shift_dots: np.ndarray) -> np.ndarray:
-    """`_h3_sims.shift_plane_x` turned a quarter: each dot COLUMN moved.
-
-    The x shifter applied to the transposed page IS the y shifter, so
-    the whole-dot rule, the edge fill and the per-value grouping are the
-    pinned code's and cannot drift away from it.
-    """
-    return np.swapaxes(
-        shift_plane_x(np.swapaxes(coverage, 1, 2), plane, shift_dots),
-        1, 2)
-
-
-def make_color_shifted_y(outdir: Path) -> Path:
-    """The clean colour page with Y out of register along Y.
-
-    `make_color_shifted`'s page, one axis over: the displacement is the
-    same rounded sinusoid at the same amplitude, indexed by the dot
-    COLUMN rather than the dot row, so the two stimuli differ only in
-    the axis the error lies along.
-    """
-    import tifffile
-
-    from holo.format.resolve import resolve_format_ref
-    from holo.gen.emit import emit_volume
-
-    outdir = _guard_outdir(outdir)
-    spec = resolve_format_ref(COLOR_FORMAT_REF)
-    payload = det_bytes(COLOR_PAYLOAD_TAG, COLOR_PAYLOAD_BYTES)
-    emit_dir = outdir / COLOR_EMIT_DIRNAME
-    if emit_dir.is_dir():
-        shutil.rmtree(emit_dir)
-    emit_volume(spec, payload, COLOR_SOURCE_FRACTION, emit_dir)
-    coverage = _page_coverage(emit_dir, spec)
-    shift_dots = plane_x_shift_dots(coverage.shape[2],
-                                    COLOR_SHIFTED_AMPLITUDE_DOTS,
-                                    COLOR_SHIFTED_CYCLES)
-    displaced = shift_plane_y(coverage, COLOR_SHIFTED_PLANE, shift_dots)
-    tifffile.imwrite(outdir / COLOR_SHIFTED_Y_TIFF_NAME,
-                     _render_coverage(displaced, COLOR_BORDER_DOTS))
-    (outdir / COLOR_PAYLOAD_NAME).write_bytes(payload)
-    return outdir
-
-
-def capture_color_shifted_y(outdir: Path) -> SimCapture:
-    outdir = Path(outdir)
-    target = outdir / COLOR_SHIFTED_Y_TIFF_NAME
-    return SimCapture(
-        name="color-shifted-y", format_ref=COLOR_FORMAT_REF, dpi=DPI,
-        rot_k=0, tiff=target, tiff_sha256=sha256_file(target),
-        payload=outdir / COLOR_PAYLOAD_NAME,
-        payload_sha256=COLOR_PAYLOAD_SHA256,
-        payload_bytes=COLOR_PAYLOAD_BYTES,
-        emit_dir=outdir / COLOR_EMIT_DIRNAME)
 
 
 def capture_color_shifted(outdir: Path) -> SimCapture:

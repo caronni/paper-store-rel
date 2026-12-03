@@ -1,0 +1,131 @@
+BCH self-test: 12 errors corrected 200/200, 13 errors corrected 200/200, 14 errors refused or miscorrected 200/200
+BCH decode: 0.21 ms a word with 10 errors; 0.24 ms a random word, 0/100 random words accepted
+[vec] page lattice at seed (0.35,0.5): |si| 2.7072 |sj| 2.6942, 6 s
+[vec] page  (-96,-96) rot 2 base (23, 11): 9 squares err [10 28 38 17 17 45 45 39 48] exact [e..c.....] cover [16 11 17 4 16 21 19 19 20] bch [B........] pads 32/45 (best wrong 33)
+        A --  B ok  C3 --  C4 --  C5 --  C6 --  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 -  C6 -  D -  E -  Es ok  Et ok  Es: 10 wrong, decode 624 of 1071  Et: 10 wrong, decode 624 of 7961
+[vec] shift (-96,-96) rot 2 base (23, 11): 9 squares err [10 27 37 17 17 45 45 40 49] exact [e..c.....] cover [16 11 17 3 16 21 19 18 20] bch [B........] pads 32/45 (best wrong 33)
+        A --  B ok  C3 --  C4 --  C5 --  C6 --  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 -  C6 -  D -  E -  Es ok  Et ok  Es: 10 wrong, decode 618 of 1077  Et: 10 wrong, decode 618 of 7893
+[vec] block lattice: |si| 2.7184 |sj| 2.6912 (+0.42%, -0.11% vs page), 7 of 25 points, 0.6 s
+[vec] block (-96,-96) rot 2 base (23, 11): 9 squares err [ 8 29 49 13 17 46 28 20 38] exact [.........] cover [16 10 21 5 18 20 18 10 16] bch [B..B.....] pads 29/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 ok  C6 ok  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 ok  D -  E -  Es -  Et ok  Et: 8 wrong, decode 1771 of 7719
+[vec] block2 lattice: |si| 2.7228 |sj| 2.7083 (+0.58%, +0.52% vs page), 21 of 25 points, 0.6 s
+[vec] block2 (-96,-96) rot 2 base (23, 11): 9 squares err [11 13 12 11 13 18  8  7 15] exact [.c.....eE] cover [16 4 7 13 18 20 18 4 0] bch [BBBBB.BB.] pads 37/45 (best wrong 35)
+        A --  B --  C3 --  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D ok  E ok  Es -  Et ok  D err 0.120  E err 0.120  Et: 13 wrong, decode 1103 of 8129
+[vec] block3 lattice: |si| 2.7227 |sj| 2.7069 (+0.58%, +0.47% vs page), 19 of 25 points, 0.6 s
+[vec] block3 (-96,-96) rot 2 base (23, 11): 9 squares err [12 13 12 11 14 19  8  8 21] exact [.c.....e.] cover [16 3 3 13 20 22 18 4 9] bch [BBBB..BB.] pads 37/45 (best wrong 35)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D ok  E ok  Es -  Et ok  D err 0.131  E err 0.131  Et: 13 wrong, decode 1124 of 8150
+[vec] page  (-300,-96) rot 1 base (7, 19): 9 squares err [50 22 58 55 53 44 58 45 45] exact [.........] cover [15 9 23 23 22 23 23 21 23] bch [.........] pads 23/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E --  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et -
+[vec] shift (-300,-96) rot 2 base (27, 11): 9 squares err [13 16 26 11 18 38 13 15 26] exact [......e..] cover [9 16 21 9 9 19 2 13 19] bch [B..B..B..] pads 36/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E ok  Es -  Et ok  E err 0.196  Et: 11 wrong, decode 3297 of 8006
+[vec] block lattice: |si| 2.6936 |sj| 2.7061 (-0.50%, +0.44% vs page), 7 of 25 points, 0.6 s
+[vec] block (-300,-96) rot 2 base (27, 11): 9 squares err [28 28 31 12 15 17 12  8 13] exact [.........] cover [15 23 21 8 12 14 6 5 16] bch [...B..BBB] pads 31/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et ok  Et: 12 wrong, decode 1961 of 8254
+[vec] block2 lattice: |si| 2.6992 |sj| 2.7105 (-0.29%, +0.61% vs page), 24 of 25 points, 0.6 s
+[vec] block2 (-300,-96) rot 2 base (27, 11): 9 squares err [16 17 17 11 11  7 10  7 14] exact [......c..] cover [10 15 21 8 14 6 4 12 15] bch [...BBBBB.] pads 33/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D ok  E ok  Es -  Et ok  D err 0.122  E err 0.122  Et: 11 wrong, decode 1134 of 8261
+[vec] block3 lattice: |si| 2.6987 |sj| 2.7119 (-0.31%, +0.66% vs page), 23 of 25 points, 0.6 s
+[vec] block3 (-300,-96) rot 2 base (27, 11): 9 squares err [19 19 17 10 10  8 10  8 14] exact [......c..] cover [16 15 21 10 10 6 4 12 15] bch [...BBBBB.] pads 32/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et ok  Et: 10 wrong, decode 1157 of 8392
+[vec] page  (+108,-96) rot 2 base (20, 11): 9 squares err [ 8 12 32 27 15 31 21 17 21] exact [.........] cover [5 16 22 20 4 16 18 11 16] bch [BB.......] pads 34/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 ok  C6 ok  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 -  C6 ok  D -  E ok  Es ok  Et ok  E err 0.204  Es: 13 wrong, decode 3 of 1141  Et: 13 wrong, decode 3 of 8336
+[vec] shift (+108,-96) rot 2 base (20, 11): 9 squares err [14 24 42 15 13 30 18 13 24] exact [.........] cover [9 16 22 19 6 19 10 9 18] bch [....B..B.] pads 31/45 (best wrong 35)
+        A --  B --  C3 --  C4 --  C5 --  C6 ok  D --  E ok  E4 ok  Es --  Et --   prototypes: A -  B -  C4 -  C6 ok  D -  E -  Es -  Et -
+[vec] block lattice: |si| 2.7274 |sj| 2.7023 (+0.75%, +0.30% vs page), 4 of 25 points, 0.6 s
+[vec] block (+108,-96) rot 2 base (20, 11): 9 squares err [17 14 32 17 12 30 21 42 44] exact [.........] cover [8 15 21 22 2 18 6 18 22] bch [....B....] pads 35/45 (best wrong 33)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D -  E -  Es -  Et ok  Et: 12 wrong, decode 1142 of 8402
+[vec] block2 lattice: |si| 2.7129 |sj| 2.7094 (+0.21%, +0.57% vs page), 24 of 25 points, 0.6 s
+[vec] block2 (+108,-96) rot 2 base (20, 11): 9 squares err [ 5 12 11 18  9 15 13 12 10] exact [c........] cover [1 16 21 20 4 6 9 9 17] bch [BBB.B.BBB] pads 36/45 (best wrong 36)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.117  E err 0.117  Es: 12 wrong, decode 4 of 1215  Et: 12 wrong, decode 4 of 8716
+[vec] block3 lattice: |si| 2.7108 |sj| 2.7099 (+0.13%, +0.58% vs page), 22 of 25 points, 0.6 s
+[vec] block3 (+108,-96) rot 2 base (20, 11): 9 squares err [ 6 13 10 17  8 10 10 10  9] exact [c........] cover [1 15 23 20 3 6 9 8 17] bch [BBB.BBBBB] pads 36/45 (best wrong 35)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D ok  E ok  Es -  Et ok  D err 0.103  E err 0.103  Et: 6 wrong, decode 1222 of 8675
+[vec] page  (-96,-300) rot 2 base (23, 14): 9 squares err [10 12 24 12 15 27 34 38 47] exact [.........] cover [10 3 12 3 1 18 11 16 14] bch [BB.B.....] pads 34/45 (best wrong 32)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D -  E ok  Es ok  Et ok  E err 0.243  Es: 12 wrong, decode 5 of 1124  Et: 12 wrong, decode 5 of 8177
+[vec] shift (-96,-300) rot 2 base (23, 14): 9 squares err [13  8 20 18 14 25 35 37 52] exact [.E.......] cover [10 0 6 8 1 17 12 16 13] bch [BB.......] pads 34/45 (best wrong 32)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.247  E err 0.247  Es: 8 wrong, decode 2 of 1146  Et: 8 wrong, decode 2 of 8171
+[vec] block lattice: |si| 2.7098 |sj| 2.7029 (+0.10%, +0.32% vs page), 7 of 25 points, 0.6 s
+[vec] block (-96,-300) rot 2 base (23, 14): 9 squares err [ 9  7 11 14 15 15 32 33 42] exact [.E.......] cover [8 0 3 5 10 10 11 17 9] bch [BBB......] pads 37/45 (best wrong 32)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.198  E err 0.198  Es: 7 wrong, decode 1 of 1155  Et: 7 wrong, decode 1 of 8229
+[vec] block2 lattice: |si| 2.7191 |sj| 2.7063 (+0.44%, +0.45% vs page), 19 of 25 points, 0.6 s
+[vec] block2 (-96,-300) rot 2 base (23, 14): 9 squares err [ 7  7 11  8 13 12 13 15 21] exact [.E.E..e..] cover [7 0 7 0 8 14 6 13 3] bch [BBBBBBB..] pads 39/45 (best wrong 35)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.119  E err 0.119  Es: 7 wrong, decode 4 of 1172  Et: 7 wrong, decode 4 of 8213
+[vec] block3 lattice: |si| 2.7195 |sj| 2.7058 (+0.46%, +0.43% vs page), 18 of 25 points, 0.6 s
+[vec] block3 (-96,-300) rot 2 base (23, 14): 9 squares err [ 7  7 13  9 13 12 12 16 22] exact [.E.e..e..] cover [7 0 8 6 8 11 4 13 3] bch [BBBBBBB..] pads 39/45 (best wrong 35)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.123  E err 0.123  Es: 7 wrong, decode 3 of 1157  Et: 7 wrong, decode 3 of 8240
+[vec] page  (-96,+108) rot 2 base (23, 8): 9 squares err [ 9 29 30 19 24 40 46 45 54] exact [.........] cover [13 14 21 2 20 16 16 20 21] bch [B........] pads 30/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et ok  Et: 9 wrong, decode 1232 of 7973
+[vec] shift (-96,+108) rot 2 base (23, 8): 9 squares err [22 15 17 24 18 24 39 35 41] exact [.........] cover [17 9 9 9 12 8 18 14 20] bch [.........] pads 35/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E --  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et -
+[vec] block lattice: |si| 2.7128 |sj| 2.7055 (+0.21%, +0.42% vs page), 8 of 25 points, 0.6 s
+[vec] block (-96,+108) rot 2 base (23, 8): 9 squares err [15 13  6 15 14 19 34 37 38] exact [..c......] cover [17 8 2 3 11 8 18 12 19] bch [.BB......] pads 34/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D ok  E ok  Es -  Et -  D err 0.212  E err 0.212
+[vec] block2 lattice: |si| 2.7157 |sj| 2.7079 (+0.32%, +0.51% vs page), 19 of 25 points, 0.6 s
+[vec] block2 (-96,+108) rot 2 base (23, 8): 9 squares err [12 12  6 14 12 17 32 24 26] exact [..E......] cover [17 6 0 2 13 6 19 5 18] bch [BBB.B....] pads 38/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 ok  D ok  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D ok  E ok  Es -  Et ok  D err 0.172  E err 0.172  Et: 12 wrong, decode 1250 of 8333
+[vec] block3 lattice: |si| 2.7136 |sj| 2.7092 (+0.24%, +0.56% vs page), 17 of 25 points, 0.6 s
+[vec] block3 (-96,+108) rot 2 base (23, 8): 9 squares err [14 14  8 14 14 16 33 27 25] exact [..e......] cover [18 4 2 3 13 9 19 6 20] bch [..B......] pads 37/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E ok  Es -  Et -  E err 0.183
+[vec] page  (-500,-96) rot 2 base (30, 11): 9 squares err [ 7 22 48 11 15 52  7 16 39] exact [...e..c..] cover [2 12 20 16 5 22 1 8 23] bch [B..B..B..] pads 35/45 (best wrong 34)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.241  E err 0.241  Es: 7 wrong, decode 26 of 1202  Et: 7 wrong, decode 26 of 8645
+[vec] shift (-500,-96) rot 2 base (30, 11): 9 squares err [ 9  9 33 12  8 38 12 10 26] exact [....E..c.] cover [8 8 21 17 0 16 5 1 20] bch [BB.BB.BB.] pads 39/45 (best wrong 32)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.174  E err 0.174  Es: 8 wrong, decode 1 of 1140  Et: 8 wrong, decode 1 of 8271
+[vec] block lattice: |si| 2.7099 |sj| 2.7152 (+0.10%, +0.78% vs page), 14 of 25 points, 0.6 s
+[vec] block (-500,-96) rot 2 base (30, 11): 9 squares err [ 7  8 19  8  6 12  8 12  5] exact [....E...E] cover [2 7 16 14 0 7 6 6 0] bch [BB.BBBBBB] pads 39/45 (best wrong 34)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.094  E err 0.094  Es: 6 wrong, decode 3 of 1179  Et: 6 wrong, decode 3 of 8794
+[vec] block2 lattice: |si| 2.7131 |sj| 2.7119 (+0.22%, +0.66% vs page), 25 of 25 points, 0.6 s
+[vec] block2 (-500,-96) rot 2 base (30, 11): 9 squares err [ 4  9 19  8  5 12  7  7  7] exact [e..eE....] cover [2 5 15 17 0 9 7 4 7] bch [BB.BBBBBB] pads 39/45 (best wrong 32)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.087  E err 0.087  Es: 5 wrong, decode 3 of 1204  Et: 5 wrong, decode 3 of 8847
+[vec] block3 lattice: |si| 2.7132 |sj| 2.7119 (+0.22%, +0.66% vs page), 24 of 25 points, 0.6 s
+[vec] block3 (-500,-96) rot 2 base (30, 11): 9 squares err [ 4  9 19  9  5 13  7  7  7] exact [e..eE....] cover [3 5 15 17 0 9 6 3 8] bch [BB.BBBBBB] pads 39/45 (best wrong 32)
+        A ok  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A ok  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.089  E err 0.089  Es: 5 wrong, decode 3 of 1214  Et: 5 wrong, decode 3 of 8852
+[vec] page  (+308,-96) rot 2 base (18, 23): 9 squares err [22 56 38 48 54 55 43 48 51] exact [.........] cover [20 23 21 22 23 23 23 23 23] bch [.........] pads 17/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E --  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et -
+[vec] shift (+308,-96) rot 2 base (17, 11): 9 squares err [10 18 29  8 16 29 24 12 29] exact [.......c.] cover [19 14 14 6 5 20 18 2 12] bch [B..B...B.] pads 37/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 -  C6 -  D ok  E ok  Es ok  Et ok  D err 0.194  E err 0.194  Es: 8 wrong, decode 30 of 1025  Et: 8 wrong, decode 30 of 7852
+[vec] block lattice: |si| 2.7000 |sj| 2.7098 (-0.26%, +0.58% vs page), 7 of 25 points, 0.6 s
+[vec] block (+308,-96) rot 2 base (17, 11): 9 squares err [23 19 15 10 20 27 15 23 35] exact [..ee.....] cover [22 13 4 6 5 10 13 6 18] bch [...B.....] pads 36/45 (best wrong 32)
+        A --  B ok  C3 --  C4 --  C5 --  C6 ok  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 -  C6 -  D -  E ok  Es ok  Et ok  E err 0.208  Es: 10 wrong, decode 24 of 1055  Et: 10 wrong, decode 24 of 8016
+[vec] block2 lattice: |si| 2.7153 |sj| 2.7120 (+0.30%, +0.66% vs page), 25 of 25 points, 0.6 s
+[vec] block2 (+308,-96) rot 2 base (17, 11): 9 squares err [11 13  7 10 11  7 17 12 11] exact [..ee...Ee] cover [18 8 3 1 5 10 13 0 8] bch [BBBBBB.BB] pads 43/45 (best wrong 36)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.110  E err 0.110  Es: 11 wrong, decode 35 of 1140  Et: 11 wrong, decode 35 of 8241
+[vec] block3 lattice: |si| 2.7153 |sj| 2.7112 (+0.30%, +0.63% vs page), 24 of 25 points, 0.6 s
+[vec] block3 (+308,-96) rot 2 base (17, 11): 9 squares err [11 14  8 10 11  7 17 12 12] exact [..ee...E.] cover [18 7 3 1 5 8 13 0 8] bch [B.BBBB.BB] pads 43/45 (best wrong 35)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.113  E err 0.113  Es: 11 wrong, decode 33 of 1134  Et: 11 wrong, decode 33 of 8235
+[vec] page  (-96,-500) rot 2 base (23, 18): 9 squares err [36 12 20 32 20 20 32 29 37] exact [.........] cover [22 12 17 14 17 21 17 15 17] bch [.B.......] pads 32/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es ok  Et ok  Es: 12 wrong, decode 22 of 1036  Et: 12 wrong, decode 22 of 7942
+[vec] shift (-96,-500) rot 2 base (23, 18): 9 squares err [42 16 15 34 23 14 34 28 36] exact [.........] cover [22 13 17 14 17 22 17 19 16] bch [.........] pads 32/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E --  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et -
+[vec] block lattice: |si| 2.7177 |sj| 2.7191 (+0.39%, +0.93% vs page), 9 of 25 points, 0.6 s
+[vec] block (-96,-500) rot 2 base (23, 18): 9 squares err [12 15 10 12 12 17 14 16 16] exact [..e...e..] cover [19 6 12 13 3 19 10 16 13] bch [B.BBB....] pads 39/45 (best wrong 33)
+        A --  B --  C3 ok  C4 ok  C5 ok  C6 ok  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D -  E ok  Es -  Et ok  E err 0.138  Et: 12 wrong, decode 1127 of 8143
+[vec] block2 lattice: |si| 2.7185 |sj| 2.7116 (+0.42%, +0.64% vs page), 23 of 25 points, 0.6 s
+[vec] block2 (-96,-500) rot 2 base (23, 18): 9 squares err [10 12  7 13 15  8  9 11 16] exact [..e...e..] cover [10 4 9 9 8 21 4 4 8] bch [BBBB.BBB.] pads 39/45 (best wrong 33)
+        A --  B --  C3 --  C4 ok  C5 ok  C6 ok  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D -  E ok  Es ok  Et ok  E err 0.112  Es: 12 wrong, decode 35 of 1103  Et: 12 wrong, decode 35 of 8122
+[vec] block3 lattice: |si| 2.7185 |sj| 2.7116 (+0.42%, +0.64% vs page), 23 of 25 points, 0.6 s
+[vec] block3 (-96,-500) rot 2 base (23, 18): 9 squares err [10 12  7 13 15  8  9 11 16] exact [..e...e..] cover [10 4 9 9 8 21 4 4 8] bch [BBBB.BBB.] pads 39/45 (best wrong 33)
+        A --  B --  C3 --  C4 ok  C5 ok  C6 ok  D --  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B -  C4 ok  C6 ok  D -  E ok  Es ok  Et ok  E err 0.112  Es: 12 wrong, decode 35 of 1103  Et: 12 wrong, decode 35 of 8122
+[vec] page  (-96,+308) rot 2 base (23, 5): 9 squares err [18 37 37 19 26 37 48 44 43] exact [.........] cover [12 22 18 5 18 14 20 14 22] bch [.........] pads 27/45 (best wrong 32)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E --  E4 --  Es --  Et --   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et -
+[vec] shift (-96,+308) rot 2 base (23, 5): 9 squares err [25 11 21 30 12 14 45 37 38] exact [.........] cover [12 14 9 20 8 3 20 11 12] bch [.B..B....] pads 31/45 (best wrong 33)
+        A --  B --  C3 --  C4 --  C5 --  C6 --  D --  E ok  E4 ok  Es --  Et ok   prototypes: A -  B -  C4 -  C6 -  D -  E -  Es -  Et ok  Et: 13 wrong, decode 3512 of 7963
+[vec] block lattice: |si| 2.7186 |sj| 2.7152 (+0.42%, +0.78% vs page), 10 of 25 points, 0.6 s
+[vec] block (-96,+308) rot 2 base (23, 5): 9 squares err [10 11 10  6 11 15 29 25 21] exact [e.c..E...] cover [2 12 7 8 8 0 17 6 14] bch [BBBBB....] pads 35/45 (best wrong 33)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.153  E err 0.153  Es: 11 wrong, decode 36 of 1077  Et: 11 wrong, decode 36 of 8167
+[vec] block2 lattice: |si| 2.7208 |sj| 2.7112 (+0.50%, +0.63% vs page), 22 of 25 points, 0.6 s
+[vec] block2 (-96,+308) rot 2 base (23, 5): 9 squares err [11  9  9 10 12 13 15 17 11] exact [e.c..E...] cover [3 10 5 6 9 0 17 6 12] bch [BBBBBB..B] pads 38/45 (best wrong 33)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.119  E err 0.119  Es: 10 wrong, decode 6 of 1036  Et: 10 wrong, decode 6 of 8101
+[vec] block3 lattice: |si| 2.7229 |sj| 2.7118 (+0.58%, +0.65% vs page), 20 of 25 points, 0.6 s
+[vec] block3 (-96,+308) rot 2 base (23, 5): 9 squares err [11 11  9 10 13 13 11 13 11] exact [e.c..E...] cover [2 12 7 6 9 0 17 5 13] bch [BBBBBBBBB] pads 37/45 (best wrong 32)
+        A --  B ok  C3 ok  C4 ok  C5 ok  C6 ok  D ok  E ok  E4 ok  Es ok  Et ok   prototypes: A -  B ok  C4 ok  C6 ok  D ok  E ok  Es ok  Et ok  D err 0.113  E err 0.113  Es: 10 wrong, decode 6 of 1051  Et: 10 wrong, decode 6 of 8134
+[vec] page lattice: blocks passed of 9: A 0  B 2  C3 2  C4 2  C5 3  C6 3  D 2  E 6  E4 6  Es 5  Et 6   mean wrong sites of the true squares 32.0
+[vec] page lattice: seconds a block, mean: read192 0.05 read256 0.08  A 0.05  B 0.05  C4 0.86  C6 2.28  D 0.10  E 0.09  Es 0.18  Et 0.81
+[vec] shift lattice: blocks passed of 9: A 2  B 3  C3 2  C4 2  C5 2  C6 4  D 4  E 7  E4 7  Es 4  Et 6   mean wrong sites of the true squares 23.7
+[vec] shift lattice: seconds a block, mean: read192 0.05 read256 0.08  A 0.05  B 0.05  C4 0.85  C6 2.28  D 0.09  E 0.09  Es 0.21  Et 0.96
+[vec] block lattice: blocks passed of 9: A 2  B 4  C3 5  C4 5  C5 6  C6 7  D 4  E 9  E4 9  Es 4  Et 9   mean wrong sites of the true squares 19.1
+[vec] block lattice: seconds a block, mean: read192 0.05 read256 0.08  A 0.05  B 0.05  C4 0.85  C6 2.27  D 0.09  E 0.10  Es 0.20  Et 0.45
+[vec] block2 lattice: blocks passed of 9: A 2  B 4  C3 5  C4 7  C5 7  C6 8  D 8  E 9  E4 9  Es 6  Et 9   mean wrong sites of the true squares 12.0
+[vec] block2 lattice: seconds a block, mean: read192 0.04 read256 0.08  A 0.05  B 0.05  C4 0.85  C6 2.28  D 0.10  E 0.10  Es 0.13  Et 0.15
+[vec] block3 lattice: blocks passed of 9: A 2  B 4  C3 6  C4 7  C5 7  C6 7  D 7  E 9  E4 8  Es 5  Et 8   mean wrong sites of the true squares 12.2
+[vec] block3 lattice: seconds a block, mean: read192 0.05 read256 0.08  A 0.05  B 0.05  C4 0.86  C6 2.27  D 0.10  E 0.10  Es 0.17  Et 0.40
+[vec] refine: 0.6 s a block, shift 0.02 s; done, 155 s

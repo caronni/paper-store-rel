@@ -1,0 +1,26 @@
+diff --git a/src/holo/receiver/store_folds.py b/src/holo/receiver/store_folds.py
+index 5efce9c3..5f4b771d 100644
+--- a/src/holo/receiver/store_folds.py
++++ b/src/holo/receiver/store_folds.py
+@@ -942,11 +942,20 @@ class _Folds:
+         key = (fact.capture_id, fact.level_index, fact.page)
+         self._color_lane_assembled.setdefault(key, set()).update(
+             fact.assembled)
+-        if fact.head_fitted:
++        # A growth fit is first work (color_region.growth_owed): it
++        # never raises the re-fit ordinal, and when it refuses, the
++        # standing head is kept and told the count that was tried, so
++        # the lane owes no other growth fit before the next doubling.
++        if fact.head_fitted and not fact.growth:
+             self._color_lane_head_fits[key] = (
+                 self._color_lane_head_fits.get(key, 0) + 1)
+         if fact.head is not None:
+             self._color_lane_head[key] = fact.head
++        elif fact.growth and fact.head_fitted and key in self._color_lane_head:
++            self._color_lane_head[key] = replace(
++                self._color_lane_head[key],
++                fitted_windows=max(self._color_lane_head[key].fitted_windows,
++                                   len(fact.assembled)))
+         return True, (), "other"
+ 
+     def _fold_certificate(

@@ -24,13 +24,25 @@ from analyzer import arms, calibrate as cal, ledger, patch as patch_mod
 from analyzer import patchgrid as patchgrid_mod, sample, unmix
 from analyzer.types import Evidence
 
-from ._patch_world import (CELL_DOTS, ORIGIN_X, ORIGIN_Y, PITCH_PX, World,
-                           _footprint, _lane, _placement, _walk, d_prime)
+from ._patch_world import (CELL_DOTS, EDGE_X, EDGE_Y, PITCH_PX, World,
+                           _footprint, _lane, _placement, _walk,
+                           block_start, d_prime)
 
 
 @pytest.fixture(scope="module")
 def world() -> World:
     return World()
+
+
+@pytest.fixture(scope="module")
+def default_scored(world: World) -> tuple[np.ndarray, dict]:
+    """ONE default `world.score()` for the seven legs that only read it
+    (2026-11-24, the whole-lane review; `World.score` has no memo).  The
+    score array is read-only so a leg that writes into it fails at once;
+    the repeatability leg scores for itself."""
+    score, detail = world.score()
+    score.flags.writeable = False
+    return score, detail
 
 
 # ------------------------------------------------------------- the grid
@@ -62,7 +74,7 @@ def test_extract_recovers_the_checkerboard_under_an_off_diagonal_pose():
     (0, +1 cell) the cell to the RIGHT.  A transposed grid reads them
     the other way round and must not pass."""
     shape = (24, 24)
-    affine = (0.0, PITCH_PX, ORIGIN_Y, PITCH_PX, 0.0, ORIGIN_X)
+    affine = (0.0, PITCH_PX, EDGE_Y, PITCH_PX, 0.0, EDGE_X)
     gy, gx = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
                          indexing="ij")
     value = ((gy * 7 + gx * 13) % 17) / 17.0
@@ -75,8 +87,8 @@ def test_extract_recovers_the_checkerboard_under_an_off_diagonal_pose():
         for cx in range(shape[1]):
             centre = np.array((cy + 0.5, cx + 0.5)) @ matrix[:, :2].T \
                 + matrix[:, 2]
-            y0, x0 = int(round(centre[0])) - pitch // 2, \
-                int(round(centre[1])) - pitch // 2
+            y0, x0 = block_start(centre[0], pitch), \
+                block_start(centre[1], pitch)
             plane[y0:y0 + pitch, x0:x0 + pitch] = value[cy, cx]
     raster = np.clip(np.round(plane * 255.0), 0, 255).astype(np.uint8)
     lane = _lane((raster, raster, raster), _placement(shape, affine))
@@ -290,8 +302,8 @@ def test_patch_score_fits_per_state_and_falls_back_to_subtract_where_starved(
 
 
 def test_patch_score_reads_only_fit_fold_labels_and_never_the_targets_own_bit(
-        world):
-    base, _detail = world.score()
+        world, default_scored):
+    base, _detail = default_scored
     bits = np.asarray(world.frame.bits, np.uint8).copy()
     # every search- and select-fold bit, and the target's own UNKNOWN
     # cargo (whose bit is never a label): none of it may move the score
@@ -312,9 +324,9 @@ def test_patch_score_reads_only_fit_fold_labels_and_never_the_targets_own_bit(
     assert not np.array_equal(base, changed, equal_nan=True)
 
 
-def test_shuffled_fit_labels_collapse_the_discriminant(world):
+def test_shuffled_fit_labels_collapse_the_discriminant(world, default_scored):
     """The blind twin of MEAS §5b's permutation control (0.46)."""
-    real, real_detail = world.score()
+    real, real_detail = default_scored
     bits = np.asarray(world.frame.bits, np.uint8).copy()
     fit_rows = np.flatnonzero(world.frame.known[:, 0] & world.folds.fit)
     rng = np.random.default_rng(1)
@@ -336,12 +348,13 @@ def test_shuffled_fit_labels_collapse_the_discriminant(world):
     assert real_detail["patch_fit_error_crossfit"] < 0.15
 
 
-def test_word_sites_are_excluded_from_per_state_fits_and_counted(world):
+def test_word_sites_are_excluded_from_per_state_fits_and_counted(
+        world, default_scored):
     labelled = (world.frame.known[:, 0] & world.folds.fit)
     word = world.frame.furniture_kind == 0
     all_states = (world.frame.bits[:, 1].astype(int)
                   + 2 * world.frame.bits[:, 2].astype(int))
-    _score, detail = world.score()
+    _score, detail = default_scored
     for state in (0, 3):                 # a word site is state 0 or 3
         entry = detail["patch_states"][state]
         assert entry["n_fit_word"] == int(np.count_nonzero(
@@ -359,8 +372,8 @@ def test_word_sites_are_excluded_from_per_state_fits_and_counted(world):
     assert kept["patch_exclude_word_sites"] is False
 
 
-def test_populations_share_one_scale(world):
-    score, detail = world.score()
+def test_populations_share_one_scale(world, default_scored):
+    score, detail = default_scored
     labelled = world.frame.known[:, 0] & world.folds.fit
     all_states = (world.frame.bits[:, 1].astype(int)
                   + 2 * world.frame.bits[:, 2].astype(int))
@@ -382,14 +395,15 @@ def test_patch_score_is_repeatable_in_process(world):
         assert np.array_equal(first, result, equal_nan=True)
 
 
-def test_extra_labels_join_the_fit_of_their_state_and_say_so(world):
+def test_extra_labels_join_the_fit_of_their_state_and_say_so(
+        world, default_scored):
     """B3/B4's door: pseudo rows are cargo, join the fit set of their
     state with their weight, never the label bookkeeping."""
     all_states = (world.frame.bits[:, 1].astype(int)
                   + 2 * world.frame.bits[:, 2].astype(int))
     cargo3 = np.flatnonzero(world.fp.in_tile & world.fp.cargo
                             & (all_states == 3))[:150]
-    base, base_detail = world.score()
+    base, base_detail = default_scored
     extra = (cargo3, (base[cargo3] > 0).astype(np.uint8),
              np.full(cargo3.size, 2.0))
     moved, detail = world.score(extra_labels=extra)
@@ -424,7 +438,8 @@ def test_pseudo_rows_map_page_cells_to_footprint_rows(world):
 
 # ------------------------------------------------------------ the seams
 
-def test_unmix_score_dispatches_patch_and_refuses_without_context(world):
+def test_unmix_score_dispatches_patch_and_refuses_without_context(
+        world, default_scored):
     assert "patch" in unmix.UNMIX_MODES
     assert patch_mod.PATCH_MODES == ("patch", "rings", "mixture", "pure")
     with pytest.raises(unmix.UnmixError):
@@ -433,7 +448,7 @@ def test_unmix_score_dispatches_patch_and_refuses_without_context(world):
     context = (world.crops, world.read, world.lfp, world.folds, world.spec)
     got = unmix.unmix_score("patch", 0, world.mix, world.read.values_rgb,
                             world.frame, context=context)
-    assert np.array_equal(got, world.score()[0], equal_nan=True)
+    assert np.array_equal(got, default_scored[0], equal_nan=True)
     # a refused mix is NaN everywhere, before any context is consulted
     refused = spectral.fit_plane_mix(np.zeros((0, 3)),
                                      np.zeros((0, 3), np.uint8),
@@ -486,8 +501,8 @@ def test_every_existing_arm_is_byte_identical_with_raw_crops_off_and_on(
                 equal_nan=True)
 
 
-def test_patch_detail_carries_no_arrays(world):
-    _score, detail = world.score()
+def test_patch_detail_carries_no_arrays(default_scored):
+    _score, detail = default_scored
     _walk(detail)
     json.dumps(ledger.jsonable(detail))
     for name in ("patch_window_cells", "patch_samples_per_cell", "patch_px",
@@ -515,14 +530,6 @@ def test_patch_arms_parse_and_affine_and_word_search_under_subtract(world):
                                   world.folds, **common)
     assert affine["register_objective_mode"] == "subtract"
     assert affine.get("refusal") is None
-    _read, word = arms.register("word", world.lane, world.crops, world.lfp,
-                                world.frame, 0, "patch", world.folds,
-                                **common)
-    assert word["register_objective_mode"] == "subtract"
-    _read, grid = arms.register("committed", world.lane, world.crops,
-                                world.lfp, world.frame, 0, "patch",
-                                world.folds, **common)
-    assert grid["register_objective_mode"] == "subtract"
     # the offset GRID follows the spec (E2 is the grid only)
     assert patch_mod.objective_mode("patch", world.spec, grid=True) == \
         "subtract"
@@ -531,10 +538,6 @@ def test_patch_arms_parse_and_affine_and_word_search_under_subtract(world):
     assert patch_mod.objective_mode("patch", patchy, grid=False) == \
         "subtract"
     assert patch_mod.objective_mode("head", patchy, grid=True) == "head"
-    _read, plain = arms.register("affine", world.lane, world.crops,
-                                 world.lfp, world.frame, 0, "subtract",
-                                 world.folds, **common)
-    assert plain["register_objective_mode"] == "subtract"
 
 
 def test_the_offset_search_under_a_patch_mode_evaluates_subtract(

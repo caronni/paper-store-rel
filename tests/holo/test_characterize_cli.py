@@ -14,7 +14,8 @@ def test_main_help_lists_discover(capsys: pytest.CaptureFixture[str]) -> None:
         cli.main(["--help"])
 
     assert stopped.value.code == 0
-    assert "discover" in capsys.readouterr().out
+    usage = capsys.readouterr().out.splitlines()[0]  # the registered verbs, not the description's prose
+    assert "discover" in usage.split("{", 1)[1].split("}", 1)[0].split(",")
 
 
 def test_discover_help_is_current_only(

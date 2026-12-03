@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -353,6 +355,8 @@ def test_grid_ruler_summary_distinguishes_resolution_from_completeness() -> None
     ] == "1-on/1-off"
     assert complete["600x600"]["planes"]["K"]["complete"] is True
     assert complete["600x600"]["planes"]["K"]["addressable"] is True
+    assert set(complete["600x600"]["planes"]["K"]["diagnostics"]) == set(probe_ids)
+    assert complete["600x600"]["planes"]["K"]["finest_resolved_pattern"] == "1-on/1-off"
 
 
 def _calibration_report(
@@ -473,7 +477,19 @@ def _calibration_report(
     return report
 
 
-def test_shortlist_and_calibration_combination_are_conservative() -> None:
+def _redigest(report: dict, *, footing: bool = False) -> dict:
+    """Re-seal a mutated synthetic report so only the mutation is refused."""
+    if footing:
+        report["device_footing"]["semantic_sha256"] = semantic_digest(
+            report["device_footing"]["fields"]
+        )
+    payload = dict(report)
+    payload.pop("report_semantic_sha256")
+    report["report_semantic_sha256"] = semantic_digest(payload)
+    return report
+
+
+def test_calibration_combination_keeps_each_copys_worst_and_binds_its_evidence() -> None:
     first = _calibration_report(1, 0.01)
     second = _calibration_report(2, 0.05)
 
@@ -509,10 +525,6 @@ def test_shortlist_and_calibration_combination_are_conservative() -> None:
     assert alternate["source_evidence"] != combined["source_evidence"]
     assert semantic_digest(alternate) != semantic_digest(combined)
     assert combine_calibration_reports([second, first]) == combined
-    with pytest.raises(ValueError, match="at least two"):
-        combine_calibration_reports([first])
-    with pytest.raises(ValueError, match="repeat a copy"):
-        combine_calibration_reports([first, first])
 
     local_collapse = _calibration_report(
         6, 0.01, window_error=0.50
@@ -525,73 +537,47 @@ def test_shortlist_and_calibration_combination_are_conservative() -> None:
         "calibrated_usable"
     ] is False
 
-    different_dpi = _calibration_report(
-        3, 0.01, scan_dpi=(600.0, 600.0)
-    )
-    with pytest.raises(ValueError, match="scanner DPI"):
-        combine_calibration_reports([first, different_dpi])
 
-    different_capture = _calibration_report(5, 0.01)
-    different_capture["capture"]["native_dtype"] = "uint16"
-    payload = dict(different_capture)
-    payload.pop("report_semantic_sha256")
-    different_capture["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="dtype/channel/color"):
-        combine_calibration_reports([first, different_capture])
+def _other_dtype() -> dict:
+    report = _calibration_report(5, 0.01)
+    report["capture"]["native_dtype"] = "uint16"
+    return _redigest(report)
 
-    missing_capture_digest = _calibration_report(9, 0.01)
-    missing_capture_digest["capture"]["sha256"] = None
-    payload = dict(missing_capture_digest)
-    payload.pop("report_semantic_sha256")
-    missing_capture_digest["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="capture SHA-256"):
-        combine_calibration_reports([first, missing_capture_digest])
 
-    missing_page_plan = _calibration_report(10, 0.01)
-    missing_page_plan.pop("page_plan_semantic_sha256")
-    payload = dict(missing_page_plan)
-    payload.pop("report_semantic_sha256")
-    missing_page_plan["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="page-plan semantic digest"):
-        combine_calibration_reports([first, missing_page_plan])
+def _no_capture_digest() -> dict:
+    report = _calibration_report(9, 0.01)
+    report["capture"]["sha256"] = None
+    return _redigest(report)
 
-    different_device = _calibration_report(6, 0.01)
-    different_device["device_footing"]["fields"][
+
+def _no_page_plan() -> dict:
+    report = _calibration_report(10, 0.01)
+    report.pop("page_plan_semantic_sha256")
+    return _redigest(report)
+
+
+def _other_device() -> dict:
+    report = _calibration_report(6, 0.01)
+    report["device_footing"]["fields"]["effective_resolution"] = [1200, 1200]
+    report["machine_report"]["device_readback"][
         "effective_resolution"
     ] = [1200, 1200]
-    different_device["machine_report"]["device_readback"][
-        "effective_resolution"
-    ] = [1200, 1200]
-    different_device["device_footing"]["semantic_sha256"] = semantic_digest(
-        different_device["device_footing"]["fields"]
-    )
-    payload = dict(different_device)
-    payload.pop("report_semantic_sha256")
-    different_device["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="device self-report"):
-        combine_calibration_reports([first, different_device])
+    return _redigest(report, footing=True)
 
-    mismatched_identity = _calibration_report(7, 0.01)
-    mismatched_identity["machine_report"]["identity"][
-        "layout_digest_128"
-    ] = "0" * 32
-    payload = dict(mismatched_identity)
-    payload.pop("report_semantic_sha256")
-    mismatched_identity["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="canonical page identity"):
-        combine_calibration_reports([first, mismatched_identity])
 
-    mismatched_footing = _calibration_report(8, 0.01)
-    mismatched_footing["device_footing"]["fields"]["product"] = "other"
-    mismatched_footing["device_footing"]["semantic_sha256"] = semantic_digest(
-        mismatched_footing["device_footing"]["fields"]
-    )
-    payload = dict(mismatched_footing)
-    payload.pop("report_semantic_sha256")
-    mismatched_footing["report_semantic_sha256"] = semantic_digest(payload)
-    with pytest.raises(ValueError, match="machine self-report readback"):
-        combine_calibration_reports([first, mismatched_footing])
+def _other_printed_identity() -> dict:
+    report = _calibration_report(7, 0.01)
+    report["machine_report"]["identity"]["layout_digest_128"] = "0" * 32
+    return _redigest(report)
 
+
+def _footing_off_readback() -> dict:
+    report = _calibration_report(8, 0.01)
+    report["device_footing"]["fields"]["product"] = "other"
+    return _redigest(report, footing=True)
+
+
+def _refused_report() -> dict:
     refused = {
         "schema": REPORT_SCHEMA,
         "schema_version": 4,
@@ -604,18 +590,68 @@ def test_shortlist_and_calibration_combination_are_conservative() -> None:
         },
     }
     refused["report_semantic_sha256"] = semantic_digest(refused)
-    with pytest.raises(ValueError, match="successful calibration"):
-        combine_calibration_reports([refused, second])
+    return refused
 
-    tampered = dict(first)
+
+# Each case is the inputs to combine and the refusal they must meet; the
+# copy at index 1 is the compatible partner of every mismatch.
+_COMBINE_REFUSALS: dict[str, tuple[Callable[[], list[dict]], str]] = {
+    "one-copy": (lambda: [_calibration_report(1, 0.01)], "at least two"),
+    "repeated-copy": (
+        lambda: [_calibration_report(1, 0.01)] * 2, "repeat a copy"
+    ),
+    "scan-dpi": (
+        lambda: [
+            _calibration_report(1, 0.01),
+            _calibration_report(3, 0.01, scan_dpi=(600.0, 600.0)),
+        ],
+        "scanner DPI",
+    ),
+    "capture-dtype": (
+        lambda: [_calibration_report(1, 0.01), _other_dtype()],
+        "dtype/channel/color",
+    ),
+    "capture-digest": (
+        lambda: [_calibration_report(1, 0.01), _no_capture_digest()],
+        "capture SHA-256",
+    ),
+    "page-plan-digest": (
+        lambda: [_calibration_report(1, 0.01), _no_page_plan()],
+        "page-plan semantic digest",
+    ),
+    "device": (
+        lambda: [_calibration_report(1, 0.01), _other_device()],
+        "device self-report",
+    ),
+    "printed-identity": (
+        lambda: [_calibration_report(1, 0.01), _other_printed_identity()],
+        "canonical page identity",
+    ),
+    "footing-readback": (
+        lambda: [_calibration_report(1, 0.01), _footing_off_readback()],
+        "machine self-report readback",
+    ),
+    "refused-copy": (
+        lambda: [_refused_report(), _calibration_report(2, 0.05)],
+        "successful calibration",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", tuple(_COMBINE_REFUSALS))
+def test_calibration_combination_refuses_incompatible_copies(case: str) -> None:
+    build_inputs, message = _COMBINE_REFUSALS[case]
+    with pytest.raises(ValueError, match=message):
+        combine_calibration_reports(build_inputs())
+
+
+def _tampered_report() -> dict:
+    tampered = dict(_calibration_report(1, 0.01))
     tampered["status"] = "refused"
-    with pytest.raises(ValueError, match="digest mismatch"):
-        shortlist_candidate_codes(tampered)
+    return tampered
 
-    calibration = _calibration_report(4, 0.01)
-    with pytest.raises(ValueError, match="discovery report"):
-        shortlist_candidate_codes(calibration)
 
+def _malformed_report() -> dict:
     malformed = {
         "schema": REPORT_SCHEMA,
         "schema_version": 4,
@@ -633,30 +669,65 @@ def test_shortlist_and_calibration_combination_are_conservative() -> None:
         },
     }
     malformed["report_semantic_sha256"] = semantic_digest(malformed)
-    with pytest.raises(
-        ValueError, match="page identity|machine self-report"
-    ):
-        shortlist_candidate_codes(malformed)
+    return malformed
 
 
-def test_shortlist_preserves_each_usable_authored_grid() -> None:
-    chosen = []
-    for grid in (
-        (300, 300), (600, 600), (1200, 1200),
-        (2400, 2400), (1200, 2400),
-    ):
-        candidate = next(
-            row for row in CANDIDATES_BY_CODE.values()
-            if row.page_kind == "bw" and row.grid_dpi == grid
-            and row.alphabet == "K2"
-        )
-        chosen.append(candidate)
+_SHORTLIST_REFUSALS: dict[str, tuple[Callable[[], dict], str]] = {
+    "tampered": (_tampered_report, "digest mismatch"),
+    "calibration-stage": (
+        lambda: _calibration_report(4, 0.01), "discovery report"
+    ),
+    "malformed": (_malformed_report, "page identity|machine self-report"),
+}
+
+
+@pytest.mark.parametrize("case", tuple(_SHORTLIST_REFUSALS))
+def test_shortlist_refuses_all_but_a_sealed_successful_discovery_report(
+    case: str,
+) -> None:
+    build_report, message = _SHORTLIST_REFUSALS[case]
+    with pytest.raises(ValueError, match=message):
+        shortlist_candidate_codes(build_report())
+
+
+_UNMEASURED: dict[str, Any] = {
+    "worst_error_rate": None,
+    "worst_error_wilson_upper_95": None,
+    "worst_window_error_rate": None,
+    "worst_window_wilson_upper_95": None,
+    "minimum_empirical_information_bits_per_mm2": 0.0,
+    "provisional_usable": False,
+}
+
+
+def _measured(
+    error: float, upper: float, density: float, *, usable: bool = True
+) -> dict[str, Any]:
+    return {
+        "worst_error_rate": error,
+        "worst_error_wilson_upper_95": upper,
+        "worst_window_error_rate": error,
+        "worst_window_wilson_upper_95": upper,
+        "minimum_empirical_information_bits_per_mm2": density,
+        "provisional_usable": usable,
+    }
+
+
+def _bw_discovery_report(
+    measured: dict[int, dict[str, Any]],
+    usable_grids: dict[tuple[int, int], tuple[int, ...]],
+    *,
+    unmeasured: dict[str, Any] = _UNMEASURED,
+) -> dict:
+    """A sealed bw discovery report over the whole registry: every row
+    carries its registry identity, the codes in `measured` their numbers,
+    the rest `unmeasured`; `usable_grids` is the dpi summary's usable set."""
     all_candidates = [
         CANDIDATES_BY_CODE[code]
         for code in discovery_candidate_codes("bw")
     ]
+    codes = [candidate.code for candidate in all_candidates]
     layout_digest = semantic_digest({"fixture": "discovery", "kind": "bw"})
-    chosen_codes = {candidate.code for candidate in chosen}
     report = {
         "schema": REPORT_SCHEMA,
         "schema_version": 4,
@@ -668,9 +739,7 @@ def test_shortlist_preserves_each_usable_authored_grid() -> None:
                 "kind": "bw",
                 "copy_index": 0,
                 "request_code": 0,
-                "candidate_codes": [
-                    candidate.code for candidate in all_candidates
-                ],
+                "candidate_codes": codes,
                 "layout_digest_128": layout_digest[:32],
             },
             "device_readback": {},
@@ -686,9 +755,7 @@ def test_shortlist_preserves_each_usable_authored_grid() -> None:
             "kind": "bw",
             "copy_index": 0,
             "request_code": 0,
-            "candidate_codes": [
-                candidate.code for candidate in all_candidates
-            ],
+            "candidate_codes": codes,
             "layout_digest": layout_digest,
         },
         "summary": {
@@ -711,66 +778,76 @@ def test_shortlist_preserves_each_usable_authored_grid() -> None:
                     "symbol_shape": candidate.symbol_shape,
                     "role": candidate.role,
                     "evidence_complete": True,
-                    "worst_error_rate": (
-                        0.01 if candidate.code in chosen_codes else 0.5
-                    ),
-                    "minimum_empirical_information_bits_per_mm2": float(
-                        index + 1
-                        if candidate.code in chosen_codes
-                        else 0.0
-                    ),
-                    "worst_error_wilson_upper_95": (
-                        0.02 if candidate.code in chosen_codes else 0.6
-                    ),
-                    "worst_window_error_rate": (
-                        0.01 if candidate.code in chosen_codes else 0.5
-                    ),
-                    "worst_window_wilson_upper_95": (
-                        0.02 if candidate.code in chosen_codes else 0.6
-                    ),
-                    "provisional_usable": candidate.code in chosen_codes,
+                    **measured.get(candidate.code, unmeasured),
                 }
-                for index, candidate in enumerate(all_candidates)
+                for candidate in all_candidates
             ],
             "dpi_and_cells": {
                 "grids": [
                     {
-                        "authored_grid_dpi": list(candidate.grid_dpi),
+                        "authored_grid_dpi": list(grid),
                         "status": "usable",
-                        "usable_candidate_codes": [candidate.code],
+                        "usable_candidate_codes": list(grid_codes),
                     }
-                    for candidate in chosen
+                    for grid, grid_codes in usable_grids.items()
                 ],
             },
-        }
+        },
     }
     report["report_semantic_sha256"] = semantic_digest(report)
+    return report
 
-    codes = shortlist_candidate_codes(report, limit=5)
+
+def test_shortlist_collapses_equal_pitch_twins_to_one_club() -> None:
+    # The first bw K2 candidate of each of the five authored grids: codes
+    # 1, 4, 7, 10 and 13, all at pitch 1/300 in (0.0847 mm), solid and
+    # single-plane, so ONE pitch club (workplan W4a) whose representative
+    # is the lowest-grid member, code 1 at 300x300.  The club's members
+    # are exactly these five over the whole bw registry.
+    chosen = (1, 4, 7, 10, 13)
+    report = _bw_discovery_report(
+        {code: _measured(0.01, 0.02, float(code)) for code in chosen},
+        {
+            tuple(CANDIDATES_BY_CODE[code].grid_dpi): (code,)
+            for code in chosen
+        },
+        unmeasured=_measured(0.5, 0.6, 0.0, usable=False),
+    )
+
+    assert shortlist_candidate_codes(report, limit=5) == (1,)
     details = shortlist_details(report, limit=5)
+    assert [row["club"]["member_codes"] for row in details] == [
+        [1, 4, 7, 10, 13]
+    ]
 
-    # Equal-pitch twins are ONE physical channel (workplan W4a): the five
-    # chosen grids collapse to their pitch clubs, each club keeping its
-    # lowest-grid representative and recording every collapsed member.
-    expected_clubs = {}
-    for candidate in chosen:
-        key = tuple(
-            int(round(value * 1_000_000)) for value in candidate.pitch_mm
-        )
-        best = expected_clubs.get(key)
-        if best is None or (
-            candidate.grid_dpi[0] * candidate.grid_dpi[1]
-            < best.grid_dpi[0] * best.grid_dpi[1]
-        ):
-            expected_clubs[key] = candidate
-    assert set(codes) == {
-        candidate.code for candidate in expected_clubs.values()
+
+def test_shortlist_keeps_each_usable_grids_best_club_ranked_by_club_tail() -> None:
+    # Three pitch clubs of one alphabet and one emission path, so the
+    # signature pass names a single winner and only the grid pass can
+    # bring the 300-dpi grid in.  On 600x600: the 1/600-in frontier club
+    # (code 18, its only measured member) and the 0.127-mm channel club
+    # (code 5, whose unusable 1200x1200 twin code 8 sets the club's
+    # conservative tail at 0.30) at equal density; on 300x300 the
+    # 1/300-in club (code 1) at a tenth of that density.
+    report = _bw_discovery_report(
+        {
+            18: _measured(0.03, 0.05, 10.0),
+            5: _measured(0.01, 0.02, 10.0),
+            8: _measured(0.20, 0.30, 0.0, usable=False),
+            1: _measured(0.01, 0.02, 1.0),
+        },
+        {(600, 600): (18, 5), (300, 300): (1,)},
+    )
+
+    # The club tail (0.05 against 0.30), not the representative's own
+    # 0.02 nor the lower code, ranks code 18 over code 5 on 600x600; each
+    # usable grid's best club precedes the density fill.
+    assert shortlist_candidate_codes(report, limit=2) == (18, 1)
+    assert shortlist_candidate_codes(report, limit=3) == (18, 1, 5)
+    details = {
+        row["candidate_code"]: row["club"]
+        for row in shortlist_details(report, limit=3)
     }
-    members_by_code = {
-        row["candidate_code"]: set(row["club"]["member_codes"])
-        for row in details
-    }
-    for candidate in chosen:
-        assert any(
-            candidate.code in members for members in members_by_code.values()
-        )
+    assert details[5]["member_codes"] == [5, 8, 11, 14]
+    assert details[5]["club_worst_error_wilson_upper_95"] == 0.30
+    assert details[18]["club_worst_error_wilson_upper_95"] == 0.05

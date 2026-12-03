@@ -63,8 +63,68 @@ leading spaces included): 1 m59, 2 fbi, 3 r0j, 4 0c6, 5 kkf, 6 rvl, 7 5of,
   12-bit clamp; contexts are masks of the whole history, orders
   (0,1,2,3,4,6,8,12,16). `encode` returns x as big-endian bytes, `decode`
   takes x as an int or bytes (the harness's door outside the region).
+- Note of 2026-11-09: this section is the 2026-10-20 record. cm2_dec.py here
+  keeps the nine orders, but the chain passes its own tuple: (0,1,2,3,4,6),
+  a.py's default since 2026-10-23 (stage1/README.md) and make_c.py's ORDERS.
+- Note of 2026-12-01: since commit 47e8b04d cm2_dec.py and cm2_enc.py
+  count by the counting rule 2497 (a weight's prior is 2, the count of the
+  bit seen goes up by 4, the other count is cut to the smaller of itself
+  and a ninth of itself plus 7; until 2026-12-01 the rule 1142: prior 1, up
+  by 1, a quarter plus 2), as a.py's d() does: `2 + sum`, `c[y] + 4`,
+  `min(c[1 - y], c[1 - y] // 9 + 7)`. "The same counts and update" above is
+  cm2's of 2026-10-20, under 1142. The 10-18 coder, cm2_v1_dec.py /
+  cm2_v1_enc.py, keeps its own. `kat_v2.json` is regenerated under 2497
+  (commit 47e8b04d).
 - The 10-18 range coder is kept verbatim as `cm2_v1_dec.py` / `cm2_v1_enc.py`;
   `finder_sim.py` (the 10-18 harness) now imports those.
 - KAT vectors: `kat_v2.json` (`kat_v2.py` derives them; `--check` compares).
 - The measurements behind the choices (orders, keys, spellings, timing, v1
   against v2): `measure_v2.py`, `measure_v2_final.py`, `measure_v2-result.json`.
+
+## 2026-11-03: the order search and its scorer (moved here from stage3/lab the same day)
+- `cm2x.c`, `evx.py`: the cm2 model's ideal bits with exact integer counts and
+  weights, keys up to 64 bytes (stage3/lab's `cm2h.c` holds 16 and is silently
+  wrong above order 16), one handle per text reused for any number of order
+  tuples; `bits` is the separable scorer the search uses, `bits_direct` the
+  model as written, `bits_exactsum` bit-identical to cm2h.c. The library is
+  built into `build/typed/` on first use. Limits: no zero byte in the text,
+  primer + text under 32,000 B, 1 to 42 orders.
+- `orders_pool.py`: the useful pool read off a text, the orders whose context
+  repeats at one position in two hundred or more; `b`, `c`, `d` are the
+  chain's three texts with their primers.
+- `orders_search.py`: every ascending subset of the pool above 3 with 0..3
+  fixed, scored in ideal bits on 8 processes, the top 20 re-priced with
+  `cm2_enc`; exhaustive up to E orders above 3 (default 17), the higher
+  orders of a larger pool added greedily after. Output `build/typed/orders/`.
+  Since 2026-11-09 (card 22 of bootstrap/PIPELINE-REVIEW-2026-11-08.md):
+  `--order-cost B` ranks by the coded size plus B bytes per order (default
+  0, the size alone; stage4/orders_d.py passes 1, the payload header's
+  byte per order); for the R2 payload (`c`, or `--r2` on a path) the report
+  states the gain in R2 blocks (r2/gen.py's blocks_needed, 208 bits a
+  block) and whether it is above two blocks, a question for the owner, or
+  not, no change; it never changes c.py's tuple. `--report JSON` reads a
+  search's record back and prints its report with both, no search run,
+  nothing written: `PYTHONPATH=src:. env/bin/python
+  bootstrap/typed/orders_search.py c --report SEARCH-C.json` on the scan of
+  2026-11-08 gives 211 blocks against 211 (26 bits, 0.125 of a block), no
+  change. `test_orders_objective.py`: the objective's arithmetic, the
+  rankings and the blocks report with fakes, seconds.
+- `verify_cm2x.py`: the scorer against cm2h.c (orders <= 16) and the exact
+  encoder (orders > 16), and the speed. `test_cm2x.py`: the fast lane.
+- Note of 2026-12-01: both scorers count by the rule 2497 since commit
+  47e8b04d (from the November study's model patch): cm2x.c stores its folded
+  counts in 32 bits, since under +4 a folded count passes the 16 bits that
+  held under +1 (cm2x.c's head comment), and cm2h.c mixes in 128-bit sums.
+  Since commit 37ed6645 stage3/lab's cm2h.c takes keys up to 64 bytes and
+  42 orders, bounds checked; until then it held 16 and was silently wrong
+  above order 16.
+  `test_cm2x.py` passed under 1142, 5557 (the November study's rule: prior
+  5, up by 5, a fifth plus 7) and 2497 on a throwaway clone under
+  build/extreme with both patches applied (commit 37ed6645; the logs of the
+  first two are build/extreme/logs/baseline-test_cm2x.log and
+  5557-test_cm2x.log). The measurements below are of 1142.
+- MEASURED 2026-11-03 (the results of that day under
+  `build/stage3-revamp/orders/`, the record in STAGE3-REVAMP-2026-11-03.md
+  card 5.7): the data sheet's optimum equals the chain's tuple in glyphs;
+  c.py 10,121 B at (0,1,2,3,5,7,15,21,23), every subset of 4..23 scored;
+  d.py 3,904 B at (0,1,2,3,5,8,12,16,35).

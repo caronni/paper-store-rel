@@ -202,13 +202,13 @@ route; context bins; swim; refine.color; `analyzer/frame.py:391`,
 
 **Stream ids (D3).** Two LABEL-BIT streams, `hi` and `lo`; order (hi, lo)
 = stream index (0, 1). Not plane letters, so every stream==plane site
-fails LOUD (`KeyError` on `analyzer/types.py:24-25`, `analyzer/oracle.py:264`,
+fails LOUD (`KeyError` on `analyzer/types.py:26-27`, `analyzer/oracle.py:264`,
 `COLOR_STREAM_AUX`). Bank ids `cmy-{hi,lo}-{rung}-p{p}-v1` (FORMAT-SPACE
 §6) enter certificate identities (`src/holo/format/fossils.py:64-66,
 74-75`); the ORDER fixes the pooled esi, the metadata index and the
 dither aux — frozen at first print. Alternative: `a`/`b`. The receiver's
 `StreamFact.plane` (`identity.py:127-134`) gets NO None sentinel: numpy
-reads `x[:, None]` as a new axis, silently (`tiles.py:516` turns (3976, 3)
+reads `x[:, None]` as a new axis, silently (`tiles.py:512` turns (3976, 3)
 into (3976, 1, 3)); a label stream carries `label_index`, `dither_aux`
 and a `plane` that RAISES (receiver W0, §7).
 
@@ -269,7 +269,7 @@ QDA statistic reads I(hi) 0.935 / I(lo) 0.918 on B3 against these hard
 ### 2.3 Codewords and dither (D5, D9)
 
 **One LDPC codeword per stream per tile (D5)**, cmy8's law: mothers
-n = 4096, shortening = p, transmitted = 4096 − p, one bit per payload cell
+n = 4096, shortening = p, transmitted = 4096 − p, one bit per data cell
 per stream; user bits = k_bits(rung) − p − 32; S = k_bits − p − 33
 fountain bits per stream per tile (`src/holo/format/families.py:166-169`).
 Each codeword is XORed with its dither; a cell's two dithered bits go
@@ -314,7 +314,7 @@ column-group law unchanged (`src/holo/core/column_groups.py:109-143`;
 | `1i300-cmy-r0775x0700-p120-v1@53x37` | `c2-cmy-r0775x0700@53x37` |
 
 **First rows (R4, RULED 2026-10-09; §12).** `c3-cmy-r0850@35x24` (the
-lossless page, the ladder's cap; every c3 print has I(bit) ≥ 0.97) and,
+lossless page, the rung ladder's cap; every c3 print has I(bit) ≥ 0.97) and,
 for c2, the PROBE `c2-cmy-r0775x0700@53x37` (hi at r0775, lo at r0700;
 Z 19, 19:17, §3.2) — then up or down by the day's measured I(hi)/I(lo):
 `c2-cmy-r0700@53x37` (uniform, Z = 1, tier 3 at q ≤ 1/2, BICM-safe on
@@ -337,7 +337,7 @@ carries a CRC-caught wrong-decode floor of 5 in 30,000 trials
 (RUNG-LADDER-STUDY-2026-09-30 §7.4); "~0.95 → ~100 b/mm²" is a wish
 (it would need I(bit) > 1.0 at r0850's 0.075-bit gap; not promised, R15).
 
-### 2.5 Furniture: p120, the rotated word, M-heavy dust (D7 — superseded in v0.2)
+### 2.5 Pilots: p120, the rotated word, M-heavy dust (D7 — superseded in v0.2)
 
 **The rule.** A dead toner's state merges into W (§2.2), so a word site
 may rotate its printed state only within the label class whose dead image
@@ -373,7 +373,7 @@ naturally ("the keystream that orders colour furniture states per
 tile"); the fifteen-domain table keeps fifteen rows and one meaning per
 row, and FORMAT-SPACE §19 records the u-range extension in one sentence
 (§13). Word '0' and dust are now ONE idea: a keystream-preselected state
-per furniture site, the word bit choosing between it and C (dust = the
+per pilot site, the word bit choosing between it and C (dust = the
 no-bit case). n0 ≈ 50 because the 100 word sites carry near-uniform
 scrambled bits (the 50 of BCH(127,50) is the dimension, a coincidence);
 n0 varies with the counter, its range recorded at generator W2.
@@ -420,7 +420,7 @@ the preselection only after addressing (it needs the counter); the cold
 path never needs it while the binarizing channel reads Y as '0' — R does
 (Y 0.99 of white, R7 RULED): word sites carry only C, W and Y, so C vs
 {W, Y} is the word bit (the hi bit there) and Stage-A and the word-bit reference
-(`receiver/plugins/words.py:98-102`, `pose.py:231-280`) are unaffected
+(`receiver/plugins/words.py:98-102`, `pose.py:213-262`) are unaffected
 (§7b, R7, G10).
 
 **The schema says it cmy8's way (simplified 2026-10-11, owner: "follow
@@ -428,7 +428,7 @@ cmy8's lead", "cleaner, more pythonic").** `CodecProfile.word_states`
 stays a pair — `(W, C)` for cmy — mirrored by `FormatRow.word_states`
 (`identity.py:149`) and recorded by the manifest (`src/holo/gen/
 manifest.py:156`); the keyed W/Y choice at the '0' sites is the FAMILY's
-rule inside the two furniture functions, which take the codec (or the
+rule inside the two pilot functions, which take the codec (or the
 receiver's row) exactly as `dust_state_values` already does:
 `color_word_states(row_seed, counters, codec)` renders
 `np.where(values, one, zero)` — `values * 3` byte-identical for cmy7/cmy8
@@ -523,7 +523,7 @@ bits are near-uniform, so every word site is C in half the tiles, a
 100-site lattice at 0.5 in the C plane on every colour row since v1
 (DESIGN.md §5.2 records that site lattice as the format's one measured
 concession to R3, and the receiver depends on it: the pitch vote, the
-reference page). The furniture lattice is periodic by construction;
+reference page). The pilot-site lattice is periodic by construction;
 p120's dust adds twenty sites at 1.0 in M beside a hundred at 0.5 in C
 (five times the sites). NOT a new concession; no R3 amendment needed.
 The arithmetic replaces the owed M-plane spectral-line measurement
@@ -535,16 +535,16 @@ W ≈ 25, Y ≈ 25 (W and Y binomial per tile, R10; the probe row's n0 runs
 36–65); dust M 20 in most tiles, an M/Y or M/W split where Y or W is
 scarce (the per-tile law). By
 `site_hash & 3` (131y + 17x, tile-invariant since
-64 ≡ 0 mod 4; `receiver/lib/geometry.py:97-98`) the word sites fall
+64 ≡ 0 mod 4; `receiver/lib/geometry.py:119-120`) the word sites fall
 31/21/22/26 and the dust 4/6/7/3 into classes 0..3 (read-only count at
 `holo/v1/sites/p120`):
 
 | consumer | what it sees per tile | floor | one tile? |
 |---|---|---|---|
 | QDA, &1 split (`color_region_head.py:222-230`) | search 53 word + 11 dust; held-out 47 + 9 | every alphabet state on both sides | yes (`deterministic_fit_split`, `:164-182`) |
-| hi marginal map L_hi (§2.7, R11 hi-first) on held-out furniture | per held-out half (&1 == 1: 47 word + 9 dust): class 0 {W ≈ 12, Y ≈ 12}, class 1 {C ≈ 23, M 9} | cmy8's 6 per class / 2 states / 3 per state (`color_model.py:22-24`) | yes (the floors); breaks even against the raw statistic at ~2 tiles' furniture on U12, ~8 on B3/X10 (logit evaluator, measured) |
-| lo\|hi=0 (W vs Y), lo\|hi=1 (M vs C) | ONE state per class by construction | A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set, no diversity floor (`color_conditioning.py:99-101, 386-409`) | qualify under A4b's floors; measured not to pay below ~8 tiles' furniture (R11) |
-| page-field furniture anchors | C 50, Y ≈ 25, M 20 (raw; effective lower, §7f) | `ANCHOR_MIN_SITES` 24, 4 minority (`field_tiers.py:100-101`) | raw yes |
+| hi marginal map L_hi (§2.7, R11 hi-first) on held-out pilots | per held-out half (&1 == 1: 47 word + 9 dust): class 0 {W ≈ 12, Y ≈ 12}, class 1 {C ≈ 23, M 9} | cmy8's 6 per class / 2 states / 3 per state (`color_model.py:22-24`) | yes (the floors); breaks even against the raw statistic at ~2 tiles' pilots on U12, ~8 on B3/X10 (logit evaluator, measured) |
+| lo\|hi=0 (W vs Y), lo\|hi=1 (M vs C) | ONE state per class by construction | A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set, no diversity floor (`color_conditioning.py:99-101, 386-409`) | qualify under A4b's floors; measured not to pay below ~8 tiles' pilots (R11) |
+| page-field pilot anchors | C 50, Y ≈ 25, M 20 (raw; effective lower, §7f) | `ANCHOR_MIN_SITES` 24, 4 minority (`field_tiers.py:100-101`) | raw yes |
 
 **The furniture law is FAMILY-INDEPENDENT (owner, 2026-10-09).** The
 word '1' state, the word '0' state set with its keyed rotation rule and
@@ -553,7 +553,7 @@ robustness, anchor supply and the death map; the payload family
 constrains only the payload. In code the axis is `word_states` on the
 codec/row plus the family's keyed rule, and `dust_base_cycle` or the
 family's balance rule (above; CMY-RECEIVER-PLAN §3 I-3 mirrors the same
-two function signatures); cmy is its first instance. Conversely cmy8's furniture may be
+two function signatures); cmy is its first instance. Conversely cmy8's pilots may be
 single-toner though its payload mixes, and the reduced-alphabet erasure
 row — cmy8's per-plane codewords with CMY lost by a known-position
 erasure, a seven-state payload alphabet — may put its words and dust in
@@ -601,13 +601,24 @@ plane→stream map reported.
 
 **The durable evidence** is THREE W-relative state scores — log p(C)/p(W),
 log p(M)/p(W), log p(Y)/p(W) — at ids (1, 2, 4), from the alphabet-masked
-QDA (§7c), **calibrated at EVIDENCE time, one head per colour lane
+QDA (§7c), **calibrated at EVIDENCE time, one head per lane-page
 (capture, level, page)** — cmy8's locus and cascade (R11, RULED
-2026-10-10; the lane is `region_job`'s subject, API.md): the QDA, the
+2026-10-10; the lane-page is `region_job`'s subject, API.md): the QDA, the
 chain maps, the registration arm, the feature divisor and the context
-matrix fitted once and applied to every window on the page — and summed
+matrix fitted once and applied to every window on the page (**AMENDED
+2026-11-22**, the owner's ruling on the study
+`src/holo/receiver/docs/COLOUR-HEAD-2026-11-21.md`: fitted at the lane-page's
+first fire on whatever windows have merged by then, and REFITTED at the
+assembly price each time the lane's placed windows double,
+`color_region.growth_owed`, factor 2, about log2 N fits whose total cpu is
+about twice the last one's, none of them raising the 160 x re-fit ordinal; the
+settled and the field-owed refits as before. Measured on page 7 of
+experiment 049: a head fitted on one window certifies C 0 / M 0 / Y 6 where
+a seven-window head certifies 33 / 1 / 70 on the same tiles, and the head is
+saturated by about 64 windows, so the rule's value is its first six fits;
+the study's §3, §5.1 and §9) — and summed
 across captures as cmy7's and cmy8's stored evidence is
-(`receiver/plugins/tiles.py:382-395`, no post-sum clamp; 0.0 the one
+(`receiver/plugins/tiles.py:378-391`, no post-sum clamp; 0.0 the one
 erasure spelling, `:424-430`). Scores put no mass on overlap states and
 keep the joint information the two-stage demap needs. **The per-tile
 levels are the EXISTING residue rows and nothing new:** `tiles.local`
@@ -615,7 +626,7 @@ reruns the head over the windows covering one failed tile; `tiles.swim` reads th
 standing fit, no new region type.
 
 **Calibration through ONE chain-rule factorization (R11, RULED
-2026-10-10: hi-first).** Three PAVA maps per lane — L_hi (the hi
+2026-10-10: hi-first).** Three PAVA maps per lane-page — L_hi (the hi
 marginal), L_{lo|hi=0} (W vs Y, on sY), L_{lo|hi=1} (M vs C, on
 sC − sM) — fold back into scores exactly under equal priors:
 
@@ -646,10 +657,32 @@ sM = L_{hi|lo=0}; sY = L_lo + log(1 − σ(L_{hi|lo=1})) −
 log(1 − σ(L_{hi|lo=0})); sC = L_lo + log σ(L_{hi|lo=1}) −
 log(1 − σ(L_{hi|lo=0})).
 
-*Population:* the held-out (`&1 == 1`) furniture with WORD SITES
+*Population:* the held-out (`&1 == 1`) pilots with WORD SITES
 ADMITTED — p120's 20 dust are all M under the balance law, so W, C and Y
 labels come only from words until certificates — plus certified cells
-read from the store at fire time; state-balanced in a NEW cmy-only
+read from the store at fire time (MEASURED 2026-11-22,
+`measure/e049_colour_head_labels/`: on page 7 of experiment 049 the
+certified cells make the head read the uncertified remainder WORSE,
+0.111 / 0.115 / 0.134 to 0.121 / 0.125 / 0.153 of cell error with 121
+fully certified tiles, not by their selection (the colour uplift plan's compromise R12 of 2026-08-07, a residue of about
+0.002) but because a certified payload cell's eight neighbours are all
+known, so its context bins are exact, while a pilot's and the remainder's
+bins are the head's provisional read, and the curves fitted on exact
+counts are read on provisional ones; with every bin provisional in the fit
+and the read the harm is gone and the labels help by 0.001 a plane. The fix,
+BUILT 2026-11-22 on the owner's order: the context matrix's curves are fitted
+on bins with every neighbour provisional and the rows are read with exact bits
+where known (`color_region_ctx.region_context_bins_pair`,
+`finish_region_stack`); measured in the instrument first
+(`measure/e049_colour_head_labels/README.md` §7): the harm falls to the
+selection's residue, random certified labels help by 0.001 a plane, the
+pilots-only head is unchanged within 0.0003, the head on all 570 certified tiles reads better than the pilots alone on every
+plane and, with the same labels, certifies 29 more remainder tile-streams on the
+whole page than today's fit; the pilots' own known bits leave the fit's bins too,
+which moves a no-certificate head within 0.0003. The built fit reads the region once and counts the neighbours twice, 7 to 17 % more
+on a settled refit (measure/e049_colour_head_qual, Q4); the instrument's 50 to 64 cpu-s
+was its wrapper's double read.);
+state-balanced in a NEW cmy-only
 weighted PAVA entry, each of the four states carrying 1/4 of its map's
 mass (§7c). Measured: the weighted entry beats cmy8's class-balanced fit
 cold by +0.006 to +0.013 bit on the lo marginal (within ±0.003 of zero on the hi marginal, no interval below zero) and never loses; under class-balanced
@@ -670,7 +703,7 @@ archived cmy8 states before any change to `color_model.py`), not R11's.
 *Fallback, per map:* until a map qualifies, its piece is the region QDA's
 uncalibrated statistic under the uniform L∞ bound of 20
 (`CMY7_RELATIVE_SCORE_BOUND`, `color_region_head.py:31`) — the cold start
-the owner stated; the bound binds on 52 % of B3's payload cells for raw
+the owner stated; the bound binds on 52 % of B3's data cells for raw
 scores and on 0.0–0.1 % once a full chain is fitted. An unsupported or
 collapsed STREAM emits exactly 0.0 in its marginal and both conditionals,
 by the ERASURE LAW (§7c): dead lo — sY := 0, sC = sM := L_hi; dead hi —
@@ -684,21 +717,21 @@ alone (a design detail owed there). *Floors:* cmy8's as they stand — the
 marginal map under 6 / 2 / 3 (`color_model.py:22-24`), the conditional
 maps under A4b's 40 fit labels / 6 per class plus a DISJOINT 20-cell
 validation set (`color_conditioning.py:99-101, 386-409`). One tile's
-furniture fits the QDA and clears the marginal floors (§2.5); the
+pilots fit the QDA and clear the marginal floors (§2.5); the
 conditional maps qualify under A4b's floors, measured not to pay below
-~8 tiles' furniture. With the logit evaluator the marginal maps break
-even against the raw statistic at about 2 tiles' furniture on U12 and
+~8 tiles' pilots. With the logit evaluator the marginal maps break
+even against the raw statistic at about 2 tiles' pilots on U12 and
 about 8 on B3 and X10; the conditional maps gain at most ~0.01 bit at page
 scale. So the floors are not what protects yield cold — the gate is
 (§7c). *Not taken: per-tile-first calibration* — a tile's own 120
-furniture cells through a low-parameter map before any page fit: a
-receiver-doctrine change, not an R11 item; a lone tile's furniture cannot
+pilot cells through a low-parameter map before any page fit: a
+receiver-doctrine change, not an R11 item; a lone tile's pilots cannot
 carry a nonparametric map (measured; `plane_k.py`'s docstring says the
 same from the other direction, "A PAVA map fitted on 120 format sites per
 tile cannot price 3,976 payload cells") (§10). *Rejected: calibration
 at ATTEMPT time* (the v0.2 draft): the attempt reads `TileCut`s of
 `values` and `observed_flat` only
-(`tiles.py:84-91`) and SUMS every capture before decoding (`_combine`,
+(`tiles.py:80-87`) and SUMS every capture before decoding (`_combine`,
 `attempt_tile`, `:382-395, 531-558`) — no per-region map means anything
 after that sum (E017.5's foreign score axis, 50 % BER); the lse marginals
 do not commute with it, the linear conditionals only over calibrated
@@ -731,13 +764,13 @@ conditioning input is the sibling's LABEL bit = its re-encoded codeword
 bit XOR its dither.
 
 **Arity collision → an evidence KIND.** Width 3 equals cmy8's
-(`receiver/plugins/tiles.py:72-73`) with other semantics, so "arity 3" is
+(`receiver/plugins/tiles.py:68-69`) with other semantics, so "arity 3" is
 never the discriminator: the evidence row carries a KIND
 (CMY-RECEIVER-PLAN I-5 — CUT in the plan's v0.2, 2026-10-11 night: family dispatch suffices, an evidence kind waits for kview; the names stay as the vocabulary of this paragraph: K_LLR, CMY7_RELATIVE, CMY8_MARGINALS, CMY_SCORES,
 CMY_PRODUCT_HI/LO; the product forms are §2.9's), frozen at receiver W0.
-Pure reshapes (`swim.py:529`, `local_ctx.py:624`, `uplift.py:189`)
+Pure reshapes (`swim.py:537`, `local_ctx.py:624`, `uplift.py:189`)
 need no change. Column INTERPRETERS dispatch on the kind: the decode
-(`tiles.py:516`), the region emission (`evidence_with_divisor`,
+(`tiles.py:512`), the region emission (`evidence_with_divisor`,
 `color_region_head.py:316-338`, cmy8's detector path the seam),
 provisional ink (`color_region_ctx.py:136-140`, a PREFIX alphabet: Y would
 read as CM). Columns are ids (1, 2, 4) ascending (`channel.py:16-18`);
@@ -905,9 +938,9 @@ formatter (HP 49; the novelty-budget rule); production stayed PostScript.
 It remains a lawful route candidate per engine, an entry only when
 measured (holo.gen has no PCL XL emitter today).
 
-**K furniture is NOT in this design** (R14 RULED 2026-10-10, "no K for
+**K pilots are NOT in this design** (R14 RULED 2026-10-10, "no K for
 now"): the alphabet has no K state; `cmyk1` writes K = 0 (PRINTED-FORMAT
-§12), the `rgb` route paints three toners; a furniture-law option for a
+§12), the `rgb` route paints three toners; a pilot-law option for a
 later generation, not a ban.
 
 **Unmeasured (2026-10-11).** The colour-imagemask construct on the M281
@@ -933,12 +966,12 @@ docstring). Solid-bar margins, not c2 cells: G10 measures them.
 
 - **(a) Two views, one page.** Production reads ONE 4-state page (joint
   QDA, context, the chain). A K-like view reads each stream as a K page
-  in a fitted linear channel (per-region LDA on furniture, STATE-balanced
+  in a fitted linear channel (per-region LDA on pilots, STATE-balanced
   weights; the fixed R channel is addressing's, R7). Its labels come from
   the state→label map on reference states and certified projections (hi:
   C and M are 1; lo: C and Y are 1) — NEVER from word bits (a '0' printed
   Y is lo = 1), never from K's label source
-  (`calibrate.format_reference_values`, `receiver/plugins/calibrate.py:117-152`,
+  (`calibrate.format_reference_values`, `receiver/plugins/calibrate.py:122-157`,
   filler draws at extra sites — a colour row's extra sites are dust).
 - **(b) The K view is a RESIDUE arm, not a cold-start reader.** planek —
   K machinery on an isolated colour channel — "certifies zero on every
@@ -948,13 +981,13 @@ docstring). Solid-bar margins, not c2 cells: G10 measures them.
   PRODUCT-FORM scores through the ordinary cmy attempt: a hi-view LLR L
   writes (sC, sM, sY) = (L, L, 0) — hi = L, both hi|lo = L, lo = 0
   exactly; a lo view writes (L, 0, L); no durable evidence, no new arity
-  (planek's `transient_row`, `plane_k.py:535-553`); their KIND keeps joint
+  (planek's `transient_row`, `plane_k.py:540-558`); their KIND keeps joint
   consumers (conditioning, context bins) off them.
 - **(c) The c2 context variable** is plausibly the neighbour's STATE (W
   takes a neighbour's colour): the per-plane 9-bin (keyed on the TONER,
   not on hi/lo) and a 4-ary neighbour-state context measured side by side.
 - **(d) Per-hypothesis sampling.** `features_at` reads channel p at plane
-  p's offset, one vector per cell (`receiver/plugins/color_region_anchor.py:127-165`);
+  p's offset, one vector per cell (`receiver/plugins/color_region_anchor.py:129-185`);
   for one-hot states hypothesis s should read all three channels at s's
   own plane offset (W at the pose) — an M cell's blue absorption is
   otherwise read at Y's offset, one mechanical source of c2 W→Y. Measured
@@ -994,7 +1027,7 @@ reserve at B_pooled = 1 (k_meta ≤ 8192; §2.6 for larger volumes).
 | r0700x0625 (the c2 multi-print minimum, §2.4) | 17 | 17 : 15 | 0.82 | 15/32 | 17/32 | 15/32 | 5,133 | 21 |
 
 Uneven pairs are spelled hi-heavy (orientation is immaterial to the law;
-the measured channel wants hi ≥ lo on every c2 print). "hi-dead ceiling"
+the measured print-and-scan channel wants hi ≥ lo on every c2 print). "hi-dead ceiling"
 = the dial up to which every block survives hi dying
 (`plane_tier_ceiling(0)`, `column_groups.py:71-76`); "site" = one tile
 position across both streams. At p300 r0775x0700 is Z 26 (replica).
@@ -1059,7 +1092,7 @@ asks the engine for those toners.
 **And back.** Scan → addressing on C isolation, the R channel (§7b) → the
 pose, C's → the page field per (face, PLANE) under F_C ≡ 0 (§7f) → three
 channels per cell at their planes' offsets → the alphabet-masked QDA →
-the chain calibration per colour lane (capture, level, page) (§2.7) → summed across
+the chain calibration per lane-page (capture, level, page) (§2.7) → summed across
 captures → the demap → per-stream decode → a certificate (page, ty, tx,
 stream) → the sibling's conditioned decode (§7e) → the pooled close.
 
@@ -1068,7 +1101,7 @@ stream) → the sibling's conditioned decode (§7e) → the pooled close.
 | a toner, its photometry and its colour-model class | one LDPC codeword per tile and its rung |
 | its registration page field (one per face) | its dither (domain 13, aux s + 1) |
 | context bins (neighbour toner is the physical bleed) | its fountain quota / column-group share, its esi parity |
-| furniture anchors: C from words; Y from words (and dust from p127, the balance law); M from dust | its metadata equation (counter·2 + s) |
+| pilot anchors: C from words; Y from words (and dust from p127, the balance law); M from dust | its metadata equation (counter·2 + s) |
 | its death physics (a dead toner reads W) | its certificates and its tier-3 survival |
 | refine.color, swim's per-plane affines, field templates | its calibration map(s), the conditioned demap's input or output |
 
@@ -1135,7 +1168,7 @@ defaulting off, manifest blocks only for cmy rows or non-default routes).
 | (h) | `gen/color_compose.py:67-99, 184-190, 258-261` | `_payload_states`, the word call | gate (CMY7, CMY8); word without codec | a `Family.CMY` branch → `cmy_encode_payload`; pass the codec's word law; geometry, permutation, metadata bits, dust are generic | small |
 | (i) | `gen/emit.py:129-155, 209-222, 307-319` | `_emit_color_volume`, the engine | gate (CMY7, CMY8); always `put_cmyk_bitmap`; `printer_id` recorded only | widen the gate; the engine's record picks the route — `cmyk1` as today, `rgb` = three `put_bitmap` calls with the engine's solid values (R23); GT, out-dir and jobid unchanged | small |
 | (i) | `gen/ps.py:153-181` | `PSDoc.put_bitmap` | the K imagemask, `0 0 0 1 setcmykcolor` | an optional `rgb` colour (`setrgbcolor` before the mask); default None = today's bytes | trivial |
-| (i) | `gen/manifest.py:92, 137-168` | `printer_id`, renderer block, word law | hardcoded DeviceCMYK renderer; `word_states` as the furniture law (`:156`) | `printer_id` = the engine; the renderer block says `cmyk1` or `rgb` + the three values sent; `state_ids`, the word law and the dust law recorded; stream-tier wording; `cmyk1` bytes identical (the K manifest golden, `test_gen.py:139-143`) | small |
+| (i) | `gen/manifest.py:92, 137-168` | `printer_id`, renderer block, word law | hardcoded DeviceCMYK renderer; `word_states` as the pilot law (`:156`) | `printer_id` = the engine; the renderer block says `cmyk1` or `rgb` + the three values sent; `state_ids`, the word law and the dust law recorded; stream-tier wording; `cmyk1` bytes identical (the K manifest golden, `test_gen.py:139-143`) | small |
 | (i) | `cli.py:129-161`, `cli_gen.py:39-85, 128-152, 160-220, 250-252, 297-340`; `devices/profiles.py:67-89` | `--printer` (repurposed, R21), `fit`, tier label; `make_spec`, `get_printer` | `--printer` = legacy geometry beside `--coding`/`--profile`, refused beside `--format`; `make_spec` mints legacy specs; `registry -v` prices profiles and derives per-printer geometry through it; fit skeletons k/cmy7/cmy8 | `--printer ENGINE` = the emission engine on every `generate`/`capacity`, v2 and fossil (the engine's record picks the route; unknown engine refuses; no `--route`); `--coding`/`--profile`/`make_spec`/`get_printer`/the derived geometry RETIRED, `resolve_fossil_spec` the one legacy door, `PROFILES` listed as documentation; fit skeleton `<pitch>-cmy-<r_hi>[x<r_lo>]@TYxTX`; "stream tier" | medium (net negative lines) |
 | (i) | `devices/registry.py:24-34, 46-126, 85-108` | `Printer`, `PRINTERS`, `hp-m281-ink` | no emission field; the `hp-m281` colour text "NOT usable on any route tried" (`:71`); `hp-m281-ink` the e028 clip-geometry pseudo-printer | two fields on `Printer`: the colour route it honours and the three solid RGB values (R9 as reduced by R23, R21): `hp-m281` `rgb` (e041), `xerox-altalink-c8245` `cmyk1`, a NEW Canon iR-ADV row `cmyk1`; `hp-m281-ink` DELETED; the colour text states e041's outcome; the docstring names the record | small |
 | (j) | `gen/plan.py:45-47, 108-133`; `core/capacity.py:206-336` | pooled tiers | n-generic, n ≥ 2 required (`capacity.py:249-251`); "dead plane" wording | no arithmetic change; family-aware tier report (plane→stream map) | small |
@@ -1173,17 +1206,17 @@ neither, and the offline scorer's gate 2 reads the plane-major projection
 | file | symbol | today | change | size |
 |---|---|---|---|---|
 | `format/identity.py:13-16, 118-124, 425-427` | `Family`, `_DEFAULT_SITES`, `_RUNG_ARITY`, the p == 100 refusal | K/CMY7/CMY8; arity 1/0/3; cmy8 refuses p == 100 | `CMY`, p120, arity 2; the receiver's cmy branch refuses p == 100 as cmy8's does (R12, the generator's `cmy_codec` mirrored) | trivial |
-| `format/identity.py:127-134, 149` | `StreamFact`, `FormatRow.word_states` | `plane` a required int (stream index for cmy8, `:217`; `PLANE_K` for K/cmy7, `:207, 211`); a word-state pair | W0's `StreamFact`; the §2.5 word law; readers that branch: `tiles.py:516`, `color_sites.py:134-135`, `plane_k.py:687-688` (CMY8-gated); `words.py:51, 114`, `tiles.py:568` K-only | medium |
+| `format/identity.py:127-134, 149` | `StreamFact`, `FormatRow.word_states` | `plane` a required int (stream index for cmy8, `:217`; `PLANE_K` for K/cmy7, `:207, 211`); a word-state pair | W0's `StreamFact`; the §2.5 word law; readers that branch: `tiles.py:512`, `color_sites.py:134-135`, `plane_k.py:692-693` (CMY8-gated); `words.py:51, 114`, `tiles.py:564` K-only | medium |
 | `format/identity.py:84-109` | `CMY_PLANE_ORDER`, cycles, mapper units | "a cmy8 row's three streams ARE the planes" | `CMY_PLANE_ORDER` physical-only (`fields.py:59, 152`); `ALPHABET`, `STREAM_BITS` per family, the cmy cycle, mapper 2/1 | small |
 | `format/identity.py:202-260` | `_streams_for`, `_make_row` | zips `CMY_PLANE_ORDER`, aux 1/2/3; `else` = CMY8 (`:239`), word (0, 3) | EXPLICIT CMY branches. **BLOCKING — the silent path, refused FIRST**: with only `_RUNG_ARITY[CMY] = 2` added, an explicit pair (parsed at `:398`) mints streams 'C'/'M' (aux 1/2), the cmy8 dust and word (`:239-244`) and an UNPOOLED row (`:492`) whose close runs per-stream domain-14/15 fountains — garbage, no error | small |
 | `format/identity.py:383, 409-437, 490-492` | expansion, `_require_constructible`, `mint_format` | ×3; column groups and pooled CMY8-only | arity-generic; CMY needs ≥ 1 dust; column groups and pooled for {CMY8, CMY} | small |
-| `format/keystream.py:9-46, 185-188, 210-221` | dither; the word-zero keys | aux by NAME (`KeyError` on 'hi'); domain 9 drawn at u < n_dust only | every dither call passes `StreamFact.dither_aux` (`plugins/tiles.py:521`, `plugins/color_sites.py:132`, `analyzer/frame.py:354`, `analyzer/mother.py:64`, `analyzer/planeview/patches.py:322, 414`); the word-zero key helper beside `color_dust_permutation` (`:185-188`), domain 9 at u = n_dust + site — no new domain (R10) — drift-pinned | small |
+| `format/keystream.py:9-46, 185-188, 210-221` | dither; the word-zero keys | aux by NAME (`KeyError` on 'hi'); domain 9 drawn at u < n_dust only | every dither call passes `StreamFact.dither_aux` (`plugins/tiles.py:517`, `plugins/color_sites.py:132`, `analyzer/frame.py:354`, `analyzer/mother.py:64`, `analyzer/planeview/patches.py:322, 414`); the word-zero key helper beside `color_dust_permutation` (`:185-188`), domain 9 at u = n_dust + site — no new domain (R10) — drift-pinned | small |
 | `format/pilots.py:151-164`, `format/tile_codec.py:11, 336-357` | word render/decode; encode/decode | ×3, {0, 3}; 3-plane presence | the §2.5 law REQUIRED, decode on the hi bit; `cmy_encode_payload` + the demap with the known-sibling input — the GT re-encode lives here ONCE | medium |
 | `format/close.py`, `fountain.py`, `metadata.py`, `store_folds.py` | pooled close | generic in `len(row.streams)` | none for n = 2; the comment at `close.py:544-547` ("streams exactly {C,M}") | trivial |
 
 **(b) Addressing.** One pass per capture fits the one committed pose —
 one pose record per capture by design (`plugins/place_pass.py:82-92`) —
-and binarizes at the window MEDIAN (the phase, `plugins/pose.py:466`;
+and binarizes at the window MEDIAN (the phase, `plugins/pose.py:452`;
 the word bits, `median_radiometrics`, `:583-593`). Under the rotated
 word Y must read LIGHT. On the S14 bars (refutation-marked, §2.9) C
 darkens R by 0.80 of white, M by 0.07, Y by 0.01 — R is a near-pure C
@@ -1191,18 +1224,18 @@ readout, no unmixing — and the word margin, C vs Y as '0', is 0.79 of
 white in R against 0.54 in (R+G)/2 and 0.21 in equal luma (C 130 vs
 Y 179). **R7, RULED 2026-10-09 (owner): C isolation — the R channel, a
 per-family constant (cmy (1, 0, 0); K, cmy7, cmy8 keep the exact
-equal-channel call, `lib/decimate.py:283-291`) — for BOTH the addressing
+equal-channel call, `lib/decimate.py:249-257`) — for BOTH the addressing
 pose and the word bits; not (R+G)/2, not equal luma.** The pose fitted
 on R is C's pose exactly, hence F_C ≡ 0 (f). **The thresholds follow**
 (receiver W2): in R only C is dark — a quarter of the payload and about
 half the word sites — so the window median lands inside the light
 cluster, between M (0.93) and W/Y (0.99); `_fit_phase`
-(`pose.py:447-499`) thresholds at the row's known dark fraction (or
+(`pose.py:433-485`) thresholds at the row's known dark fraction (or
 between the two modes) for cmy, one rule in one function, the lattice
-fit (gradients, `:388-427`) unchanged; the word bits are thresholded on
+fit (gradients, `:388-431`) unchanged; the word bits are thresholded on
 the WORD-SITE population (~50/50 by the scrambled codeword), not the
 whole-window median. The channel reaches `place_pass._crop_luma` and the
-platen backing (`intake.py:66-75`; `pose.py:321, 608`); **the survey
+platen backing (`intake.py:66-75`; `pose.py:303, 616`); **the survey
 keeps equal luma (`survey.py:126-133`; the owner decides from G10's record).** Inferred, not
 measured: the pose-mix arithmetic and the threshold claim come from the
 M281 bar RGBs; the AltaLink's C/R contrast is not in the committed
@@ -1213,7 +1246,7 @@ change would fold old poses in SILENTLY. **The dust reference is
 mandatory work, whatever the channel** (not R7's choice):
 `reference_page` writes dust by `INK_COUNT ≥ 2 → dark`
 (`plugins/words.py:30-34, 106-110`) and the pose correlates over word AND
-dust sites (`pose.py:646-657`), so every single-toner M dust cell would
+dust sites (`pose.py:622-637`), so every single-toner M dust cell would
 be labelled light — 20 of 120 sites (p120's all-M dust, the balance law)
 anti-correlated per tile; a per-family "dark in the addressing channel"
 table (cmy: C, M) replaces the ink count. **Two R7 follow-ups found in
@@ -1233,17 +1266,17 @@ within M's 0.07 cross-talk, not exactly.
 **(c) Colour model and calibration.**
 
 *How cmy8 does it (the owner's question).* At EVIDENCE time, per
-colour lane (capture, level, page): a QDA on the &1 search side of the furniture, words
+lane-page (capture, level, page): a QDA on the &1 search side of the pilots, words
 included (`color_region_head.py:222-247`); each plane's raw marginal
 calibrated by a per-plane PAVA on dust plus prior-barrier certified cells,
 words EXCLUDED ("structured W-heavy population", `:237-241`), floors
 6 / 2 / 3 (`color_model.py:22-24, 339-385`); an unsupported plane emits
 exactly 0.0 (`:396-408`); the stored evidence is three calibrated
-marginals and the union sums them (`tiles.py:382-395`). Conditioning on a
+marginals and the union sums them (`tiles.py:378-391`). Conditioning on a
 certified sibling is A4b (`plugins/color_conditioning.py`), a supplemental
 u-lane arm: maps STRATIFIED per (plane, conditioning pattern) — "a 2-vs-2
-log ratio is a DIFFERENT statistic" — from CERT-CROSS cargo plus
-furniture seen through the `&12` reveal field, floors 40 / 6 / 20, A3's
+log ratio is a DIFFERENT statistic" — from CERT-CROSS data cells plus
+pilots seen through the `&12` reveal field, floors 40 / 6 / 20, A3's
 single held-out pre-gate, the region gate bypassed (`region_gate_forced`:
 it refused on the DUST leg at all fourteen conditioned lanes, `:58-68`),
 its selection bias a registered compromise. cmy7 carries relative scores
@@ -1258,11 +1291,11 @@ wants one, gets its own name.
 | `plugins/color_model.py:57-60` | `_CMY8_STATE_BITS` | one table as plane bits AND stream bits | `PLANE_BITS` (universal) + `STREAM_BITS[family]` (cmy8 = identity; cmy = {0:00, 1:11, 2:10, 4:01}) | small |
 | `plugins/color_model.py:128-212` | `fit_qda` | classes 0..n−1, an empty class degenerate; collapse clipped by PRESENCE-bit XOR (`:176-189`) | alphabet-masked, presence-indexed (outside columns −inf); collapse re-keyed to LABEL space for cmy (W/Y, C/M → lo; W/M, C/Y → hi) — the presence XOR clips "plane 2" for W/Y and the HEALTHY lo for a dead M | medium |
 | `plugins/color_region_head.py:222-253, 309-338` | `fit_detector`, `evidence_with_divisor` | `n_states = 7 if CMY7 else 8`, missing-state check over every id (every cmy region refuses); the cmy7 path refuses the region on any clip (`:251-253`) | checks over the alphabet ids; a cmy branch QDA → (context) → the chain calibration (§2.7) → L∞ bound, three scores out; a clip NEVER refuses a cmy region — the clipped stream is erased in score space (unsupported lo: sY := 0, sC = sM := L_hi; unsupported hi: sM := 0, sC = sY := L_lo) | medium |
-| `plugins/color_model.py:260-280`, `lib/pava.py:331-339` | PAVA | `fit_component_pava` balances the BINARY classes internally, takes no weights; `class_balanced_weights` is per STATE (n 7) | a NEW weighted entry point, cmy only, STATE-balanced to the payload prior (1/4 each), its maps EVALUATED by interpolating the PAVA nodes in LOGIT space (linear in score between nodes, flat beyond the end nodes; R11 — `PavaMap.llrs`' probability-linear interpolation, `color_model.py:253-257`, costs 0.02–0.12 bit on near-separable pairs); cmy8 stays on `fit_component_pava` and `PavaMap`. It removes the within-class tilt: from furniture (p120, the balance law) hi's class 1 is C 50 : M 20 (M ~29 % vs the payload's 50 %) — a crude log(share/0.5) of −0.6 nats at the boundary until cargo dilutes it (inferred); lo's class 1 C 50 : Y ~25 (−0.4 nats) is lo-first's L_lo, not a map of the ruled chain; pinned by a synthetic C-heavy fit recovering the payload-prior map; measured +0.006 to +0.013 bit on the lo marginal (within ±0.003 of zero on the hi marginal, no interval below zero) over the class-balanced fit cold, bit-identical to `fit_component_pava` under class-balanced weights | small |
-| calibration population | the chain maps | — | held-out (&1 == 1) furniture + certified cells read from the store at fire time, WORDS ADMITTED (K's rule; p120's dust is all M, so W, C and Y labels come only from words until certificates) and disjoint from the QDA's own 53 training word sites; state-balanced in the weighted entry; marginal map under 6 / 2 / 3, conditional maps under A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set (`color_conditioning.py:99-101, 386-409`) (R11) | small |
+| `plugins/color_model.py:260-280`, `lib/pava.py:331-339` | PAVA | `fit_component_pava` balances the BINARY classes internally, takes no weights; `class_balanced_weights` is per STATE (n 7) | a NEW weighted entry point, cmy only, STATE-balanced to the payload prior (1/4 each), its maps EVALUATED by interpolating the PAVA nodes in LOGIT space (linear in score between nodes, flat beyond the end nodes; R11 — `PavaMap.llrs`' probability-linear interpolation, `color_model.py:253-257`, costs 0.02–0.12 bit on near-separable pairs); cmy8 stays on `fit_component_pava` and `PavaMap`. It removes the within-class tilt: from pilots (p120, the balance law) hi's class 1 is C 50 : M 20 (M ~29 % vs the payload's 50 %) — a crude log(share/0.5) of −0.6 nats at the boundary until data cells dilute it (inferred); lo's class 1 C 50 : Y ~25 (−0.4 nats) is lo-first's L_lo, not a map of the ruled chain; pinned by a synthetic C-heavy fit recovering the payload-prior map; measured +0.006 to +0.013 bit on the lo marginal (within ±0.003 of zero on the hi marginal, no interval below zero) over the class-balanced fit cold, bit-identical to `fit_component_pava` under class-balanced weights | small |
+| calibration population | the chain maps | — | held-out (&1 == 1) pilots + certified cells read from the store at fire time, WORDS ADMITTED (K's rule; p120's dust is all M, so W, C and Y labels come only from words until certificates) and disjoint from the QDA's own 53 training word sites; state-balanced in the weighted entry; marginal map under 6 / 2 / 3, conditional maps under A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set (`color_conditioning.py:99-101, 386-409`) (R11) | small |
 | `color_region_head.py:292-306` | region adoption gate | three-way, word and dust legs | cmy8's three-way gate as it stands, every leg published (R11, RULED 2026-10-10); cmy's dust leg is SINGLE-CLASS at p120 (all M), measured ≈ 0.2 of the three-way gate's refusals; the leg structure re-examined after the sim measures each variant's refusal rate (G13) — measured constraint: adopting maps on cold regions (≤ 8 tiles) LOSES; a gate that refuses cold and adopts at page scale ties the raw fallback cold and gains on pages | small |
 | `plugins/color_pooled.py:162`, `color_arms.py:102-107` | `pooled_cell`, `arms_for_family` | CMY8, else the cmy7 path; CMY8 → A3 + A4b, other colour → A3 | family tables (cmy: the unpinned matrix over the alphabet; A3; A4b's stratified shape only if it pays — the conditioned decode itself is the `tiles.cond` row, R5, §7e) | small |
-| `plugins/color_model.py:632-679`, `color_sites.py:98` | `reference_states`, projection furniture | words ×3 = CM | take the row [corrected 2026-10-11] (else every word site is CM, outside the alphabet) | small |
+| `plugins/color_model.py:632-679`, `color_sites.py:98` | `reference_states`, pilot projection | words ×3 = CM | take the row [corrected 2026-10-11] (else every word site is CM, outside the alphabet) | small |
 | `plugins/color_region_ctx.py:115-140, 318-375, 434-568` | `state_bits`, provisional ink, losses, curves | prefix `arange(n)`; stream LLR > 0 read as PLANE ink | iterate the alphabet; bins PLANE-native from the state posterior; the 4-ary neighbour-state context and per-hypothesis sampling measured (§2.9c, d) | medium |
 
 `:222-253`, `color_pooled.py:162` and `color_arms.py:102-107` are what an
@@ -1277,7 +1310,7 @@ columns, as `certified_projection` does for cmy8
 cells — silently.
 
 **(e) Certification and the two-stage demap.** An EXPLICIT CMY attempt
-branch beside `_attempt_cmy8` (`tiles.py:510-558`): independent
+branch beside `_attempt_cmy8` (`tiles.py:506-554`): independent
 per-stream (BICM) decodes from the summed scores in every ordinary stage
 (`attempt_many`, `:698-713`). With a sibling certificate standing, the
 other stream's conditioned forms are LINEAR in the summed scores, so they
@@ -1293,10 +1326,10 @@ failed `AttemptFact` (as `tiles.retry` is born) AND the sibling's
 the sibling's `tile` key: the certificate fold already emits (KEY_TILE,
 page, ty, tx, stream_id) (`store_folds.py:973-975`), so the subscription
 is DIRECT, as local_ctx / planek / swim subscribe to neighbours'
-KEY_TILE (`local_ctx.py:899`, `plane_k.py:798`, `swim.py:727`); it does
+KEY_TILE (`local_ctx.py:899`, `plane_k.py:803`, `swim.py:735`); it does
 not wait for the colour region's refit. PRICE: ordinary payload work,
-PAYLOAD_COST 20 + RUNG_COST 2 × rung ordinal, the scan/union/retry
-formula (`tiles_sched.py:41-42, 227, 252, 325-326`; SCHEDULE.md's ladder
+PAYLOAD_COST 20 + RUNG_COST 2 × level ordinal, the scan/union/retry
+formula (`tiles_sched.py:41-42, 227, 252, 325-326`; SCHEDULE.md's price ladder
 lists those three at 20), never the 210–220 residue band (`tiles.uplift`
 210·n, `tiles.local` 220). WORK: the stream's attempt with §2.7's
 conditioned demap, the sibling's bits read from the window's
@@ -1312,11 +1345,11 @@ born/arm set. A4b's stratified shape at n = 2 (stream × {none, sibling
 0, sibling 1}) for the derived direction only if it pays. *cmy8,
 corrected* (v0.2 said a sibling that certifies later never re-arms the
 stream; wrong): the colour region row reads KEY_PAGE_CERTS
-(`color_region.py:765-771`), so every certificate re-arms its
+(`color_region.py:774-780`), so every certificate re-arms its
 `color_refit` (160 × head fits, `:58-67, 822-835`), fitted to the whole
 certificate set (certified cells join the dust as PAVA labels,
 `color_region_head.py:237-240`; certified planes enter the window as
-known bits, `certified_projection`, `color_region.py:143`); the refit's
+known bits, `certified_projection`, `color_region.py:152`); the refit's
 new evidence rows bump the tile-lane generation (`_advance_tile_lanes`,
 `store_folds.py:888-909`, INV-G1), which re-arms `tiles.scan`, and a
 tile with two of three planes certified keeps emitting
@@ -1324,7 +1357,7 @@ tile with two of three planes certified keeps emitting
 re-arm exists, indirectly and at refit latency. A
 conditioned attempt re-verifies with the stream's own CRC: a wrong
 sibling (never observed) is BOUNDED by the CRC-32 false-accept rate, not
-excluded (conflicting certificates are fatal, `tiles.py:602-618`), and
+excluded (conflicting certificates are fatal, `tiles.py:598-614`), and
 the conditioned shape puts hi at r0850, the rung with the CRC-caught
 syndrome floor (§2.4). D1's alarm is unchanged. *Built 2026-10-12
 (receiver A6): `tiles_sched.COND_DESCRIPTOR` and `prepare_cond`, stage
@@ -1333,7 +1366,7 @@ paragraph are the 2026-10-09 tree's.*
 
 **(f) Page field.** The gauge must follow the ink the POSE is fitted
 from: readers sample each plane at pose + F_p and the per-window nuisance
-t_w is applied by nobody (`plugins/color_region_anchor.py:127-165`).
+t_w is applied by nobody (`plugins/color_region_anchor.py:129-185`).
 cmy8's code states its premise ("the pose is fit from that ink, so it
 sits between C and M by construction", `lib/plane_field.py:58-62`) and
 hard-wires F_C + F_M = 0 (`:532-539`, `:719`) — on a cmy page M = −C,
@@ -1342,7 +1375,7 @@ to C); no weights, no weighted gauge, no G10 weight measurement.** The
 addressing pose is fitted on C isolation (b), so it IS C's pose, exactly.
 Under a mixed channel it would be a blend, not C's — the lattice from the
 whole window's gradient, the phase from all cells against the median,
-the patch refinement over word AND dust sites (`pose.py:388-427,
+the patch refinement over word AND dust sites (`pose.py:370-409,
 447-499, 730-806`), ~0.6 : 0.4 C : M in (R+G)/2 (bar arithmetic,
 inferred) — which v0.2's recommended w_C F_C + w_M F_M = 0, weights from
 G10, was there to absorb; withdrawn. In the per-plane (field column,
@@ -1356,14 +1389,14 @@ three-plane centroid PAGE-FIELD-DESIGN §2.3 refused never forms. Every
 per-plane registration mechanism then measures its plane's displacement
 FROM C: `fields`, the region head's registration arm
 (`color_region_head.py:410`), `refine.color`'s per-plane sampling deltas
-(`color_refine.py:207-229`), `tiles.planek`'s field-corrected read with
+(`color_refine.py:185-207`), `tiles.planek`'s field-corrected read with
 its x-only sweep (`plane_k.py:132-138, 359`), `tiles.swim`'s local
 affine per plane per window (`swim.py:12-19`), and the analyzer's
 per-plane poses (A3). `_plane_known` (`:776-787`), `fields.moved`
 (`fields.py:255-260`) and the analyzer's per-(page, plane) read
 (`analyzer/fixedpoint.py:160-168`) follow the W0 table. *Templates.* A
-furniture template correlates ONE
-channel per plane (`field_tiers.py:255-277`; `fields_collect.py:181-199`
+pilot template correlates ONE
+channel per plane (`field_tiers.py:255-277`; `fields_collect.py:194-215`
 → `color_region_anchor.sample_plane`, `:96-109`): M dust in Y's template
 (B, ~79 % of Y) and C words in M's (G, ~49 % of M) are labelled 0 yet
 carry another plane's displacement — so a per-family cross-talk weight
@@ -1394,7 +1427,7 @@ dots at 2.82 / 3.86 / 4.00 / 6.54 %, one print each, §041.5p) say c2
 error tracks registration, not that any band is unreachable; R4 reads
 U12 as "go down" (r0700 / r0700x0625). No reach promise (R17 DISCARDED).
 
-**(g) Residue rows.** planek stays CMY8-only (`plane_k.py:721, 762, 804`);
+**(g) Residue rows.** planek stays CMY8-only (`plane_k.py:726, 767, 809`);
 its cmy analogue is §2.9b's K view; swim's floor sized by the alphabet
 (`swim.py:174-190`); `tiles.local` and uplift-A3 unchanged; the readout
 counts STREAMS (`diag/readout.py:48-57`) and gates field rows on family,
@@ -1422,18 +1455,18 @@ the K mixed-holes sims do, every new parameter keyed into the cache.
 Order of work, a cmy8 NULL-PROOF after each step; the analyzer workplan
 (`analyzer/CMY-ANALYZER-PLAN.md`) carries the waves. Today a hard gate
 makes the analyzer cmy8-only (`analyzer/inputs.py:343-346`) and one table
-identifies stream with plane (`analyzer/types.py:24-25`).
+identifies stream with plane (`analyzer/types.py:26-27`).
 
 **Step 0, the null-proof instrument and lane (startable now).**
 "Byte-identical ledgers" cannot hold and no comparison exists in
 `analyzer/`: timing fields (header `seconds`, `fixedpoint.py:1088`; row
-`diag.seconds`, `:974`; rung and mint `seconds`, `passfiles.py:70, 130`),
+`diag.seconds`, `:974`; decoder rung and mint `seconds`, `passfiles.py:70, 130`),
 a per-process `pass_token` (`:795-798`), thread-order `mints.jsonl` and
 `row_seq` (`ledgerio.py:140-200`), re-attacked keys written twice, a
 wall-clock checkpoint, and float evidence reproducible only on one host
 and BLAS (the walk-eval Δ ≈ 1e-12). So `analyzer ledger-diff` streams the
-latest row per key and compares verdicts, certifying rule/rung/arm, user
-bits, generation, predecessors, rung outcomes, blind evidence details and
+latest row per key and compares verdicts, certifying rule/decoder rung/arm, user
+bits, generation, predecessors, decoder rung outcomes, blind evidence details and
 n_discriminating_labels EXACTLY; excludes non-semantic fields by NAME
 from a pinned list (a test fails on an unclassified new field); requires
 a same-host baseline. **The lane (analyzer A0 hygiene; R18 DISCARDED 2026-10-10 — not a cmy ruling):** the I/J run dirs are `scratch/`
@@ -1447,12 +1480,12 @@ owner-hours at steps 2, 3 and 5 (baseline and candidate).
 
 | step | file | symbol | today | change | size |
 |---|---|---|---|---|---|
-| 1 | `analyzer/alphabet.py` (new; imports only `holo.receiver.format`) | the blind family DESCRIPTOR | `STREAMS`/`PLANE_OF` (`types.py:24-25`), `oracle.py:264`'s private literal, `planeview/row.py:51`; three private word renderers (`residue.py:131` in `_furniture_only`, `arms.py:881`, planeview; the {0, 3} assumption at `planeview/row.py:132`, `planeview/patches.py:425`) | alphabet as presence codes, label map, stream ids and order from `row.streams`, the planes each stream's decision touches, the §2.5 word law (every renderer reads it), `sibling_state`, the discriminating predicate (cmy: hi ≠ lo, i.e. M and Y — Y word sites ~25 per tile plus all 20 dust (all M at p120), ~45 per tile, ~101 at halo 16; the SAME mask for both streams), default halos keyed by stream id (`types.py:841, 865, 915`; `HALO_CELLS` C/M 16, Y 32, `residue.py:67`; cmy takes the halo cmy8 gives its non-scarce planes, 16 for BOTH streams — cmy has no scarce stream, the smaller class ~45–50 cells per tile in both (§2.5) — 48 where the wide profiles widen, an operator axis (`--halo-cells`), no bar (RA-1, folded into R11 2026-10-10); cddcb87 moved the patch family's C/M halo 48 → 16 (`_PATCH_HALO`, `types.py:915`), Y 32 before and after), the L7c erase state (not 3, `ladder.py:504`), mixture-mode applicability (none, `patchfit.py:45`), word-arm applicability per PLANE (`types.py:622-627`). Ruling 11's word-site exclusion (`statecal.py:35-37, 145-163`; `patch.py:65-67, 455-456`; `calibrate.py:614-619`) becomes a COMPUTED predicate: drop a (site kind, sibling state) train population only if it is single-class under the family's word law — cmy8's rule exactly; for cmy word sites stay in lo\|hi=0 (W vs Y) and hi\|lo=1 (Y vs C), drop in lo\|hi=1 (C only) and hi\|lo=0 (W only); a table test per family; DESIGN §14 amended. Consequence (analyzer F1): with p120's dust (all M under the balance law) the analyzer's hi\|lo=0 and lo\|hi=1 per-state maps are one-class on furniture and fall to the pooled map until cargo, while production admits the same word rows (R11, state-balanced) and stays two-class — a deliberate divergence (ruling 11 guards per-state priors in the analyzer); that drop is cmy8's own behaviour in exactly this situation (target C: sibling state 0's word rows all W and its dust only C, state 1's all CM and its dust only M; `statecal.py:145-166` drops them and two of four per-state maps fall to the pooled map), carried over (RA-7, folded into R11 2026-10-10). Census arithmetic recorded: select-fold minority on a furniture-only footprint ≈ 8–11 against `SELECT_MIN_MINORITY` 40 (`calibrate.py:78, 82`) — arm selection refused cold until a neighbour is certified in BOTH streams, about cmy8's own cold behaviour | medium |
-| 2 | `analyzer/frame.py:359-469` | `KnownFrame` | `(n, 3)` plane bits; the BLIND run-abort assertion in plane space, `known[inside, plane]` (`:417-425`), before the metadata injection (`:427-439`) | the allowed-STATE set with DERIVED plane and label views; the assertion in LABEL space, computed from the intersected allowed set (bit s known iff every allowed state agrees), never from a stored label mask — a plane-form write (C = 1 where lo = 1) determines hi with no label column written. Three mutation tests: a direct target-certificate leak, a plane-only inferential leak, and a sibling-only frame that must NOT fire (the existing test poisons with the target's own certificate only, `analyzer/tests/test_analyzer_frame.py:108-122`). Metadata injected as a label constraint. Every TARGET-LABEL read switches to the label view (`frame.py:444`, `patch.py:262-263`, `field2.py:459`, `autoknobs.py:881-888`, `patchlocal.py:190`, `unmix.py:391-414`, `arms.py:733, 1010-1016`); `residue.discriminating_mask` (`residue.py:141-153`, C/M/Y literals) moves into the descriptor. For cmy8 the allowed set is the product set — today's arrays byte-for-byte | large |
-| 3 | `analyzer/arms.py:1188-1485` (`:1216`) | `evidence_for` | `plane = PLANE_OF[stream]`, one pose, one plane score | split: a per-PLANE pose stage (field/offset/affine/word/field2 per toner plane on the plane view; the word arm gives a C-plane pose; field2 re-keyed by plane with a target-free furniture frame) and a per-STREAM score stage (the generalized `head`, `unmix.py:330-368`: a restricted 4-state demapper evaluating each state hypothesis at its own plane's pose, marginalized through the label map, restricted by the other stream's known bit). Poses are NOT shared between a tile's hi and lo keys — each key's frame hides its own stream (`frame.py:207-239`), so a pose memo keyed without the target would leak; test: a poisoned cross-stream pose memo fires the assertion. Cost: three pose fits per key × two keys against cmy8's one per key (§9). The STATE model is separated from the per-plane projections: `spectral.fit_plane_mix` refuses only an exactly singular gram (`lib/spectral.py:143-170`); on noisy data a dead toner's column is small noise, ACCEPTED, its functional amplified noise — so a plane is gated dead on `PlaneMix.plane_snr` (`:96-100`, unused as a gate today) below a floor set on the dead-Y/M sims and recorded (a mechanism constant, not a bar, R19) — no receiver dead-stream fact exists (CMY-RECEIVER-PLAN I-1…I-11) — the dead stream refused BY NAME (lo for dead Y, hi for dead M), the other kept; dead-toner RECOVERY excluded from the first cut. Per-plane poses were the c2 lever (R9 3.86 % per-plane vs 7.0 % single-pose, e041 §041.5k; S14 B3's 2.82 % is per-plane, S14 prints no single-pose figure — the 4.73 % once cited here is U14 c2-K, §041.5p); the linear mixing model is exact for one-hot states, so W8's third-layer nonlinearity cannot occur. Three `sample.read_rgb` reads (`sample.py:515`), one per plane pose, its contract unchanged | large |
+| 1 | `analyzer/alphabet.py` (new; imports only `holo.receiver.format`) | the blind family DESCRIPTOR | `STREAMS`/`PLANE_OF` (`types.py:26-27`), `oracle.py:264`'s private literal, `planeview/row.py:51`; three private word renderers (`residue.py:131` in `_furniture_only`, `arms.py:881`, planeview; the {0, 3} assumption at `planeview/row.py:132`, `planeview/patches.py:425`) | alphabet as presence codes, label map, stream ids and order from `row.streams`, the planes each stream's decision touches, the §2.5 word law (every renderer reads it), `sibling_state`, the discriminating predicate (cmy: hi ≠ lo, i.e. M and Y — Y word sites ~25 per tile plus all 20 dust (all M at p120), ~45 per tile, ~101 at halo 16; the SAME mask for both streams), default halos keyed by stream id (`types.py:843, 867, 917`; `HALO_CELLS` C/M 16, Y 32, `residue.py:67`; cmy takes the halo cmy8 gives its non-scarce planes, 16 for BOTH streams — cmy has no scarce stream, the smaller class ~45–50 cells per tile in both (§2.5) — 48 where the wide profiles widen, an operator axis (`--halo-cells`), no bar (RA-1, folded into R11 2026-10-10); cddcb87 moved the patch family's C/M halo 48 → 16 (`_PATCH_HALO`, `types.py:917`), Y 32 before and after), the L7c erase state (not 3, `ladder.py:504`), mixture-mode applicability (none, `patchfit.py:45`), word-arm applicability per PLANE (`types.py:624-629`). Ruling 11's word-site exclusion (`statecal.py:35-37, 145-163`; `patch.py:65-67, 455-456`; `calibrate.py:612-617`) becomes a COMPUTED predicate: drop a (site kind, sibling state) train population only if it is single-class under the family's word law — cmy8's rule exactly; for cmy word sites stay in lo\|hi=0 (W vs Y) and hi\|lo=1 (Y vs C), drop in lo\|hi=1 (C only) and hi\|lo=0 (W only); a table test per family; DESIGN §14 amended. Consequence (analyzer F1): with p120's dust (all M under the balance law) the analyzer's hi\|lo=0 and lo\|hi=1 per-state maps are one-class on pilots and fall to the pooled map until data cells, while production admits the same word rows (R11, state-balanced) and stays two-class — a deliberate divergence (ruling 11 guards per-state priors in the analyzer); that drop is cmy8's own behaviour in exactly this situation (target C: sibling state 0's word rows all W and its dust only C, state 1's all CM and its dust only M; `statecal.py:145-166` drops them and two of four per-state maps fall to the pooled map), carried over (RA-7, folded into R11 2026-10-10). Census arithmetic recorded: select-fold minority on a pilot-only footprint ≈ 8–11 against `SELECT_MIN_MINORITY` 40 (`calibrate.py:78, 82`) — arm selection refused cold until a neighbour is certified in BOTH streams, about cmy8's own cold behaviour | medium |
+| 2 | `analyzer/frame.py:359-469` | `KnownFrame` | `(n, 3)` plane bits; the BLIND run-abort assertion in plane space, `known[inside, plane]` (`:417-425`), before the metadata injection (`:427-439`) | the allowed-STATE set with DERIVED plane and label views; the assertion in LABEL space, computed from the intersected allowed set (bit s known iff every allowed state agrees), never from a stored label mask — a plane-form write (C = 1 where lo = 1) determines hi with no label column written. Three mutation tests: a direct target-certificate leak, a plane-only inferential leak, and a sibling-only frame that must NOT fire (the existing test poisons with the target's own certificate only, `analyzer/tests/test_analyzer_frame.py:108-122`). Metadata injected as a label constraint. Every TARGET-LABEL read switches to the label view (`frame.py:444`, `patch.py:262-263`, `field2.py:459`, `autoknobs.py:882-889`, `patchlocal.py:190`, `unmix.py:391-414`, `arms.py:733, 1010-1016`); `residue.discriminating_mask` (`residue.py:141-153`, C/M/Y literals) moves into the descriptor. For cmy8 the allowed set is the product set — today's arrays byte-for-byte | large |
+| 3 | `analyzer/arms.py:1188-1485` (`:1216`) | `evidence_for` | `plane = PLANE_OF[stream]`, one pose, one plane score | split: a per-PLANE pose stage (field/offset/affine/word/field2 per toner plane on the plane view; the word arm gives a C-plane pose; field2 re-keyed by plane with a target-free pilot frame) and a per-STREAM score stage (the generalized `head`, `unmix.py:330-368`: a restricted 4-state demapper evaluating each state hypothesis at its own plane's pose, marginalized through the label map, restricted by the other stream's known bit). Poses are NOT shared between a tile's hi and lo keys — each key's frame hides its own stream (`frame.py:207-239`), so a pose memo keyed without the target would leak; test: a poisoned cross-stream pose memo fires the assertion. Cost: three pose fits per key × two keys against cmy8's one per key (§9). The STATE model is separated from the per-plane projections: `spectral.fit_plane_mix` refuses only an exactly singular gram (`lib/spectral.py:143-170`); on noisy data a dead toner's column is small noise, ACCEPTED, its functional amplified noise — so a plane is gated dead on `PlaneMix.plane_snr` (`:96-100`, unused as a gate today) below a floor set on the dead-Y/M sims and recorded (a mechanism constant, not a bar, R19) — no receiver dead-stream fact exists (CMY-RECEIVER-PLAN I-1…I-11) — the dead stream refused BY NAME (lo for dead Y, hi for dead M), the other kept; dead-toner RECOVERY excluded from the first cut. Per-plane poses were the c2 lever (R9 3.86 % per-plane vs 7.0 % single-pose, e041 §041.5k; S14 B3's 2.82 % is per-plane, S14 prints no single-pose figure — the 4.73 % once cited here is U14 c2-K, §041.5p); the linear mixing model is exact for one-hot states, so W8's third-layer nonlinearity cannot occur. Three `sample.read_rgb` reads (`sample.py:544`), one per plane pose, its contract unchanged | large |
 | 4 | `analyzer/statecal.py:73-123`; `combine`, `patch`, `pure`, `ladder` | sibling state, N_STATES | two sibling PLANES, 4 states | the other stream's known bit, 2 states; combine/patch/pure/L7c loop over the descriptor's N; the `mixture` mode and the `conditional` arm (`unmix.py:371-422`) REFUSED for cmy until re-derived. Policy: pure's F2 rule ("unknown sibling state = erasure", `pure.py:441-445`) would erase the WHOLE first stream of every tile | medium |
 | 5 | `analyzer/fixedpoint.py:596-625` | `_retarget` | a certificate re-targets the tile's other streams (`:616-618`) and the 8 same-stream neighbours (`:619-625`), family-agnostic | the two-stage decode comes from this fixed point once the frame carries sibling-STREAM knowledge. FOR cmy ONLY (a descriptor flag, False for cmy8) also re-target the 8 neighbours' other stream — 16 neighbour keys + 1 per mint against 8 + 2 (§9); cmy8's set unchanged, its ledgers semantically identical (step 0). `_plane_field` (`:160-168`) hands all three planes' fields per W0's published set | small |
-| 6 | `analyzer/oracle.py`, `truth.py`; `measure/crop_parity/_gt.py`; `measure/yask/_truth.py`, `_paths.py` | offline scoring | `oracle.py:264` plane literal; `_gt.reconstruct` refuses any family outside (CMY7, CMY8) — fail-closed, its pooled body n-generic (`_gt.py:123-126, 128-195`); gate 2 compares `certified_projection` with the plane-major field (`_truth.py:139-175`); `SCRATCH_IN` is machine 4's `scratch` (`_paths.py:28`) | oracle maps the emitted plane GT → states → label bits; `_gt` admits CMY with a stream-list test at n = 2 and column groups; gate 2 through the plane view (or the allowed-state view once (d) lands); a sim-dir-aware truth loader independent of machine 4 path. These `measure/` files are in the analyzer plan's seam map, with an owner | medium |
+| 6 | `analyzer/oracle.py`, `truth.py`; `measure/crop_parity/_gt.py`; `measure/yask/_truth.py`, `_paths.py` | offline scoring | `oracle.py:264` plane literal; `_gt.reconstruct` refuses any family outside (CMY7, CMY8) — fail-closed, its pooled body n-generic (`_gt.py:123-126, 128-195`); gate 2 compares `certified_projection` with the plane-major field (`_truth.py:139-175`); `SCRATCH_IN` is machine 4's `scratch` (`_paths.py:28`) | oracle maps the emitted plane GT → states → label bits; `_gt` admits CMY with a stream-list test at n = 2 and column groups; gate 2 through the plane view (or the allowed-state view once (d) lands); a sim-dir-aware truth loader independent of the machine 4 path. These `measure/` files are in the analyzer plan's seam map, with an owner | medium |
 | 7 | `analyzer/planeview/row.py:143` | plane view | refuses non-CMY8 | keep refusing cmy (research door); `patches.py:265` files metadata at the PLANE index, right only for cmy8 | trivial |
 | 8 | `analyzer/inputs.py:343-346` | family gate | `is not Family.CMY8` → refuse | flip LAST | trivial |
 | 9 | `analyzer/tests/test_analyzer_fixedpoint.py:88-200` | the BLIND import-closure test | walks `analyzer.*` only; every other import skipped | the rule by GT DOOR, transitively — through `holo.receiver.*` too, since the dedupe (R8) may make receiver format modules import `holo.format`/`holo.core`: forbid `measure.*`, `holo.gen.*`, `holo.format.resolve` and any payload/manifest reader from run modules; allowlist the format law the dedupe may share (`holo.core.keystream`/`channel`, `holo.format.pilots`/`profiles`); a mutation test (a run module importing `measure.crop_parity._gt` fails it). Today only `truth.py` reaches `measure.*`/`holo.format` (`truth.py:91-93, 119-120, 187`) | small |
@@ -1460,7 +1493,7 @@ owner-hours at steps 2, 3 and 5 (baseline and candidate).
 **Label supply** (inferred; in expectation, the per-tile Y count binomial
 under R10): at halo 16 (~2.25 tiles) the dust plus Y
 words give ~45 M and ~56 Y cells, over `spectral.MIN_PER_CLASS` = 25 (full
-rows, `src/holo/receiver/lib/spectral.py:65-66, 143-150`) on furniture
+rows, `src/holo/receiver/lib/spectral.py:65-66, 143-150`) on pilots
 alone. Close and export are row-driven and n-generic
 (`analyzer/close.py:183-278`; `export_facts.py:313-343`): no change.
 
@@ -1478,7 +1511,7 @@ alone. Close and export are row-driven and n-generic
   4–8 pp, e041 §041.5p) and e034's added 4800 capture 14 of the last 17
   tiles. Registration is carried by the field, refine.color and the
   swim, together measured at 4.5 dots; no reach promise (§7f, R17).
-- **The c3 page is ladder-capped** (6,734 fountain bits per site); **M has
+- **The c3 page is rung-ladder-capped** (6,734 fountain bits per site); **M has
   no word ink** (20 dust anchors at p120); one stream's certificate gives
   no plane template (§7f). **Successive demapping** reopens COLOR-DESIGN
   §4's out-of-scope MLC decoding on the decoder axis; a conditioned pair
@@ -1561,13 +1594,13 @@ the stream≠plane split the orientation row would need anyway.
    fork).
 5. **Attempt-time calibration** (§2.7); **the K view as a cold reader**
    (§2.9b).
-6. **K furniture** in the -v1 rows (R14 RULED 2026-10-10 "no K for now": a later furniture-law generation, with PRINTED-FORMAT §14 amended); **a rung above r0850**
+6. **K pilots** in the -v1 rows (R14 RULED 2026-10-10 "no K for now": a later pilot-law generation, with PRINTED-FORMAT §14 amended); **a rung above r0850**
    — not promised (R15 RULED 2026-10-10; RUNG-LADDER R1/R4); **fixed stream ownership of column groups**
    (CMY8-COLUMN-GROUPS §7).
 7. **Per-tile-first calibration** (R11, 2026-10-10; §2.7): a tile's own
-   120 furniture cells through a low-parameter map before any page fit —
+   120 pilot cells through a low-parameter map before any page fit —
    discussed and NOT taken: a receiver-doctrine change, not an R11 item;
-   a lone tile's furniture cannot carry a nonparametric map (measured;
+   a lone tile's pilots cannot carry a nonparametric map (measured;
    `plane_k.py`'s docstring from the other direction). **A marginal-only
    chain** (only L_hi fitted, the conditional pieces raw): the raw pieces
    drive the uniform ±20 divisor on 11–48 % of page cells and shrink the
@@ -1712,17 +1745,17 @@ G7 stays the route's software gate.
 | R4 | first rows | **RULED 2026-10-09 (owner): which sheet prints first is a print-day choice, not a format decision.** The first c2 PROBE is `c2-cmy-r0775x0700@53x37` (hi at r0775, lo at r0700; Z 19, 19:17, reserve 21, ≈ 5,773 fountain bits/site, ≈ 1.27 MB per A4-4mm page, estimate), then up or down by the measured I(hi)/I(lo) of the day's print — on the record r0775 wants I(hi) ≥ 0.85–0.89 and r0700 I(lo) ≥ 0.76–0.80: B3 and X10 clear both, R9/T12 sit in the gap band on hi, U12 fails both (the "go down" signal, r0700 or r0700x0625). c3 at r0850 whenever a c3 sheet is printed. The printed-size goldens follow the probe; the 10x10 goldens cover r0850, r0700, r0700x0625, r0775x0700, r0850x0700 and r0700-p300 regardless. Nothing is promoted. |
 | R5 | the two-stage demap | **RULED 2026-10-09 (owner):** a PRICED STAGE of the tile row in the family of `tiles.scan` / `tiles.retry` — not a flag or dial, not a residue stage at the top of the ladder, not in-job conditioning behind a switch. Row `tiles.cond`, subject (page, ty, tx, stream); BORN by the stream's own failed `AttemptFact` AND the sibling's `Certificate` in the window; READS `attempt` and the sibling's `tile` key (the certificate fold already emits it, `store_folds.py:973-975` — direct, no wait for the region refit); PRICE ordinary payload work, PAYLOAD_COST 20 + RUNG_COST 2 × rung ordinal (`tiles_sched.py:41-42`), not the 210–220 residue band; WORK the stream's attempt with §2.7's conditioned demap on the sibling's bits from the window's allowed-state set (I-4), its own CRC verifying, conflicting certificates raising as today; RE-ARM by the tile-lane generation, at most once per generation; PRODUCES `AttemptFact \| Certificate` — whichever stream certifies first births the other's cond, both orders from one row. G13 the gate (both orders, negative arms), the engine test the row's born/arm set; A4b's stratified shape for the derived direction only if it pays (§7e, which also corrects v0.2's cmy8 re-arm claim). |
 | R6 | dither keying | **RULED 2026-10-09 (owner):** domain 13 (`DOMAIN_CMY8_DITHER`), aux = stream index + 1 (hi → 1, lo → 2), passed as an INTEGER through `StreamFact.dither_aux` (I-2), never a name; no new domain, no new aux value. Verified: the core range-checks the dither aux to 1..3 and accepts an int (`src/holo/core/keystream.py:316-332`), the receiver copy accepts an int (`src/holo/receiver/format/keystream.py:210-213`), domain 13 at aux 1 and 2 is drift-pinned in both trees (`test_h3_drift_format.py:51-53`), one helper `stream_ids.index(id) + 1` reproduces cmy8's (1, 2, 3) exactly (`src/holo/format/profiles.py:312-318`), and cmy hi shares (13, 1) with cmy8 C but never bits (the seed spells the family). The pooled fountain is NOT R6's: a -v1 row runs on domains 7/8 at aux 0 with u = local·n + stream, `fountain_aux = None`. |
-| R7 | addressing channel and gauge | **RULED 2026-10-09 (owner), against v0.2's recommendation ((R+G)/2; w_C F_C + w_M F_M = 0, weights from G10):** C ISOLATION — the R channel, a per-family constant (cmy (1, 0, 0); K/cmy7/cmy8 keep the exact equal-channel call, `lib/decimate.py:283-291`, `place_pass._crop_luma` `:82-92`) — for BOTH the addressing pose (the one committed placement per capture: the place pass and the platen backing, `intake.py:66-75`) and the word bits; not (R+G)/2, not equal luma. On the S14 bars C darkens R by 0.80 of white, M 0.07, Y 0.01; the word margin C vs Y is 0.79 of white in R, 0.54 in (R+G)/2, 0.21 in equal luma. The pose is C's exactly, so `fields`, the region head's registration arm, `refine.color`, `tiles.planek`, `tiles.swim` and the analyzer's A3 poses all measure from C. GAUGE F_C ≡ 0, M and Y free — no weights, no G10 weight measurement; the C `PlaneField` published as the zero field (AI3: committed by name). One mechanism change, receiver W2: `_fit_phase` thresholds at the row's known dark fraction (or between the two modes) for cmy, not the window median (`pose.py:466`), the lattice fit unchanged; the word bits at the word-site population. The survey keeps equal luma until G10, restated (§11); the dust dark table (cmy {C, M}) is not R7's. Inferred: the M281 bar arithmetic; the AltaLink's C/R contrast is not in the committed extract. Corrected on the way: under a mixed channel the pose is a blend, not C's; an equal-weight gauge misplaces C by (w_C − 0.5)(C − M) for a pose at w_C : w_M, not by half the C–M registration; a channel change does not make resume refuse — the snapshot has no version stamp or guard (`snapshot.py:20-22`), old poses would fold in silently; `words.py` has no per-family channel or dark table today (both PLANNED, I-9). §7b, §7f. |
+| R7 | addressing channel and gauge | **RULED 2026-10-09 (owner), against v0.2's recommendation ((R+G)/2; w_C F_C + w_M F_M = 0, weights from G10):** C ISOLATION — the R channel, a per-family constant (cmy (1, 0, 0); K/cmy7/cmy8 keep the exact equal-channel call, `lib/decimate.py:249-257`, `place_pass._crop_luma` `:82-92`) — for BOTH the addressing pose (the one committed placement per capture: the place pass and the platen backing, `intake.py:66-75`) and the word bits; not (R+G)/2, not equal luma. On the S14 bars C darkens R by 0.80 of white, M 0.07, Y 0.01; the word margin C vs Y is 0.79 of white in R, 0.54 in (R+G)/2, 0.21 in equal luma. The pose is C's exactly, so `fields`, the region head's registration arm, `refine.color`, `tiles.planek`, `tiles.swim` and the analyzer's A3 poses all measure from C. GAUGE F_C ≡ 0, M and Y free — no weights, no G10 weight measurement; the C `PlaneField` published as the zero field (AI3: committed by name). One mechanism change, receiver W2: `_fit_phase` thresholds at the row's known dark fraction (or between the two modes) for cmy, not the window median (`pose.py:452`), the lattice fit unchanged; the word bits at the word-site population. The survey keeps equal luma until G10, restated (§11); the dust dark table (cmy {C, M}) is not R7's. Inferred: the M281 bar arithmetic; the AltaLink's C/R contrast is not in the committed extract. Corrected on the way: under a mixed channel the pose is a blend, not C's; an equal-weight gauge misplaces C by (w_C − 0.5)(C − M) for a pose at w_C : w_M, not by half the C–M registration; a channel change does not make resume refuse — the snapshot has no version stamp or guard (`snapshot.py:20-22`), old poses would fold in silently; `words.py` has no per-family channel or dark table today (both PLANNED, I-9). §7b, §7f. |
 | R8 | sequencing against the dedupe | **RULED 2026-10-09 (owner):** no sequencing gate in either direction — cmy is BUILT TO FIT THE PROJECT NATURALLY, and whatever that takes (generalising a dispatch, reshaping a type, abstracting a receiver copy into a shared module) is in scope of the build. The "narrowed vs none" framing is withdrawn: the four receiver copies cmy edits (identity, keystream, pilots, tile_codec) are 1,466 of the five copies' 1,611 lines, so "narrowed" was 91 % of the dedupe, and identity cannot be folded at all (it holds the receiver-only `StreamFact`/`FormatRow` and the sheet-J holo/v2 fossil, and its generator partners lattice/descriptor/resolve are outside analyzer A6's BLIND allowlist). Wherever copies persist they stay drift-pinned (the three slow-lane drift modules, the per-tree goldens, G11's document-written vectors, W1's encode-equality exit); the receiver import firewall and A6's allowlist follow the shape the build arrives at. The p-axis is no precedent either way: it touched neither copy of pilots. |
 | R9 | emission | **RULED 2026-10-09 (owner):** §2.8 as written, WITH a per-engine calibrated emission footing. (a) An append-only `EMISSION_ROUTES` in a new `gen/routes.py`, a v2-only `--route`; `cmyk1` = today's 1-bit DeviceCMYK composite (`put_cmyk_bitmap`, `emit.py:318`), the default, byte-identical for every existing row; the indexed-RGB palette route (`rgb-palette`, spelling W4's) = e041's S15–S17 production construct (`ps_mixture.py:81-83, 156-204`): 8-bit `[/Indexed /DeviceRGB 3]`, the four guarded HP calls in order, the bare-name prologue, the PJL wrapper; Smooth c3 / Detail c2 / other pitches refused; one image per band of FOUR tile rows and the PJL job name from the jobid (both FIXED); the PS differing from e041's jobs only in title, creator and job name (the W4 byte audit); the GT stays the C/M/Y dot planes, `gt_sha` route-independent; an `emission_route` manifest block replaces the hard-coded DeviceCMYK renderer (`manifest.py:162-168`); the route never enters the identity (FORMAT-SPACE §2.1, §3; PRINTED-FORMAT §12.4). (b) The solid points are the route's PARAMETERS, not its name: the devices registry gains an emission footing per engine entry (route, points, halftone selection, prologue, evidence grade), keyed per ENGINE MODEL and PDL route, not brand — `hp-m281` `measured` (e041: C (0,208,255), M (240,0,192), Y (255,255,0), W (255,255,255); Smooth c3 / Detail c2); the AltaLink (X10/X11 unscreened, e042 §042.4) and the Canon iR-ADV (e040's unscreened colour cells, NO cmy page there) `cmyk1` `by-construction`, each pending a confirming page; no VersaLink/M681 entry. (c) A cmy EMISSION PROBE for any new engine, owner-run beside the HCAL-R1 sheet: solid-bar value ladders per toner, the S10p2 lattice score (≤ 18 unscreened), the plateau mapped at fine steps, the point at its centre, least foreign toner; its record in the engine's log and entry; its spectral-midpoint analysis OWED (owner, 2026-10-09). (d) The points are measured PLATEAUS (16-level sweeps): known-solid, not known-optimal, the 1-level edges unmapped (C's G 208 and M's R 240 at their plateaus' measured ends). (e) PCL XL NOT abandoned for complexity: C/Y solid at their corners, M only displaced; the per-object job crashed the formatter (novelty budget); S11 vs S12 cmy4 c3 1.4 vs 0.36 %, drift not separated; a lawful candidate per engine, an entry only when measured. (f) Unmeasured: a pure cmy page through `cmyk1` on the M281 (predicted screened; one page on P1's day, not needed), cmy on the Canon. §2.8, §11. **CONSTRUCT SUPERSEDED 2026-10-11 (R23):** the palette image, PJL wrapper, HP calls, prologue, band rule, route registry and footing revisions are replaced by K's imagemask construct in colour and two `Printer` fields; the selector is `--printer` (R21); the Indexed construct is the measured fallback; §2.8. |
 | R10 | word rendering | **RULED 2026-10-10 (owner):** '1' = C always; '0' = the site's KEYSTREAM-PRESELECTED state from {W, Y} — ONE draw per (tile, site), a pure function of (seed, tile counter, site index): address bit 0 prints the preselected state, 1 prints cyan. The draw is on DOMAIN 9 (`DOMAIN_COLOR_DUST_ORDER`, aux 0, major = tile counter, v = 0, one 64-bit big-endian key from block bytes 0..7, `src/holo/core/keystream_spec.py:25, 39-40`), drawn by colour rows only at u = 0..n_dust − 1 until now (`keystream.color_dust_permutation`, `src/holo/core/keystream.py:283-287`; `pilots.dust_state_values`, `src/holo/format/pilots.py:206-245`): a cmy row's word sites take u = n_dust + site (0..99), Y iff the key's TOP BIT (the MSB of block byte 0) is set, W otherwise; the dust draw byte-identical for cmy8 and cmy; the domain's meaning extends to "the keystream that orders colour furniture states per tile"; the table keeps fifteen rows, one meaning each, and FORMAT-SPACE §19 (WITH THE BUILD) records the u-range extension in one sentence. Word '0' and dust are ONE idea: a keystream-preselected state per furniture site, the word bit choosing between it and C (dust = the no-bit case). WITHDRAWN everywhere: v0.2's EXACT per-tile split (sort the tile's '0' sites by key, the first ⌊n0/2⌋ Y) and domain 16 — no new domain, no new aux, no amendment to the table's shape. The per-site form needs no sort and a site's state does not depend on the other 99 sites' bits; the per-tile Y count becomes binomial (mean ≈ 25, sd ≈ 3.5; fewer than 20 of either W or Y in ≈ 12 % of tiles), harmless under the floors that stand: the marginal calibration floors 6/2/3 (`color_model.py:22-24`; ≈ 7 Y in one tile's held-out half at 15 Y), the page field's anchor floor `ANCHOR_MIN_SITES` 24 / 4 minority per (tile, plane) template (`field_tiers.py:100-101, 255-277`; a 15-Y tile clears 4 almost four times over), the analyzer's label supply in expectation; under R7 W and Y both read '0' in R (0.99 of white). Decode on the hi bit ({C, M} → 1, {W, Y} → 0), then BCH with erasures (unchanged); M reads on word sites not refused (0.71–1.19 expected per word); the receiver learns the preselection only after addressing (it needs the counter) — cold, the word read needs only that Y reads '0'. No word-law fields: `word_states` stays the pair (W, C), the keyed W/Y rule is the family's inside the furniture functions, which take the codec or row, and the manifest records it as text (`word_zero_rule`: domain 9, u = n_dust + site, MSB → Y) — *corrected 2026-10-11 (generator W0): this row said "the word-law fields stay (`word_one_state`, `word_zero_states`, `word_zero_rule` on profile, row, manifest; I-3)", which §2.5 as simplified the same day contradicts; receiver I-3 re-opened and amended to match.* n0 ≈ 50 because the 100 word sites carry near-uniform scrambled bits (the 50 of BCH(127,50) is the dimension, a coincidence); n0 varies with the counter, its range recorded at generator W2. Rejected: domain 10 or 11 re-purposed (collision-free, but a row with two meanings by family); domain 2 (per plane, major 0, no per-tile form); domains 14/15 (the wrong shape: per stream, per block/page); a fixed per-site subset, no keystream (the same Y pattern in every tile). The expected hi-channel word errors fall on all five c2 prints (B3 2.35 → 1.60, R9 3.33 → 2.06, T12 3.21 → 2.09, U12 4.32 → 3.28 on the M281, e041; X10 2.56 → 1.85 on the AltaLink, e042) because a Y cell flips hi less often than a W cell (B3 0.76 vs 3.75 %), NOT because a W→Y flip stops being an error (under hi-bit decoding it never was one) — reader arithmetic on the committed `confusion_loo`, supervised poses (§2.5, §14.3). **Code shape (2026-10-11):** the rule is `Family.CMY`'s branch inside `color_word_states(row_seed, counters, codec)` — no law object, no new profile field (§2.5). |
-| R11 | calibration | **RULED 2026-10-10 (owner: "we follow cmy8"):** LOCUS AND CASCADE = cmy8's — evidence time, one head per colour lane (capture, level, page) (QDA, chain maps, registration arm, feature divisor, context matrix) fitted once and applied to every window on the page, the three stored W-relative scores summed across captures with no post-sum clamp (`tiles.py`); the per-tile levels are the EXISTING residue rows (`tiles.local` reruns the head over one failed tile's windows; `tiles.swim` reads the neighbours' certified cells; planek stays cmy8-only, §7g, the cmy K view in its shape is §2.9b) — no per-tile standing fit, no new region type. CHAIN hi-first — L_hi, L_{lo\|hi=0} (W vs Y, on sY), L_{lo\|hi=1} (M vs C, on sC − sM), folded by §2.7's hi-first formulas, exact under equal priors; lo-first RECORDED as the alternative (tie in the designed rung pairing; hi-first wins with both streams at r0850; the dead-Y erasure needs L_hi, no fourth map; v0.2's lo-first reason withdrawn — the derived hi\|lo forms equal the fitted within 0.003 bit under the logit evaluator (0.0005 with certified cells)). POPULATION: held-out (&1 == 1) furniture with WORD SITES ADMITTED, state-balanced in the NEW cmy-only weighted PAVA entry (1/4 of a map's mass per state), plus certified cells read from the store at fire time (+0.006 to +0.013 bit on the lo marginal (within ±0.003 of zero on the hi marginal, no interval below zero) over cmy8's class-balanced fit cold, never loses; bit-identical to `fit_component_pava` under class-balanced weights). EVALUATOR: the PAVA nodes interpolated in LOGIT space, flat beyond the end nodes, inside the cmy entry point; `PavaMap` (`color_model.py:253-257`) unchanged — its probability-linear interpolation costs 0.02–0.12 bit on near-separable pairs and 0.065–0.12 bit on lossless c3 bands (logit: ≤ 0.0032); the same defect in cmy8's marginals an OWED receiver line (null / A-B on archived cmy8 states first), not R11's. FALLBACK per map: the region QDA's uncalibrated statistic under the uniform L∞ bound 20 (`color_region_head.py:31`; binds on 52 % of B3's payload cells raw, 0.0–0.1 % fitted); an unsupported or collapsed STREAM exactly 0.0 in its marginal and both conditionals by the erasure law (dead lo: sY := 0, sC = sM := L_hi; dead hi: sM := 0, sC = sY := L_lo, the raw bounded lo statistic, no map); the collapse detector misses 6–9 % of dead-Y regions at one tile, ≥ 0.98 from two — W3a's erasure must not wait on it alone (owed). FLOORS cmy8's: marginal 6 / 2 / 3 (`color_model.py:22-24`), conditionals A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set (`color_conditioning.py:99-101, 386-409`); measured, the marginal maps break even at ~2 tiles' furniture on U12, ~8 on B3/X10, the conditional maps do not pay below 8 — the gate, not the floors, protects yield cold. GATE cmy8's three-way region adoption gate as it stands (`color_region_head.py:292-306`), every leg published; cmy's dust leg single-class at p120 (all M), ~0.2 of the three-way gate's refusals; the leg structure re-examined after the sim's refusal rates (G13), under the measured constraint that adopting maps on cold regions (≤ 8 tiles) LOSES and a gate refusing cold, adopting at page scale ties the fallback cold and gains on pages. FREEZES receiver mechanism only, no format law: receiver plan I-6 at receiver W0, re-openable by name; NOT a snapshot contract. UNBLOCKS receiver W0 (with R1, R2, R6, R10), then W3a → W5 → W3b. Not taken: per-tile-first calibration (a receiver-doctrine change, §10). The analyzer's ruling-11 drop of the same single-class word rows is cmy8's own behaviour carried over (RA-7, folded into R11 2026-10-10; §8 step 1). §2.7, §7c. |
+| R11 | calibration | **RULED 2026-10-10 (owner: "we follow cmy8"):** LOCUS AND CASCADE = cmy8's — evidence time, one head per colour lane (capture, level, page) (QDA, chain maps, registration arm, feature divisor, context matrix) fitted once and applied to every window on the page (amended in §2.7, 2026-11-22: the growth rule refits while the lane grows), the three stored W-relative scores summed across captures with no post-sum clamp (`tiles.py`); the per-tile levels are the EXISTING residue rows (`tiles.local` reruns the head over one failed tile's windows; `tiles.swim` reads the neighbours' certified cells; planek stays cmy8-only, §7g, the cmy K view in its shape is §2.9b) — no per-tile standing fit, no new region type. CHAIN hi-first — L_hi, L_{lo\|hi=0} (W vs Y, on sY), L_{lo\|hi=1} (M vs C, on sC − sM), folded by §2.7's hi-first formulas, exact under equal priors; lo-first RECORDED as the alternative (tie in the designed rung pairing; hi-first wins with both streams at r0850; the dead-Y erasure needs L_hi, no fourth map; v0.2's lo-first reason withdrawn — the derived hi\|lo forms equal the fitted within 0.003 bit under the logit evaluator (0.0005 with certified cells)). POPULATION: held-out (&1 == 1) furniture with WORD SITES ADMITTED, state-balanced in the NEW cmy-only weighted PAVA entry (1/4 of a map's mass per state), plus certified cells read from the store at fire time (+0.006 to +0.013 bit on the lo marginal (within ±0.003 of zero on the hi marginal, no interval below zero) over cmy8's class-balanced fit cold, never loses; bit-identical to `fit_component_pava` under class-balanced weights). EVALUATOR: the PAVA nodes interpolated in LOGIT space, flat beyond the end nodes, inside the cmy entry point; `PavaMap` (`color_model.py:253-257`) unchanged — its probability-linear interpolation costs 0.02–0.12 bit on near-separable pairs and 0.065–0.12 bit on lossless c3 bands (logit: ≤ 0.0032); the same defect in cmy8's marginals an OWED receiver line (null / A-B on archived cmy8 states first), not R11's. FALLBACK per map: the region QDA's uncalibrated statistic under the uniform L∞ bound 20 (`color_region_head.py:31`; binds on 52 % of B3's payload cells raw, 0.0–0.1 % fitted); an unsupported or collapsed STREAM exactly 0.0 in its marginal and both conditionals by the erasure law (dead lo: sY := 0, sC = sM := L_hi; dead hi: sM := 0, sC = sY := L_lo, the raw bounded lo statistic, no map); the collapse detector misses 6–9 % of dead-Y regions at one tile, ≥ 0.98 from two — W3a's erasure must not wait on it alone (owed). FLOORS cmy8's: marginal 6 / 2 / 3 (`color_model.py:22-24`), conditionals A4b's 40 fit labels / 6 per class + a DISJOINT 20-cell validation set (`color_conditioning.py:99-101, 386-409`); measured, the marginal maps break even at ~2 tiles' furniture on U12, ~8 on B3/X10, the conditional maps do not pay below 8 — the gate, not the floors, protects yield cold. GATE cmy8's three-way region adoption gate as it stands (`color_region_head.py:292-306`), every leg published; cmy's dust leg single-class at p120 (all M), ~0.2 of the three-way gate's refusals; the leg structure re-examined after the sim's refusal rates (G13), under the measured constraint that adopting maps on cold regions (≤ 8 tiles) LOSES and a gate refusing cold, adopting at page scale ties the fallback cold and gains on pages. FREEZES receiver mechanism only, no format law: receiver plan I-6 at receiver W0, re-openable by name; NOT a snapshot contract. UNBLOCKS receiver W0 (with R1, R2, R6, R10), then W3a → W5 → W3b. Not taken: per-tile-first calibration (a receiver-doctrine change, §10). The analyzer's ruling-11 drop of the same single-class word rows is cmy8's own behaviour carried over (RA-7, folded into R11 2026-10-10; §8 step 1). §2.7, §7c. |
 | R12 | sites | **RULED 2026-10-10 (owner: "r12 like cmy8.", after asking "does cmy8 take p100?" — it refuses it at the constructor in both trees):** cmy's frozen input default is p120, added to the per-family defaults table beside K 100, CMY7 120, CMY8 120 (`lattice.py:65`; receiver `identity.py:118-119`); p is always spelled in the canonical id, so the seed is immune to the defaults table (FORMAT-SPACE §6 law 4). Lawful p = cmy8's rule exactly: p > 100 and p ≤ min_stream(k_bits) − 34 (FORMAT-SPACE §11.4/§18), no cmy-specific band; the cmy constructor refuses p == 100 as cmy8's does (`families.py:129-136`, "cmy8 needs at least one dust site (p > 100)"; receiver `identity.py:425-427`), with cmy's own reason beside it: under the word law M appears only in dust (word '1' = C, word '0' ∈ {W, Y}), so p100 leaves the M plane with no anchor at all. Why p120: the only furniture density any colour sheet has been printed at (every colour fossil is p120, `format/fossils.py:102-121`; no p-axis row ever printed); a p120 cmy row shares site positions and the E022/E023 placement lineage with those sheets (site seed `holo/v1/sites/p{p}`, receiver `identity.py:26-30`), not their values or contrast. A different p is a new lineage (word-site overlap with p120: 7/100 at p101, 5/100 at p300), so no placement or addressing number transfers; the dust multiset at any p is R3's balance law PER TILE (p120: 20 M in most tiles, split where a word-zero state is short — counters 28/30 of the 10x10 row give M 18 W 2 / M 18 Y 2; p300 counter 0: M 75 Y 50 W 55 C 20; §2.5 — corrected 2026-10-11 at generator W0, this row had an expected-supply multiset). Rejected: p100 (no M anchor); a higher default such as p150/p200/p300 (for cmy8 p120→p300 costs 56.25 % of one rung step in bytes, c2-cmy8@53x37 A4-4mm q = 0.5, 65,813 of 117,000 B, FORMAT-SPACE §18; cmy's per-stream ratio is the same arithmetic, inferred not measured; and it starts an unprinted lineage) — a row that wants a higher p names its own. OWED before any cmy row above p120 prints: the receiver's support-floor envelope `BER_ENVELOPE` 0.08 (`receiver/plugins/place.py:44`) was derived for cmy8's dust law — for cmy8 falsified above p ≈ 132 under a dead Y, toward false accept (P-AXIS-DESIGN §4, e(p) = (1/3)·n_dust/p); the crossover for cmy's dust law is NOT derived (cmy's dust is all M at p120 and its dead-Y word '0' stays '0') (§13). LOCKS format law per row (p in the id) and the frozen family default. UNBLOCKS generator W1 (with R1, R2, R6) — the CMY p120 default and the `cmy_codec` p == 100 refusal — and the 10x10 goldens including `c2-cmy-r0700-p300@10x10`, the lawful-p path (§6(k), R4). §2.5, §6(b). |
 | R13 | the token | **CLOSED 2026-10-10 (owner: "r13. aha." — nothing to decide):** the family token is `cmy`, RULED 2026-10-06 ("we'll call the encoding cmy from now on"), in every canonical id (`1i300-cmy-r0775x0700-p120-v1@53x37`, §2.4) and the seed (`holo/v2/` + canonical, FORMAT-SPACE §6 law 1) — format law, no display alias; cmyw / cmy4 / cmy4-solid(C) retired. Caveat kept: `cmy` breaks the cmy7/cmy8 state-count suffix. The seven-state erasure row's spelling is NOT owed now (future exploration, §9.1); when it is picked up the options are (a) a cmy8-family row carrying the allowed-state set and the order domain (the erasure note's lead option, REDUCED-ALPHABET-ERASURE-ROWS §5), (b) a new sibling token, (c) `cmy7-…-v2` — FORMAT-SPACE's text permits it (§5, §6), the code does not: only v1 is defined (`lattice.py:67`; receiver `identity.py:121`), both parsers refuse a cmy7 rung token in every generation (`lattice.py:192-195`; receiver `identity.py:123-124, :398-401`), and §5 describes a cmy7 generation as a re-baked pack7 bank, which the erasure row is not. `cmyw` as an alias: rejected. CORRECTION (§2.0): the fossil catalogue is NOT what blocks reuse of the cmy7 token — the pack7 fossils are v1-namespace seeds (`holo/v1/c2-cmy7-p120-v0/…`, `holo/v1/c3-cmy7-p120-v0/…`), byte-matched and never parsed (`format/fossils.py:7-9, :87, :102-106`); a `holo/v2/` seed cannot collide with them; what blocks `cmy7-v2` is the grammar and the parsers. Unblocks nothing now; it is the precondition of I-1 `Family.CMY = "cmy"` (generator W1 step 3; receiver W1; analyzer A1); neither tree has a CMY enum member yet. §2.0, §9.1. |
 | R14 | K furniture | **RULED 2026-10-10 (owner: "r14 no K for now"):** no K furniture (no word or dust site in K) in the cmy -v1 rows — recorded as a furniture-law option for a later generation (a `-v2` furniture law, §2.5's per-row furniture axis), NOT as a ban. K fiducials are not R14's question (DESIGN.md R3 excludes fiducials from every archive sheet). Why: the alphabet has no K state ({W, C, M, Y}, §1.1); the cmyk1 emitter writes K = 0 for every colour family (`src/holo/gen/ps.py:54-75, :188-193`; PRINTED-FORMAT §12) and the M281 palette route's lookup is 0:W 1:C 2:M 3:Y and refuses any other state (§2.8) — K furniture would need a new state, a palette entry or an imagemask, and receiver evidence for it; no record shows a decode that failed for lack of it; all three plans leave it out of scope; furniture is a per-row axis independent of the family (owner, 2026-10-09), so K can join later as a new generation without reopening cmy. NOT a reason: "K would screen the M281 page" — measured, one print: M281 sheet S16 band T6, 0.5 % image K in a cmyw image under TonerBlack, did not screen and read 0.17 % (e041 §041.5m; its reading 7: K under 1 % "is available"); only 10 % and 20 % K screened (T7–T9). Unmeasured: a sparse K IMAGEMASK (T9 was a 20 % mask), the K density of a K word layer against T6's 0.5 %, and K on a colour page on the AltaLink or the Canon. LOCKS what a cmy -v1 row prints — no K anywhere; reversible at no cost until the first print, after which K is a new generation. Unblocks nothing (the plans' out-of-scope lines stand). §2.8. |
 | R15 | rung ceiling | **RULED 2026-10-10 (owner: "r15. bugger off. we have rungs, we use them. we get more rungs, we'll figure it out."):** cmy promises NO rung above r0850. cmy rows use the six frozen rungs (`src/holo/core/ldpc/construct.py:69-76`, the `LdpcSpec` of `:36-37`), r0850 (k 3520) on top. Scope, not a format ceiling: FORMAT-SPACE keeps the ladder appendable (`docs/FORMAT-SPACE.md:93`, "ladder appendable"; `:280-281`, "new rungs join by data + ladder entry, no grammar change"); if a rung is ever minted it is a new frozen mother code appended by data plus a `LADDER` entry, irreversible (RUNG-LADDER-STUDY R5), with the study's R1 naming and R4 construction lever still OWED and a sim gate (§2.4) — nothing of that is cmy's. Recorded beside it, READER ARITHMETIC, NOT A CLAIM: on the committed hard-decision confusions of all ten c3 bands (S14 A1/B1/B2, S15 R8, S16 T3/T11/T14, S17 U13 at 4800 and 2400, AltaLink X11; `confusion_loo` in the e041/e042 `measurements.json`), the per-stream hard-bit I(bit) runs 0.9703 (lo, S15 R8) to 0.9986 (hi, S16 T3), per-bit hard error ≤ 0.32 %; at r0850's 0.075-bit harness gap (RUNG-LADDER-STUDY:83, :817) the channel would support k/4096 ≈ 0.90–0.92, k ≈ 3686–3768, a few percent more user bits per stream; nothing above k 3520 was ever built or searched (the overnight search covered the frozen k and k 1216–1664 below the ladder, §7.4); r0850 shows CRC-caught syndrome-valid wrong decodes (5 in 30,000 trials, codec sim, RUNG-LADDER-STUDY:565, :580-583). A ~0.95 rung would need I(bit) > 1.0: stays a wish (§2.4). §10's item "a rung above r0850" reads "not promised (R15)". LOCKS nothing; UNBLOCKS nothing (all three plans already list it out of scope: CMY-GENERATOR-PLAN §5, CMY-RECEIVER-PLAN §5, CMY-ANALYZER-PLAN §5); every golden and stimulus uses r0850 or below. §2.4, §10. |
 | R16 | design-only vs normative | **RULED 2026-10-10 (owner: "r16 follow your recommendation"):** this document stays the DESIGN OF RECORD until the build. The normative amendments — FORMAT-SPACE §19, HOLO-DESIGN v0.27 §13.38 (+ F4/F6/F8/F14/F15, §4.2/§5.3/§6.2), PRINTED-FORMAT §12.5 (+ its §4 aux/domain lines, §5 esi line), the LAYERS row, SCHEDULE.md, the devices text, the analyzer family section — land WITH THE BUILD, with the goldens and pinned numbers they describe: the format-law set (FORMAT-SPACE §19, HOLO-DESIGN §13.38 and its F items, PRINTED-FORMAT §12.5, the LAYERS row) in generator W7 (CMY-GENERATOR-PLAN W7: "design §13 ticked", Exit "§4's acceptance list checked"); the devices text in generator W4, SCHEDULE.md in receiver W9, the analyzer family section in analyzer A8, each with its wave. Precedent: CMY8-POOLED-FOUNTAIN's HOLO-DESIGN ledger entry landed with the implementation commits (2026-08-13, its status lines `:3-8`); the column-group pool "RULED + BUILT 2026-09-04" (FORMAT-SPACE §17, `:778`); the p-axis's §18 / §13.37 / PRINTED-FORMAT §6 + §12.1 "LANDED with the patch" (P-AXIS-DESIGN §7, `:294-312`). Reason: W7's checker requires every number in §19/§12.5 to equal a pinned test value; no cmy code, golden or spec-vector file exists yet (only cmy8's state enum, `src/holo/core/channel.py:43`). The design text is testable before code through G11's spec vectors written from it in generator W0. TWO documents move EARLIER, stated explicitly: FORMAT-SPACE-DISPATCH, re-derived before code in generator W0; API.md, frozen with the interfaces I-1..I-11 in receiver W0. Already on record and left in place: HOLO-DESIGN §12 "Deferred" carries the 2026-10-09 future-exploration pointer to §9.1 (`docs/HOLO-DESIGN.md:886-890`) — a deferral, not format law. Today's F14 covers only the six existing colour rows, provisional and catalog-only until paper/null qualification; every cmy row is the same. Rejected: amend now — the text would precede the W1 goldens it describes, need re-editing after each review wave, and break W7's number-equals-pin check. LOCKS process only (when the docs land), no format law, no code. UNBLOCKS nothing directly; W7 is gated by W6 green; R16 ratifies the timing W7 already plans. §13. |
-| R17 | c2 reach | **DISCARDED 2026-10-10 (owner: "r17 discard. plane fields and planek/swim correction are additive, i thought, so together should reach well beyond 2.5 dots? also page field with incremental stretch in the y axis should also carry us beyond?"):** no reach promise and no re-derivation of field radii or the swim bound (the swim needs only receiver W9's alphabet floor); G12's condition C is an expected RECOVERY, a refusal a finding; no 2.24 band (G12 restated by R19). (2.24 dots = `measurement_reach_dots`, what one tier SEES, not a bound on the field's publication, `field_tiers.py:165-180`; the probe centred on the window pose through `lib/page_map`, `fields_collect.py:181-199, 399-414`; the swim a per-plane affine within one cell of the standing field's value, additive on the field, `swim.py:1-30, 138-150, 243-253, 357`, 4.5 dots: field 200/300, with swim 297/300, MEASUREMENTS-2026-09-03; refine.color re-poses windows from certified tiles; planek cmy8-only, `plane_k.py:721, 762, 804`, its cmy shape §2.9b. The threshold is a plane's offset from the WINDOW POSE, not \|Y−C\|.) Locks nothing; unblocks receiver W10's G12 as restated. §7f |
+| R17 | c2 reach | **DISCARDED 2026-10-10 (owner: "r17 discard. plane fields and planek/swim correction are additive, i thought, so together should reach well beyond 2.5 dots? also page field with incremental stretch in the y axis should also carry us beyond?"):** no reach promise and no re-derivation of field radii or the swim bound (the swim needs only receiver W9's alphabet floor); G12's condition C is an expected RECOVERY, a refusal a finding; no 2.24 band (G12 restated by R19). (2.24 dots = `measurement_reach_dots`, what one tier SEES, not a bound on the field's publication, `field_tiers.py:165-180`; the probe centred on the window pose through `lib/page_map`, `fields_collect.py:194-215, 417-433`; the swim a per-plane affine within one cell of the standing field's value, additive on the field, `swim.py:1-30, 138-150, 243-253, 360`, 4.5 dots: field 200/300, with swim 297/300, MEASUREMENTS-2026-09-03; refine.color re-poses windows from certified tiles; planek cmy8-only, `plane_k.py:726, 767, 809`, its cmy shape §2.9b. The threshold is a plane's offset from the WINDOW POSE, not \|Y−C\|.) Locks nothing; unblocks receiver W10's G12 as restated. §7f |
 | R18 | the analyzer null-proof lane | **DISCARDED 2026-10-10 (owner: "r18 discard" — "this has nothing to do with generating or receiving cmy sheets?!"):** not a cmy ruling. The worker-lane question (absent real-pixel fixtures FAIL under a flag on the owner host; a fixture-free cmy8 sim pass for worker waves; the sheet-I residue fixed point an owner-host slow-lane test; full H/I/J passes owner-hours at steps 2, 3, 5) is the analyzer plan's own A0 hygiene; RA-6 stayed the analyzer's question (discarded 2026-10-10, R20's row). |
 | R19 | registered numbers | **RULED 2026-10-10 (owner: "i don't give a hoot. this is not a kind of testing i condone. for me testing is about assuring expected functional behaviour, not about some number to be hit. happy for end-to-end tests and expected results, very worried abou tests that are percentages of something that can be gamed in all manner of ways. unhealthy tests, no?" — and, on agreement, "if you agree, then it should have been a card in the first place?"):** "gates pre-registered" WITHDRAWN; no numbers registered. Every cmy gate (§11 G1–G13; the plans' wave exits and acceptance tables) is a FUNCTIONAL EXPECTATION on a constructed, seeded stimulus with a deterministic outcome — byte-exact recovery, placement equal to the true counters, zero wrong certificates, an expected refusal or an expected recovery; none is a percentage, a rate, a residual bound or a count-of-N bar. Rates, residuals, confusion matrices and field errors are RECORDED beside the test; as a regression guard a MEASURED PIN (`assert_measured`, moved only with the cause in the module's dated ledger), never a gate. Paper readouts (G10) are the owner's dated records and gate nothing. G9: on the synthetic page every withheld certificate re-minted blind, equal to the truth, 0 wrong, the parity control's outcome fixed by the stimulus; on real sheets the controls are dated records (`analyzer/controls.py`'s 0.70 / 20 / 0.80 stay cmy8's; cmy sets none). G10: the ≤ 4 % bar gone. G11 unchanged (digest equality is functional). G12: byte-exact in Z/A/B, true counters, the planted displacement recovered through the field and the swim and the tiles certify (R17), 0 wrong; the sim's confusion PRINTED beside B3's and U12's — no τ, no "sim unfaithful" verdict, no 0.25 / 0.5-dot bar; field errors recorded. G13: per seed the outcome fixed — the tiles that need the sibling certify conditioned, both orders, the negative arms certify nothing — and pinned as a golden; the 3/32 / 29/32 counts gone. Receiver W3a (byte-exact on the raw fallback; state error and LLR-sign agreement recorded; \|s\| ≤ 20 the bound's definition), W6 (the planted displacement recovered, the tiles certify; the 0.12-dot difference recorded), W10, and analyzer A7a/A7b the same way; the dead plane an expected BEHAVIOUR (the dead stream erased, the page closing under the stream tier), its `plane_snr` floor a recorded mechanism constant. Why: the test-diet doctrine (2026-09-20; CLAUDE.md's Suite paragraph, SUITE-AUDIT §D.3) already made measured quantities records that move only with a dated cause and whole-page proofs dated records; the R19 card verified every cite and never asked whether a percentage bar is the right KIND of gate. LOCKS the gates' kind, no format law, no code; UNBLOCKS analyzer A7a (no numbers to wait on). §11, §12 R17. |
 | R20 | build order against yield | **DISCARDED 2026-10-10 (owner, on the print edge: "obviosuly the sheet depends on the generator. everything else is candyfloss."):** cmy is the line being built, on §11's edge list; the card's "both-routes M281 sheet first, then pick" assumed cmy already built (that sheet IS P1), and its pick list offered the erasure row parked on 2026-10-09 as future exploration (§9.1, R13). The dot-mixed cmy8 route joins §9.1 beside cmy7-by-erasure, its route-or-format question open there; the yield table stays as single-print estimates (§3.3, §9). The print edge: generator W4 + the owner's go → P1 (§11). The analyzer's RA-1..RA-7 dispositioned the same day (analyzer plan §8): RA-1, RA-3, RA-4, RA-7 folded into R11 and cmy8's own analyzer rulings, RA-2, RA-5 the builder's calls, RA-6 discarded (standing lane doctrine). |

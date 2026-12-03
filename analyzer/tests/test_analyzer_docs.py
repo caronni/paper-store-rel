@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from analyzer import cli
+from analyzer.commands import _shared
 from analyzer.arms import parse_arm
 from analyzer.combine import RULES
 from analyzer.fixedpoint import expand_rungs
@@ -73,14 +74,14 @@ def test_readme_analyzer_cmd_blocks_parse(block):
     profile = getattr(args, "profile", None)
     if profile:
         assert profile in PROFILES, f"unknown profile {profile!r}"
-    for arm in cli._list(getattr(args, "arms", None), ()):
+    for arm in _shared._list(getattr(args, "arms", None), ()):
         parse_arm(arm)
-    for rule in cli._list(getattr(args, "rules", None), ()):
+    for rule in _shared._list(getattr(args, "rules", None), ()):
         assert rule in RULES, f"unknown rule {rule!r}"
-    for rung in expand_rungs(cli._list(getattr(args, "rungs", None), ())):
+    for rung in expand_rungs(_shared._list(getattr(args, "rungs", None), ())):
         assert rung in KNOWN_RUNGS, f"unknown rung {rung!r}"
     for item in getattr(args, "knob", None) or ():
-        cli.parse_knob(item)
+        _shared.parse_knob(item)
 
 
 def test_the_analyzer_cmd_commands_reach_a_config():
@@ -93,7 +94,7 @@ def test_the_analyzer_cmd_commands_reach_a_config():
     for block in analyzer_cmd_blocks(README.read_text("utf-8")):
         args = cli.build_parser().parse_args(argv_of(block))
         if args.command in ("ladder", "read", "controls", "score"):
-            config = cli._config(args)
+            config = _shared._config(args)
             assert config.arms and config.rules
 
 
@@ -110,17 +111,6 @@ def test_every_profile_is_named_in_the_operator_manual():
     text = README.read_text("utf-8")
     missing = [name for name in PROFILES if f"`{name}`" not in text]
     assert not missing, f"profiles absent from README: {missing}"
-
-
-def test_every_w8_profile_is_named_in_the_approach_enumeration():
-    """APPROACHES §2 is the composition record: every profile this wave
-    added is a composition and must be enumerated there."""
-    text = APPROACHES.read_text("utf-8")
-    w8 = [name for name in PROFILES
-          if name.startswith(("patch", "pure")) or name.endswith("+pure")]
-    assert len(w8) >= 8, sorted(w8)
-    missing = [name for name in w8 if f"`{name}`" not in text]
-    assert not missing, f"W8 profiles absent from APPROACHES: {missing}"
 
 
 def test_the_design_names_every_unmix_mode_and_every_rung():

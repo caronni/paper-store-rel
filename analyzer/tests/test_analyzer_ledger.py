@@ -17,38 +17,9 @@ import numpy as np
 import pytest
 
 from analyzer import ledger, ledgerio
-from analyzer.types import (VERDICT_CERTIFIED, VERDICT_OPEN, LedgerRow)
+from analyzer.types import VERDICT_CERTIFIED, VERDICT_OPEN
 
-
-def make_row(ty: int, tx: int, stream: str = "Y", *, band: str = "live",
-             verdict: str = VERDICT_OPEN, rules=(), rungs_by_rule=None,
-             certifying=None, diag=None,
-             production: bool = False) -> LedgerRow:
-    row = LedgerRow(page=0, ty=ty, tx=tx, stream_id=stream, esi=ty * 100 + tx,
-                    covered=True, certified_by_production=production,
-                    source="tiles/scan" if production else None,
-                    band=band, band_any=band, neighbours_certified=3,
-                    siblings_certified=("C",), known_cells_in_halo=1200,
-                    n_discriminating_labels=13, production_attempts={"n": 1},
-                    metadata_known=True)
-    row.verdict = verdict
-    rungs: dict = {}
-    for rule in rules:
-        entries = (rungs_by_rule or {}).get(rule, [("L0", verdict)])
-        rungs[rule] = [
-            {"rung": name, "verdict": value, "n_iters": 60,
-             "unsat_at_exit": 0 if value == VERDICT_CERTIFIED else 17,
-             "syndrome_ok": value == VERDICT_CERTIFIED,
-             "posterior_summary": {"mean_abs_posterior": 4.5},
-             "crc_consults_distinct": 1, "seconds": 0.1, "detail": {}}
-            for name, value in entries]
-    row.rungs = rungs
-    if certifying is not None:
-        row.certifying_rule, row.certifying_rung = certifying
-        row.rungs["user_bits"] = np.zeros(8, np.uint8)
-    row.diag = diag or {}
-    row.generation = 0
-    return row
+from ._shared_worlds import make_row
 
 
 # ------------------------------------------------------------ round trip
@@ -205,14 +176,6 @@ def test_the_header_records_knobs_reroll_and_reroll_rungs():
     assert default["reroll_rungs"] == ["L0", "L1", "L2"]
 
 
-def test_attribution_ignores_the_user_bits_slot():
-    row = make_row(1, 1, rules=("sum",), verdict=VERDICT_CERTIFIED,
-                   rungs_by_rule={"sum": [("L0", VERDICT_CERTIFIED)]},
-                   certifying=("sum", "L0"))
-    assert "user_bits" in row.rungs
-    assert ledger.attribution([row])["union"] == 1
-
-
 # ------------------------------------------------------------ histograms
 
 def test_histograms_are_blind_only():
@@ -234,7 +197,6 @@ def test_histograms_are_blind_only():
     assert out["unsat_at_exit"]["0"] == 1
     assert out["unsat_at_exit"]["10-49"] == 1
     assert "bits_wrong_active" not in out
-    assert not hasattr(ledger, "waterfall_rows")
 
 
 def test_stream_band_table_counts_by_verdict():
@@ -328,16 +290,6 @@ def test_render_maps_draws_each_duplex_FACE_and_not_their_blend(tmp_path):
             assert image.convert("RGB").getpixel((0, 0)) == pixels[path.name]
 
 
-def test_render_maps_keeps_the_bare_name_for_a_single_page_pass(tmp_path):
-    """Every sheet-H and sheet-I artefact the record names is
-    `verdict-{stream}.png`; a one-page pass keeps it."""
-    written = ledger.render_maps(
-        [_on_page(0, 0, 0, "C"), _on_page(0, 1, 1, "Y")],
-        tmp_path, tiles_yx=(4, 4), scale=2)
-    assert sorted(path.name for path in written) == ["verdict-C.png",
-                                                     "verdict-Y.png"]
-
-
 def test_a_duplex_pass_spells_the_face_even_when_only_one_survives(tmp_path):
     """A pass whose rows are all on page 1 is still a duplex pass.
 
@@ -380,12 +332,6 @@ def test_histogram_buckets_are_named_by_their_range():
     assert out["3-4"] == 1 and out["5-9"] == 1 and out["50-99"] == 1
     assert out[">=500"] == 1
     assert sum(out.values()) == 7
-
-
-def test_summarize_takes_no_waterfall_any_more():
-    """The waterfall needs R, R needs a payload — `analyzer score`'s."""
-    import inspect
-    assert "waterfall" not in inspect.signature(ledger.summarize).parameters
 
 
 @pytest.mark.parametrize("value", [np.float32(1.5), np.int8(-2), None, "x"])

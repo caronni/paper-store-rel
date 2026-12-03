@@ -39,7 +39,7 @@ The stages, in the order a scan meets them:
      equations reduced over GF(2) as each tile arrives, solved the moment
      their rank reaches K, the envelope checked by SHA-256 (section 8);
   the reader (section 9) drives them scan by scan.
-It runs a c3 page in about 40 s on an Apple M1 Max (CPython 3.14), three
+It runs a c3 page in about 40 s on machine 1 (CPython 3.14), three
 quarters of it the payload scramble (one AES block per cell).
 """
 

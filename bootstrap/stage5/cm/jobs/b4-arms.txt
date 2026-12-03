@@ -1,0 +1,6 @@
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group json --bytes 262144 --cfg 30
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group md --bytes 262144 --cfg 65
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group json --bytes 262144 --cfg 62
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group md --bytes 262144 --cfg 193
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group xzraw --bytes 262144 --cfg 30
+screen bootstrap/build/stage5/cm/dec_e_v3.py --group md --bytes 262144 --cfg 73

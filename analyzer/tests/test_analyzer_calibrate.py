@@ -1,7 +1,8 @@
 """W1d: the fold split, the branch-wise PAVA, the paired arm choice and
 the un-permutation (DESIGN §4.7-§4.9, PLAN §1.2/§1.3).
 
-Truth appears in exactly one place here — the sheet-I sign check, where
+Truth appears in exactly one place here — the LLR sign check on the
+receiver's colour sim (TIER S since 2026-10-09; it was sheet I's), where
 it is the SCORE, never an input to anything the instrument computes.
 """
 
@@ -15,9 +16,10 @@ from holo.receiver.lib import ldpc, pava
 from holo.receiver.plugins import tiles as tiles_plugin
 
 from analyzer import calibrate as cal
-from analyzer.types import Evidence, KnownFrame, LaneFootprint, TileFootprint
+from analyzer.types import Evidence, LaneFootprint, TileFootprint
 
 from ._analyzer_fixtures import needs_sim, sim_run, sim_truth
+from ._shared_worlds import synthetic_frame
 from ._synthetic import R0700, row_of
 
 
@@ -69,40 +71,9 @@ def test_split_folds_proportions_are_the_declared_ones():
 
 # --------------------------------------------------- branch-wise PAVA
 
-def _synthetic_frame(n: int, seed: int, *, plane: int = 2,
-                     cleanable_fraction: float = 0.6):
-    rng = np.random.default_rng(seed)
-    side = int(np.ceil(np.sqrt(n)))
-    cells = np.stack(np.meshgrid(np.arange(side), np.arange(side),
-                                 indexing="ij"), axis=-1).reshape(-1, 2)[:n]
-    bits = rng.integers(0, 2, (n, 3), dtype=np.uint8)
-    known = np.zeros((n, 3), bool)
-    known[rng.random(n) < 0.5, plane] = True
-    siblings = rng.random(n) < cleanable_fraction
-    for other in range(3):
-        if other != plane:
-            known[siblings, other] = True
-    fp = TileFootprint(page=0, ty=0, tx=0, halo_cells=0,
-                       page_cells_yx=cells,
-                       in_tile=np.ones(n, bool), cargo=np.ones(n, bool),
-                       page_shape_cells_yx=(side, side))
-    frame = KnownFrame(
-        bits=bits, known=known, furniture=np.zeros(n, bool),
-        metadata_cell=None, regressors=known.all(axis=1),
-        labels=known[:, plane],
-        siblings=known[:, 0] & known[:, 1] if plane == 2 else siblings,
-        n_discriminating=0, furniture_kind=None,
-        target=(0, 0, 0, "Y"), detail={})
-    lfp = LaneFootprint(lane=("cap", 0), tile=fp,
-                        observed=np.ones(n, bool),
-                        owner_index=np.zeros(n, np.int32),
-                        points_yx=np.zeros((n, 2)))
-    return frame, lfp, cells
-
-
 def test_calibrate_fits_one_map_per_branch_and_never_pools():
     """DESIGN §4.7 / blocker B12: `subtract` has two populations."""
-    frame, lfp, cells = _synthetic_frame(4000, 21)
+    frame, lfp, cells = synthetic_frame(4000, 21)
     folds = cal.split_folds(cells, 4)
     rng = np.random.default_rng(9)
     truth_bit = np.asarray(frame.bits[:, 2], np.float64)
@@ -132,7 +103,7 @@ def test_calibrate_fits_one_map_per_branch_and_never_pools():
 
 
 def test_calibrate_refuses_a_starved_branch_with_zero_llr():
-    frame, lfp, cells = _synthetic_frame(300, 33, cleanable_fraction=0.02)
+    frame, lfp, cells = synthetic_frame(300, 33, cleanable_fraction=0.02)
     folds = cal.split_folds(cells, 4)
     score = np.asarray(frame.bits[:, 2], np.float64)
     llr, detail = cal.calibrate(score, frame, 2, lfp, folds,
@@ -145,7 +116,7 @@ def test_calibrate_refuses_a_starved_branch_with_zero_llr():
 
 
 def test_fold_logloss_refuses_below_the_pava_floors():
-    frame, lfp, cells = _synthetic_frame(40, 77)
+    frame, lfp, cells = synthetic_frame(40, 77)
     del lfp
     folds = cal.split_folds(cells, 4)
     score = np.asarray(frame.bits[:, 2], np.float64)
@@ -276,7 +247,7 @@ def test_to_sequential_marks_unobserved_cells_and_zeroes_them():
     assert np.all(llr[seen] == 7.0)
 
 
-# --------------------------------------------------------- sheet I
+# ------------------------------------- the sign check, on the sim (S)
 
 #: The configuration DESIGN §4.6's own production arm composes (a blind
 #: offset search, then production's region context); the pinned default

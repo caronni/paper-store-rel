@@ -18,6 +18,7 @@ import numpy as np
 from holo.receiver.format import pilots
 from holo.receiver.format.identity import resolve_format_ref
 from holo.receiver.plugins import words
+from holo.receiver.tests import _h3_support
 
 ROW = resolve_format_ref("c3-k-r0550@7x7")
 PLANE = words.addressing_plane(ROW)
@@ -40,18 +41,10 @@ def _paint_word(
     ] = values
 
 
-def test_stage_a_hypotheses_declares_the_complete_slot_grid() -> None:
-    # 200x200: 9 slots x (64x64 declared phases) x 4 orientations.
-    assert words.stage_a_hypotheses((200, 200)) == 9 * 4096 * 4 == 147_456
-    # 128x200: 6 slots per orientation (2x3 rot0/rot2, 3x2 rot1/rot3),
-    # each declared at 64x64 phases: 4 x 6 x 4096.
-    assert words.stage_a_hypotheses((128, 200)) == 6 * 4096 * 4 == 98_304
-    # 70x70: one slot, 7x7 fitting phases, 4 orientations.
-    assert words.stage_a_hypotheses((70, 70)) == 196
-    # 64x64: one slot, one phase, 4 orientations.
-    assert words.stage_a_hypotheses((64, 64)) == 4
-    # No full slot fits: empty domain.
-    assert words.stage_a_hypotheses((63, 200)) == 0
+# test_stage_a_hypotheses_declares_the_complete_slot_grid retired
+# 2026-11-24 (the whole-lane review, R2 B1-3): its rows are in
+# test_h3_plugins_placement.py's
+# test_stage_a_hypothesis_count_is_a_pure_function_of_the_shape.
 
 
 def test_multi_slot_sweep_decodes_away_from_a_masked_centre() -> None:
@@ -123,6 +116,10 @@ def test_candidates_are_globally_errors_first_across_orientations() -> None:
 
 def test_staged_slot_stages_partition_the_sweep() -> None:
     """Centre + rest partition exactly the all-slot candidate set."""
+    _h3_support.skip_unless_slow_lane(
+        "three stage_a sweeps of 147,456 hypotheses (slow lane since the "
+        "2026-11-24 test diet; the stage split's partition, by set and by "
+        "count)")
     rng = np.random.default_rng(20260731)
     bits = rng.integers(0, 2, (200, 200), dtype=np.uint8)
     for tile_y in range(3):
@@ -138,6 +135,11 @@ def test_staged_slot_stages_partition_the_sweep() -> None:
     rest = words.stage_a(bits, mask, ROW, words.STAGE_REST)
     assert centre.hypotheses == everything.hypotheses == 147_456
     assert centre.candidates, "centre stage must decode the interior slot"
+    # by count as well as by set (2026-11-24, the whole-lane review): a set
+    # cannot see a stage that emits one candidate twice
+    assert len(centre.candidates) + len(rest.candidates) == len(
+        everything.candidates)
+    assert len(centre.candidates) == 1
     union = set(map(repr, centre.candidates)) | set(map(repr, rest.candidates))
     assert union == set(map(repr, everything.candidates))
     assert not (set(map(repr, centre.candidates))

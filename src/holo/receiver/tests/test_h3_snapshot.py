@@ -26,8 +26,11 @@ from holo.receiver.tests import _h3_facts, _h3_support
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
 # `test_the_durable_families_are_the_declared_set`.
+# 2026-11-21 (STEP-TERMS-PLAN F1): `CaptureSteps` joins, first: the
+# survey's fold mints a capture's windows when its profile stands.
 
-DURABLE = ("CaptureSurvey", "Window", "LatticeSeed", "Placement",
+DURABLE = ("CaptureSteps", "CaptureSurvey", "Window", "LatticeSeed",
+           "Placement",
            "CtxOutcome", "PlaneField", "PooledColorCtx", "Certificate",
            "EvidenceRevision")
 
@@ -457,3 +460,26 @@ def test_the_replay_event_counts_the_families_and_the_certificates(
     assert event.facts == tuple(sorted(counted.items()))
     assert event.certified == len(instance.certificate_keys()) == 1
     assert set(name for name, _count in event.facts) <= set(DURABLE)
+
+
+@pytest.mark.parametrize("pages", [(2, 5, 2), (2, 2, 5)],
+                         ids=["placed-on-both", "certified-only-on-5"])
+def test_the_replay_event_names_the_pages_of_its_placements_and_certificates(
+        pages: tuple[int, int, int]):
+    """The pages diag lists on a resume (2026-11-27): those of the
+    replayed placements and certificates, sorted and unique; the second
+    case holds page 5 by a certificate alone."""
+    first, second, certified = pages
+    other = (_h3_facts.CAPTURE_ID, 0, 0, (64, 0, 128, 64))
+    instance = _h3_facts.new_engine()
+    instance._ingest(_h3_facts.capture())
+    instance._ingest(_h3_facts.survey())
+    instance._replay((
+        _h3_facts.window(), _h3_facts.placement(page=first),
+        _h3_facts.window(other, ordinal=_h3_facts.PROBE_ORDINAL - 1),
+        _h3_facts.placement(other, page=second),
+        _h3_facts.certificate(page=2),
+        _h3_facts.certificate(page=certified, ty=1)))
+    event = instance._events[-1]
+    assert isinstance(event, data.SnapshotReplayed)
+    assert event.pages == (2, 5)

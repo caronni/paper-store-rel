@@ -1,0 +1,65 @@
+{
+ "format": "bootstrap-prov 1",
+ "record": {
+  "path": "bootstrap/stage1/qr/qr.json",
+  "sha256": "d814d47c1b27d54a968b3af26c7f61addc76f002a8c3b006ff12d884cce02d56"
+ },
+ "producer": {
+  "path": "bootstrap/stage1/qr/make_qr.py",
+  "sha256": "840b7cd8465bf4c6aa1c1520421cd9a2f995ce0c2f03851075eef52f730f3134",
+  "argv": [
+   "bootstrap/stage1/qr/make_qr.py",
+   "--s1",
+   "bootstrap/build/sheets/stage1",
+   "--out",
+   "bootstrap/stage1/qr"
+  ],
+  "command": [
+   "bootstrap/stage1/qr/make_qr.py",
+   "--s1",
+   "bootstrap/build/sheets/stage1",
+   "--out",
+   "bootstrap/stage1/qr"
+  ],
+  "cwd": ".",
+  "env": {
+   "python": "3.15.2",
+   "executable": "env/bin/python",
+   "gs": "10.08.0",
+   "pillow": "13.0.0",
+   "segno": "1.6.6",
+   "zxing-cpp": "3.1.1"
+  }
+ },
+ "inputs": [
+  {
+   "path": "bootstrap/build/sheets/stage1/upper/a.py",
+   "sha256": "6372c4953e03037243e0a8ca90d6bd80ff43c75be1fc16a75c23d2bee726c21b",
+   "role": "qr-a"
+  },
+  {
+   "path": "bootstrap/build/sheets/stage1/upper/data.txt",
+   "sha256": "a85742c0fcd893aea54506fad90cd382b14130012cb15cac40333af5cbbcc358",
+   "role": "qr-d"
+  }
+ ],
+ "git": {
+  "head": "37ed664525d6512bcddc66269fa36391cd3dcde8",
+  "dirty": true,
+  "dirty_paths": 21
+ },
+ "checks": [
+  {
+   "name": "qr-a: the pbm read back equals the matrix; zxingcpp reads the input back",
+   "ok": true,
+   "result": "zxingcpp 3.1.1: 764 B, equal to the input"
+  },
+  {
+   "name": "qr-d: the pbm read back equals the matrix; zxingcpp reads the input back",
+   "ok": true,
+   "result": "zxingcpp 3.1.1: 2034 B, equal to the input"
+  }
+ ],
+ "hand": [],
+ "decisions": []
+}

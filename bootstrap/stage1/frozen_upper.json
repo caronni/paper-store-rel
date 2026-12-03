@@ -1,67 +1,60 @@
 {
  "case": "upper",
  "edits": [
-  "selfdump-counter",
-  "update-split-b",
-  "sum-inline",
-  "find",
-  "init-perm-021",
-  "pos-gt",
-  "check-swap",
-  "part-double",
-  "alpha-perm-201",
-  "yc-list",
-  "assert-literal-first",
-  "hist-mod",
-  "check-order",
-  "xor-yc",
-  "min-order",
-  "num-order"
+  "byte-shift",
+  "key-order",
+  "head-KAP",
+  "enum-paren",
+  "slot-cmp",
+  "init-perm-0132",
+  "pos-times",
+  "zero-pair",
+  "num-order",
+  "ok-swap",
+  "orders-prefix"
  ],
  "letters": {
-  "Prog": "c",
+  "Dec": "d",
+  "State": "j",
+  "Primer": "z",
+  "Orders": "r",
+  "Len": "k",
+  "Hist": "q",
+  "Table": "h",
+  "Pos": "a",
+  "Bit": "y",
+  "Pairs": "b",
+  "Order": "m",
+  "Weights": "m",
+  "Pair": "b",
+  "Index": "g",
+  "Yc": "y",
+  "Y": "x",
+  "Sum": "g",
+  "Slot": "v",
+  "PairU": "s",
+  "Prog": "z",
+  "Num": "c",
   "Alpha": "m",
-  "Line": "n",
-  "Num": "i",
-  "Check": "f",
-  "Seed": "t",
+  "Line": "j",
+  "Check": "n",
+  "Seed": "s",
   "Text": "r",
   "Byte": "x",
   "Shift": "r",
-  "Dec": "d",
-  "State": "y",
-  "Count": "p",
-  "Primer": "r",
-  "Orders": "t",
-  "Masks": "o",
-  "Order": "s",
-  "Len": "m",
-  "Table": "u",
-  "Hist": "s",
-  "Pos": "i",
-  "Part": "k",
-  "Bit": "x",
-  "Pairs": "z",
-  "Mask": "y",
-  "Weights": "g",
-  "Index": "q",
-  "Pair": "c",
-  "Yc": "y",
-  "Sum": "a",
-  "Y": "h",
-  "Slot": "n",
-  "PairU": "c",
-  "Idx": "i",
-  "Td": "t",
+  "Td": "v",
   "Typed": "s",
-  "Glyph": "j",
-  "Out": "y"
+  "Ok": "k",
+  "Glyph": "h",
+  "Out": "k"
  },
  "record": {
-  "base_exact": 3368,
-  "after_rewrite_exact": 3332,
-  "after_names_exact": 3288,
-  "final_exact": 3288,
+  "base_exact": 2764,
+  "after_rewrite_exact": 2756,
+  "after_names_exact": 2684,
+  "after_kicks_exact": 2684,
+  "final_exact": 2684,
+  "frozen_of_record_exact": 2684,
   "search_tuple": [
    0,
    1,
@@ -72,542 +65,756 @@
   ],
   "alone": [
    {
-    "id": "selfdump-counter",
-    "what": "the self-dump counts with the data counter: prompts continue the listing's numbering ([L+1] ...); the enumerate goes",
-    "chars": -10,
-    "smooth": -13.921,
-    "exact": -14
-   },
-   {
-    "id": "update-split",
-    "what": "the counter update as two statements: c[1-y]=min(...);c[y]+=1",
-    "chars": -4,
-    "smooth": -3.644,
-    "exact": -4
-   },
-   {
-    "id": "update-split-b",
-    "what": "the counter update as two statements: c[y]+=1;c[1-y]=min(...)",
-    "chars": -4,
-    "smooth": -4.358,
-    "exact": -4
-   },
-   {
-    "id": "sum-inline",
-    "what": "s=sum(p) moved into the else branch (its only reader)",
-    "chars": -2,
-    "smooth": -3.154,
-    "exact": -3
-   },
-   {
-    "id": "part-double",
-    "what": "u=2*u+y as u+=u+y",
-    "chars": -1,
-    "smooth": -1.631,
+    "id": "orders-prefix",
+    "what": "the context sequence as a tuple with its initial range expanded",
+    "chars": 0,
+    "smooth": -1.282,
     "exact": -1
    },
    {
-    "id": "part-double-b",
-    "what": "u=2*u+y as u=u*2+y",
+    "id": "orders-list",
+    "what": "the context sequence as a list literal",
     "chars": 0,
-    "smooth": 0.509,
-    "exact": 1
-   },
-   {
-    "id": "hist-minus",
-    "what": "u&255 as u-256 (u is 256..511 after eight bits)",
-    "chars": 0,
-    "smooth": -0.546,
+    "smooth": 0.017,
     "exact": 0
    },
    {
-    "id": "hist-mod",
-    "what": "u&255 as u%256",
+    "id": "orders-list-prefix",
+    "what": "the context sequence as a list with its initial range expanded",
     "chars": 0,
-    "smooth": -1.071,
-    "exact": -1
+    "smooth": -0.643,
+    "exact": 0
    },
    {
-    "id": "num-order",
-    "what": "v=v*32+... as v=32*v+...",
+    "id": "orders-range",
+    "what": "a wholly contiguous context sequence as range (otherwise the tuple literal)",
     "chars": 0,
-    "smooth": 0.396,
+    "smooth": 0.0,
+    "exact": 0
+   },
+   {
+    "id": "partner-1my",
+    "what": "the partner count c[h-1] as c[1-h]",
+    "chars": 0,
+    "smooth": 1.685,
+    "exact": 2
+   },
+   {
+    "id": "partner-xor",
+    "what": "the partner count c[h-1] as c[h^1]",
+    "chars": 0,
+    "smooth": 1.108,
+    "exact": 2
+   },
+   {
+    "id": "boost-xor",
+    "what": "the boost's c[~y] as c[y^1]",
+    "chars": 1,
+    "smooth": 0.573,
     "exact": 1
    },
    {
-    "id": "find",
-    "what": "q.index(c) as q.find(c) (the line passed its check first)",
+    "id": "boost-1my",
+    "what": "the boost's c[~y] as c[1-y]",
+    "chars": 1,
+    "smooth": 0.707,
+    "exact": 1
+   },
+   {
+    "id": "boost-gt",
+    "what": "(c[~y]<1) as (1>c[~y])",
+    "chars": 0,
+    "smooth": 0.435,
+    "exact": 1
+   },
+   {
+    "id": "boost-first",
+    "what": "c[y]<<q+(c[~y]<1) as c[y]<<(c[~y]<1)+q",
+    "chars": 1,
+    "smooth": 3.7,
+    "exact": 4
+   },
+   {
+    "id": "enum-paren",
+    "what": "for(q,c)in as for q,c in (inside the weights)",
+    "chars": 0,
+    "smooth": -0.145,
+    "exact": 0
+   },
+   {
+    "id": "yc-tuple",
+    "what": "for y in[0,1] as for y in(0,1)",
+    "chars": 0,
+    "smooth": 0.228,
+    "exact": 1
+   },
+   {
+    "id": "min-order",
+    "what": "min(c//9+7,c) as min(c,c//9+7)",
+    "chars": 0,
+    "smooth": 1.719,
+    "exact": 2
+   },
+   {
+    "id": "update-swap",
+    "what": "the counter update with the partner first: c[h-1]=min(...);c[h]+=4",
+    "chars": 0,
+    "smooth": 1.574,
+    "exact": 2
+   },
+   {
+    "id": "walrus-swap",
+    "what": "while(x:=i%8)|y: as while y|(x:=i%8): (the walrus binds either way)",
+    "chars": 1,
+    "smooth": 0.398,
+    "exact": 1
+   },
+   {
+    "id": "bit-and",
+    "what": "i%8 as i&7 (the position in the byte)",
+    "chars": 0,
+    "smooth": 0.17,
+    "exact": 1
+   },
+   {
+    "id": "byte-shift",
+    "what": "i//8 as i>>3 (the byte index, every occurrence)",
+    "chars": 0,
+    "smooth": -1.505,
+    "exact": -1
+   },
+   {
+    "id": "byte-primer",
+    "what": "the primer's byte index alone: r[i//8] as r[i>>3]",
+    "chars": 0,
+    "smooth": -0.302,
+    "exact": 0
+   },
+   {
+    "id": "byte-out",
+    "what": "the output's byte index alone: to_bytes(i//8) as to_bytes(i>>3)",
+    "chars": 0,
+    "smooth": -0.855,
+    "exact": 0
+   },
+   {
+    "id": "hist-double",
+    "what": "s+=s+h as s=2*s+h",
+    "chars": 1,
+    "smooth": 0.367,
+    "exact": 1
+   },
+   {
+    "id": "hist-double-b",
+    "what": "s+=s+h as s=s*2+h",
+    "chars": 1,
+    "smooth": 1.464,
+    "exact": 2
+   },
+   {
+    "id": "hist-shift",
+    "what": "s+=s+h as s=s<<1|h",
+    "chars": 2,
+    "smooth": 3.655,
+    "exact": 4
+   },
+   {
+    "id": "pos-lt",
+    "what": "if m>i//8 as if i//8<m",
+    "chars": 0,
+    "smooth": 1.821,
+    "exact": 2
+   },
+   {
+    "id": "pos-times",
+    "what": "if m>i//8 as if i<8*m (for integers i//8<m exactly when i<8*m)",
     "chars": -1,
-    "smooth": -3.126,
-    "exact": -3
+    "smooth": -0.875,
+    "exact": 0
+   },
+   {
+    "id": "pos-times-b",
+    "what": "if m>i//8 as if 8*m>i",
+    "chars": -1,
+    "smooth": -1.735,
+    "exact": -1
+   },
+   {
+    "id": "bit-shift",
+    "what": "r[i//8]>>7-x&1 as r[i//8]<<x>>7&1 (the byte shifted left first)",
+    "chars": 1,
+    "smooth": 1.845,
+    "exact": 2
    },
    {
     "id": "slot-cmp",
-    "what": "y=o>=p[0] as y=p[0]<=o",
+    "what": "h=n>=g[0] as h=g[0]<=n",
     "chars": 0,
-    "smooth": 0.12,
+    "smooth": -0.367,
     "exact": 0
    },
    {
     "id": "state-order",
-    "what": "...-p[0]*y as ...-y*p[0]",
+    "what": "...-g[0]*h as ...-h*g[0]",
     "chars": 0,
-    "smooth": 1.843,
+    "smooth": -0.685,
+    "exact": 0
+   },
+   {
+    "id": "key-swap",
+    "what": "the key (s&...,x) as (x,s&...)",
+    "chars": 0,
+    "smooth": -0.427,
+    "exact": 0
+   },
+   {
+    "id": "zero-pair",
+    "what": "the new counter pair [0,0] as [0]*2 (the setdefault's default)",
+    "chars": 0,
+    "smooth": -2.045,
+    "exact": -1
+   },
+   {
+    "id": "key-order",
+    "what": "8*q+x as x+8*q in the key",
+    "chars": 0,
+    "smooth": -0.359,
+    "exact": 0
+   },
+   {
+    "id": "key-mul",
+    "what": "8*q as q*8 in the key",
+    "chars": 0,
+    "smooth": 0.899,
+    "exact": 1
+   },
+   {
+    "id": "mask-tilde",
+    "what": "(1<<...)-1 as ~-(1<<...) in the key (an int, not the bit)",
+    "chars": 0,
+    "smooth": 0.331,
+    "exact": 1
+   },
+   {
+    "id": "check-order",
+    "what": "t=(x+t)*K as t=(t+x)*K",
+    "chars": 0,
+    "smooth": 1.143,
+    "exact": 2
+   },
+   {
+    "id": "selfdump-star",
+    "what": "the self-dump's list c.splitlines()+[c] as [*c.splitlines(),c]",
+    "chars": 1,
+    "smooth": 2.445,
+    "exact": 3
+   },
+   {
+    "id": "ok-swap",
+    "what": "t=s[-4:]==f(...) as t=f(...)==s[-4:]",
+    "chars": 0,
+    "smooth": 0.057,
+    "exact": 1
+   },
+   {
+    "id": "num-order",
+    "what": "i=32*i+... as i=i*32+...",
+    "chars": 0,
+    "smooth": -1.135,
+    "exact": -1
+   },
+   {
+    "id": "index",
+    "what": "m.find(j) as m.index(j) (the glyphs of a line that passed its check)",
+    "chars": 1,
+    "smooth": 3.04,
+    "exact": 3
+   },
+   {
+    "id": "assert-call-first",
+    "what": "assert'...'==f(0,...) as assert f(0,...)=='...'",
+    "chars": 1,
+    "smooth": 1.229,
     "exact": 2
    },
    {
     "id": "out-is-num",
-    "what": "the decoded reader bound to v (r=d(v,..) as v=d(v,..))",
+    "what": "the decoded reader bound to i (y:=d(i,..) as i:=d(i,..))",
     "chars": 0,
-    "smooth": 1.369,
+    "smooth": 1.231,
+    "exact": 2
+   },
+   {
+    "id": "head-PKA",
+    "what": "the head below d in the order PKA (P program, A alphabet, K check)",
+    "chars": 0,
+    "smooth": 0.157,
     "exact": 1
    },
    {
-    "id": "u1-merge",
-    "what": "item 13 (u=1 merged into the init and the history line), as a candidate",
-    "chars": 3,
-    "smooth": 2.948,
+    "id": "head-APK",
+    "what": "the head below d in the order APK (P program, A alphabet, K check)",
+    "chars": 0,
+    "smooth": 0.132,
+    "exact": 1
+   },
+   {
+    "id": "head-AKP",
+    "what": "the head below d in the order AKP (P program, A alphabet, K check)",
+    "chars": 0,
+    "smooth": 0.218,
+    "exact": 1
+   },
+   {
+    "id": "head-KPA",
+    "what": "the head below d in the order KPA (P program, A alphabet, K check)",
+    "chars": 0,
+    "smooth": -0.3,
+    "exact": 0
+   },
+   {
+    "id": "head-KAP",
+    "what": "the head below d in the order KAP (P program, A alphabet, K check)",
+    "chars": 0,
+    "smooth": -0.3,
+    "exact": 0
+   },
+   {
+    "id": "init-perm-0132",
+    "what": "m,s,u,i=... in the order (0, 1, 3, 2)",
+    "chars": 0,
+    "smooth": -0.459,
+    "exact": 0
+   },
+   {
+    "id": "init-perm-0213",
+    "what": "m,s,u,i=... in the order (0, 2, 1, 3)",
+    "chars": 0,
+    "smooth": 0.767,
+    "exact": 1
+   },
+   {
+    "id": "init-perm-0231",
+    "what": "m,s,u,i=... in the order (0, 2, 3, 1)",
+    "chars": 0,
+    "smooth": 0.724,
+    "exact": 1
+   },
+   {
+    "id": "init-perm-0312",
+    "what": "m,s,u,i=... in the order (0, 3, 1, 2)",
+    "chars": 0,
+    "smooth": -0.875,
+    "exact": 0
+   },
+   {
+    "id": "init-perm-0321",
+    "what": "m,s,u,i=... in the order (0, 3, 2, 1)",
+    "chars": 0,
+    "smooth": 0.023,
+    "exact": 0
+   },
+   {
+    "id": "init-perm-1023",
+    "what": "m,s,u,i=... in the order (1, 0, 2, 3)",
+    "chars": 0,
+    "smooth": 1.658,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-1032",
+    "what": "m,s,u,i=... in the order (1, 0, 3, 2)",
+    "chars": 0,
+    "smooth": 0.451,
+    "exact": 1
+   },
+   {
+    "id": "init-perm-1203",
+    "what": "m,s,u,i=... in the order (1, 2, 0, 3)",
+    "chars": 0,
+    "smooth": -0.54,
+    "exact": 0
+   },
+   {
+    "id": "init-perm-1230",
+    "what": "m,s,u,i=... in the order (1, 2, 3, 0)",
+    "chars": 0,
+    "smooth": 0.278,
+    "exact": 1
+   },
+   {
+    "id": "init-perm-1302",
+    "what": "m,s,u,i=... in the order (1, 3, 0, 2)",
+    "chars": 0,
+    "smooth": 1.924,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-1320",
+    "what": "m,s,u,i=... in the order (1, 3, 2, 0)",
+    "chars": 0,
+    "smooth": 1.409,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-2013",
+    "what": "m,s,u,i=... in the order (2, 0, 1, 3)",
+    "chars": 0,
+    "smooth": 1.982,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-2031",
+    "what": "m,s,u,i=... in the order (2, 0, 3, 1)",
+    "chars": 0,
+    "smooth": 1.8,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-2103",
+    "what": "m,s,u,i=... in the order (2, 1, 0, 3)",
+    "chars": 0,
+    "smooth": 2.647,
     "exact": 3
    },
    {
-    "id": "masks-merge",
-    "what": "the masks line merged into the init line",
+    "id": "init-perm-2130",
+    "what": "m,s,u,i=... in the order (2, 1, 3, 0)",
     "chars": 0,
-    "smooth": 1.431,
-    "exact": 1
-   },
-   {
-    "id": "alpha-check-order",
-    "what": "def k above the alphabet line (both stay above d)",
-    "chars": 0,
-    "smooth": 0.285,
-    "exact": 0
-   },
-   {
-    "id": "enum-paren-sum",
-    "what": "for(q,c)in as for q,c in (inside the weights)",
-    "chars": 0,
-    "smooth": 0.156,
-    "exact": 0
-   },
-   {
-    "id": "enum-paren-dump",
-    "what": "for(i,t)in as for i,t in (the self-dump)",
-    "chars": 0,
-    "smooth": -0.701,
-    "exact": -1
-   },
-   {
-    "id": "yc-list",
-    "what": "for y in(0,1) as for y in[0,1]",
-    "chars": 0,
-    "smooth": -1.428,
-    "exact": -1
-   },
-   {
-    "id": "boost-first",
-    "what": "c[y]<<q+(c[1-y]<1) as c[y]<<(c[1-y]<1)+q",
-    "chars": 1,
-    "smooth": 2.895,
+    "smooth": 3.161,
     "exact": 3
    },
    {
-    "id": "boost-gt",
-    "what": "(c[1-y]<1) as (1>c[1-y])",
+    "id": "init-perm-2301",
+    "what": "m,s,u,i=... in the order (2, 3, 0, 1)",
     "chars": 0,
-    "smooth": 0.916,
+    "smooth": 2.745,
+    "exact": 3
+   },
+   {
+    "id": "init-perm-2310",
+    "what": "m,s,u,i=... in the order (2, 3, 1, 0)",
+    "chars": 0,
+    "smooth": 3.161,
+    "exact": 3
+   },
+   {
+    "id": "init-perm-3012",
+    "what": "m,s,u,i=... in the order (3, 0, 1, 2)",
+    "chars": 0,
+    "smooth": 0.598,
     "exact": 1
    },
    {
-    "id": "min-order",
-    "what": "min(c,c//4+2) as min(c//4+2,c)",
+    "id": "init-perm-3021",
+    "what": "m,s,u,i=... in the order (3, 0, 2, 1)",
     "chars": 0,
-    "smooth": -0.449,
+    "smooth": 1.585,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-3102",
+    "what": "m,s,u,i=... in the order (3, 1, 0, 2)",
+    "chars": 0,
+    "smooth": 2.17,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-3120",
+    "what": "m,s,u,i=... in the order (3, 1, 2, 0)",
+    "chars": 0,
+    "smooth": 1.429,
+    "exact": 2
+   },
+   {
+    "id": "init-perm-3201",
+    "what": "m,s,u,i=... in the order (3, 2, 0, 1)",
+    "chars": 0,
+    "smooth": -0.04,
     "exact": 0
    },
    {
-    "id": "xor-y",
-    "what": "1-y as y^1 in the update",
+    "id": "init-perm-3210",
+    "what": "m,s,u,i=... in the order (3, 2, 1, 0)",
     "chars": 0,
-    "smooth": -0.336,
-    "exact": 0
-   },
-   {
-    "id": "xor-yc",
-    "what": "1-y as y^1 in the weights",
-    "chars": 0,
-    "smooth": -0.547,
-    "exact": 0
-   },
-   {
-    "id": "check-order",
-    "what": "n=(n+c)*K as n=(c+n)*K",
-    "chars": 0,
-    "smooth": -0.719,
-    "exact": -1
-   },
-   {
-    "id": "pos-gt",
-    "what": "if i<m as if m>i",
-    "chars": 0,
-    "smooth": -1.96,
-    "exact": -2
-   },
-   {
-    "id": "range-order",
-    "what": "range(m+n) as range(n+m)",
-    "chars": 0,
-    "smooth": 0.513,
+    "smooth": 0.972,
     "exact": 1
-   },
-   {
-    "id": "check-swap",
-    "what": "if k(...)==t[-4:] as if t[-4:]==k(...)",
-    "chars": 0,
-    "smooth": -1.724,
-    "exact": -1
-   },
-   {
-    "id": "assert-literal-first",
-    "what": "assert k(0,r)=='...' as assert'...'==k(0,r)",
-    "chars": -1,
-    "smooth": -1.332,
-    "exact": -1
-   },
-   {
-    "id": "line-inc-last",
-    "what": "n+=1 after the digit loop instead of before",
-    "chars": 0,
-    "smooth": 0.187,
-    "exact": 0
-   },
-   {
-    "id": "bit-shift",
-    "what": "r[i]>>7-j&1 as r[i]<<j>>7&1 (a byte shifted left first)",
-    "chars": 1,
-    "smooth": 2.078,
-    "exact": 2
-   },
-   {
-    "id": "init-perm-021",
-    "what": "m,t,h=... in the order (0, 2, 1)",
-    "chars": 0,
-    "smooth": -2.731,
-    "exact": -2
-   },
-   {
-    "id": "init-perm-102",
-    "what": "m,t,h=... in the order (1, 0, 2)",
-    "chars": 0,
-    "smooth": 1.993,
-    "exact": 2
-   },
-   {
-    "id": "init-perm-120",
-    "what": "m,t,h=... in the order (1, 2, 0)",
-    "chars": 0,
-    "smooth": 3.62,
-    "exact": 4
-   },
-   {
-    "id": "init-perm-201",
-    "what": "m,t,h=... in the order (2, 0, 1)",
-    "chars": 0,
-    "smooth": 1.416,
-    "exact": 1
-   },
-   {
-    "id": "init-perm-210",
-    "what": "m,t,h=... in the order (2, 1, 0)",
-    "chars": 0,
-    "smooth": 2.291,
-    "exact": 2
    },
    {
     "id": "alpha-perm-021",
-    "what": "q,n,v=... in the order (0, 2, 1)",
+    "what": "i,m,n=... in the order (0, 2, 1)",
     "chars": 0,
-    "smooth": -0.999,
-    "exact": -1
+    "smooth": 0.115,
+    "exact": 1
    },
    {
     "id": "alpha-perm-102",
-    "what": "q,n,v=... in the order (1, 0, 2)",
+    "what": "i,m,n=... in the order (1, 0, 2)",
     "chars": 0,
-    "smooth": -0.094,
-    "exact": 0
+    "smooth": 1.56,
+    "exact": 2
    },
    {
     "id": "alpha-perm-120",
-    "what": "q,n,v=... in the order (1, 2, 0)",
+    "what": "i,m,n=... in the order (1, 2, 0)",
     "chars": 0,
-    "smooth": 0.11,
-    "exact": 0
+    "smooth": 1.684,
+    "exact": 2
    },
    {
     "id": "alpha-perm-201",
-    "what": "q,n,v=... in the order (2, 0, 1)",
+    "what": "i,m,n=... in the order (2, 0, 1)",
     "chars": 0,
-    "smooth": -1.563,
-    "exact": -1
+    "smooth": 1.063,
+    "exact": 1
    },
    {
     "id": "alpha-perm-210",
-    "what": "q,n,v=... in the order (2, 1, 0)",
+    "what": "i,m,n=... in the order (2, 1, 0)",
     "chars": 0,
-    "smooth": -0.587,
-    "exact": 0
+    "smooth": 0.842,
+    "exact": 1
    }
   ],
   "greedy": [
    {
-    "id": "selfdump-counter",
+    "id": "zero-pair",
     "taken": true,
-    "gain": -13.921
+    "gain": -2.045
    },
    {
-    "id": "update-split-b",
+    "id": "pos-times-b",
     "taken": true,
-    "gain": -4.449
+    "gain": -1.733
    },
    {
-    "id": "update-split",
+    "id": "byte-shift",
+    "taken": true,
+    "gain": -0.028
+   },
+   {
+    "id": "orders-prefix",
+    "taken": true,
+    "gain": -1.243
+   },
+   {
+    "id": "num-order",
+    "taken": true,
+    "gain": -0.992
+   },
+   {
+    "id": "init-perm-0312",
+    "taken": true,
+    "gain": -0.838
+   },
+   {
+    "id": "pos-times",
     "taken": false,
     "why": "target rewritten by an earlier one"
    },
    {
-    "id": "sum-inline",
-    "taken": true,
-    "gain": -2.522
-   },
-   {
-    "id": "find",
-    "taken": true,
-    "gain": -3.131
-   },
-   {
-    "id": "init-perm-021",
-    "taken": true,
-    "gain": -2.972
-   },
-   {
-    "id": "pos-gt",
-    "taken": true,
-    "gain": -1.9
-   },
-   {
-    "id": "check-swap",
-    "taken": true,
-    "gain": -1.909
-   },
-   {
-    "id": "part-double",
-    "taken": true,
-    "gain": -0.285
-   },
-   {
-    "id": "alpha-perm-201",
-    "taken": true,
-    "gain": -1.297
-   },
-   {
-    "id": "yc-list",
-    "taken": true,
-    "gain": -1.29
-   },
-   {
-    "id": "assert-literal-first",
-    "taken": true,
-    "gain": -0.989
-   },
-   {
-    "id": "hist-mod",
-    "taken": true,
-    "gain": -1.073
-   },
-   {
-    "id": "alpha-perm-021",
+    "id": "byte-out",
     "taken": false,
     "why": "target rewritten by an earlier one"
    },
    {
-    "id": "check-order",
+    "id": "state-order",
     "taken": true,
-    "gain": -0.708
+    "gain": -0.728
    },
    {
-    "id": "enum-paren-dump",
+    "id": "orders-list-prefix",
+    "taken": false,
+    "gain": 0.469
+   },
+   {
+    "id": "init-perm-1203",
     "taken": false,
     "why": "target rewritten by an earlier one"
    },
    {
-    "id": "alpha-perm-210",
+    "id": "init-perm-0132",
     "taken": false,
     "why": "target rewritten by an earlier one"
    },
    {
-    "id": "xor-yc",
+    "id": "key-swap",
     "taken": true,
-    "gain": -0.411
+    "gain": -0.252
    },
    {
-    "id": "hist-minus",
+    "id": "slot-cmp",
+    "taken": true,
+    "gain": -0.359
+   },
+   {
+    "id": "key-order",
+    "taken": true,
+    "gain": -0.201
+   },
+   {
+    "id": "byte-primer",
     "taken": false,
     "why": "target rewritten by an earlier one"
    },
    {
-    "id": "min-order",
+    "id": "head-KAP",
     "taken": true,
-    "gain": -0.469
+    "gain": -0.365
    },
    {
-    "id": "xor-y",
+    "id": "head-KPA",
     "taken": false,
-    "gain": 1.306
+    "why": "target rewritten by an earlier one"
    },
    {
-    "id": "alpha-perm-102",
+    "id": "enum-paren",
+    "taken": true,
+    "gain": -0.147
+   },
+   {
+    "id": "init-perm-3201",
     "taken": false,
     "why": "target rewritten by an earlier one"
    }
   ],
-  "names": [
-   [
-    {
-     "move": "Prog a->s",
-     "gain": -2.066
-    },
-    {
-     "move": "Alpha q->m",
-     "gain": -1.96
-    },
-    {
-     "move": "Num v->k (swap with Check)",
-     "gain": -2.608
-    },
-    {
-     "move": "Check v->b",
-     "gain": -0.828
-    },
-    {
-     "move": "Seed n->t (swap with Text)",
-     "gain": -1.051
-    },
-    {
-     "move": "Text n->r",
-     "gain": -2.183
-    },
-    {
-     "move": "Byte c->x",
-     "gain": -5.588
-    },
-    {
-     "move": "Shift s->r",
-     "gain": -0.192
-    },
-    {
-     "move": "State x->j (swap with Bit)",
-     "gain": -1.6
-    },
-    {
-     "move": "Count n->p (swap with Weights)",
-     "gain": -2.101
-    },
-    {
-     "move": "Orders w->t",
-     "gain": -0.972
-    },
-    {
-     "move": "Masks z->h (swap with Hist)",
-     "gain": -0.289
-    },
-    {
-     "move": "Order q->s",
-     "gain": -2.417
-    },
-    {
-     "move": "Table t->u (swap with Part)",
-     "gain": -0.748
-    },
-    {
-     "move": "Hist z->s (swap with Sum)",
-     "gain": -1.077
-    },
-    {
-     "move": "Part t->k",
-     "gain": -0.617
-    },
-    {
-     "move": "Pairs g->n (swap with Weights)",
-     "gain": -0.922
-    },
-    {
-     "move": "Mask q->y",
-     "gain": -1.291
-    },
-    {
-     "move": "Sum z->h (swap with Masks)",
-     "gain": -2.569
-    },
-    {
-     "move": "Y y->h (swap with Sum)",
-     "gain": -0.058
-    },
-    {
-     "move": "Slot o->n (swap with Pairs)",
-     "gain": -1.473
-    },
-    {
-     "move": "Typed t->c (swap with Glyph)",
-     "gain": -2.323
-    },
-    {
-     "move": "Glyph t->i",
-     "gain": -0.218
-    },
-    {
-     "move": "Out r->y",
-     "gain": -1.495
-    }
-   ],
-   [
-    {
-     "move": "Prog s->c (swap with Typed)",
-     "gain": -2.341
-    },
-    {
-     "move": "Num k->i (swap with Glyph)",
-     "gain": -0.486
-    },
-    {
-     "move": "Check b->f",
-     "gain": -0.365
-    },
-    {
-     "move": "State j->y (swap with Sum)",
-     "gain": -0.361
-    },
-    {
-     "move": "Masks z->o (swap with Pairs)",
-     "gain": -0.225
-    },
-    {
-     "move": "Sum j->a",
-     "gain": -1.405
-    },
-    {
-     "move": "Glyph k->j",
-     "gain": -0.283
-    }
-   ],
-   [],
-   []
-  ],
-  "rewrite_repass": [
+  "fast": false,
+  "best_start": "frozen",
+  "restarts": [
    {
-    "move": "+num-order",
-    "gain": -0.919
+    "start": "frozen",
+    "final_smooth": 2680.126
+   },
+   {
+    "start": "seed lower-170370c98ab60c9c",
+    "final_smooth": 2684.895
+   },
+   {
+    "start": "seed lower-19960b15cf57ef23",
+    "final_smooth": 2683.171
+   },
+   {
+    "start": "seed lower-2c31c9821e89a586",
+    "final_smooth": 2686.654
+   },
+   {
+    "start": "seed lower-8d9dce7740b38287",
+    "final_smooth": 2682.175
+   },
+   {
+    "start": "seed lower-c1522803be0481d7",
+    "final_smooth": 2681.645
+   },
+   {
+    "start": "seed lower-cd58ead4b61f94f1",
+    "final_smooth": 2680.126
+   },
+   {
+    "start": "seed lower-ee75b663893b6940",
+    "final_smooth": 2680.126
+   },
+   {
+    "start": "seed upper-1ed3ad6543920856",
+    "final_smooth": 2681.891
+   },
+   {
+    "start": "seed upper-7e3a2ccd623e3fe7",
+    "final_smooth": 2683.323
+   },
+   {
+    "start": "seed upper-8d2c66a80fd20151",
+    "final_smooth": 2680.126
+   },
+   {
+    "start": "seed upper-a15f58053791341a",
+    "final_smooth": 2680.126
    }
-  ]
+  ],
+  "kicks": [
+   {
+    "kick": 0,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 1,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 2,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 3,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 4,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 5,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 6,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 7,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 8,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 9,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 10,
+    "final_smooth": 2680.126,
+    "kept": false
+   },
+   {
+    "kick": 11,
+    "final_smooth": 2680.126,
+    "kept": false
+   }
+  ],
+  "exact_choice": {
+   "priced": 32,
+   "chosen": {
+    "smooth": 2680.126,
+    "exact": 2684,
+    "xbits": 9083,
+    "glyphs": 1817,
+    "lines": 31
+   }
+  }
+ },
+ "inputs": {
+  "template": {
+   "path": "stage1/template.py",
+   "sha256": "c13e5f12ba2bee88e4745d539a6497ff5aee3f00cd2b8a0d41edad4dca965ce4"
+  },
+  "reader": {
+   "path": "r2reader/reader_lite_v1.py",
+   "sha256": "ba9570974de4717691f82778c67be4df84097219e679232273a9dbe741cbcd63"
+  },
+  "bundle": {
+   "path": "stage3/c.py",
+   "sha256": "d0a6f4af83a28762174409010663c30ef2ca52e136cec1b8fc6ff97154482cb3"
+  }
  }
 }

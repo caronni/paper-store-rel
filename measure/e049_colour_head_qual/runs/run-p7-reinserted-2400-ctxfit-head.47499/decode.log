@@ -1,0 +1,26 @@
+survey: WARNING: capture 9033edaa9156 voted no printed pitch (declared dpi forced (--dpi-force)); proceeding on the declared pitch 1/300 in
+snapshot: 2637 certificates written to scratch/e049-qual/run-p7-reinserted-2400-ctxfit-head.47499/facts.npz
+operator: signal 2, stopping at the next consistent point: in-flight jobs drain into the snapshot (a second ctrl-C abandons them)
+stop requested: draining 7 in-flight jobs
+format   c2-cmy8-r0775x0850x0700@52x36 · 52x36 tiles · 7 possible · streams C,M,Y · PROVISIONAL
+capture  1 ingested · 9033edaa9156… · regions 4 · support 7724161 cells · calibrated 3/3
+frontier queued 14196 [color 3 · fields.collect 1 · place 65 · refine.color 12 · tiles.local 3644 · tiles.planek 6542 · tiles.swim 3923 · tiles.uplift 6] · in flight 0 · workers 8
+work     jobs 55249 · cpu 12645.1s · certs by plugin [color:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · survey:0 · tiles.local:679 · tiles.retry:102 · tiles.scan:2410]
+tiles    UNKNOWN 5616 · ADDRESSED 3 · FLOOR 30 · ATTEMPTED 2392 · CERTIFIED 3191 [C 1272 · M 494 · Y 1425]
+close    open · K 3191/23058 · metadata rank 24/24 · equations 3191/48 · blocks 0/2
+fields   page 6 — C 0.43±1.73 M 0.43±1.73 Y 0.28±2.28 dots, support 98% · rev 3526 · passes 16 · worst M 0.31x
+planes   certified [C:1272 · M:494 · Y:1425]
+needs    open · block #1 short 10148 rows in 21/21 groups
+churn    color: 5.69 cpu-s/fire at price 21 · 35.0 fires/subject; fields: 11.8 cpu-s/fire at price 40 · 2.0 fires/subject; fields.collect: 88 cpu-s/fire at price 180 · 2.0 fires/subject; refine.color: 0.215 cpu-s/fire at price 200 · 6.4 fires/subject; survey: 11.1 cpu-s/fire at price 10 · 1.0 fires/subject; tiles.scan: 0.101 cpu-s/fire at price 22 · 3.0 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color           105    597.96      0      0      0
+fields            2     23.69      0      0      0
+fields.collect      2    176.04      0      0      0
+place          1817    223.27      0    886      8
+refine.color   5550   1192.54      0    710      0
+survey            1     11.05      0      0      0
+tiles.local    3563   4919.92    679      0      0
+tiles.retry   28397   3899.47    102      0      0
+tiles.scan    15812   1601.17   2410      0      0
+run dir: scratch/e049-qual/run-p7-reinserted-2400-ctxfit-head.47499
+NOT RECOVERED — status open, 3191 certificates

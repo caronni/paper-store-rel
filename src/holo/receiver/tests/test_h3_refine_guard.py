@@ -23,6 +23,7 @@ import numpy as np
 from holo.receiver import data
 from holo.receiver.plugins import color_refine, refine
 from holo.receiver.tests import _h3_facts, _h3_support
+from holo.receiver.tests import _h3_fixture_geometry as geo
 
 # a pose with a real rotation and a real pitch, so a walked-back
 # revision has something to lose in the recomposition
@@ -30,8 +31,6 @@ BASE_AFFINE = (7.0, 0.02, 60.0, -0.03, 7.05, 50.0)
 BASE_CELLS = np.stack(
     np.meshgrid(np.arange(8), np.arange(8), indexing="ij"),
     axis=-1).reshape(-1, 2)
-
-REFINEMENT_LANES = ("refine", "refine.color")
 
 # (label, one fine grid step, does the walk-back recompose bit-exactly)
 # — measured 2026-09-04 on this arithmetic: a pure translation does,
@@ -42,7 +41,8 @@ WALK_BACKS = ((0.0, refine.PHASE_FINE_STEP_CELLS, 0.0, True),
 
 
 def _pose():
-    return refine.local_segment(BASE_AFFINE, Fraction(1), BASE_CELLS)[0]
+    return refine.placement_segment(geo.affine_alone(BASE_AFFINE),
+                                    Fraction(1), BASE_CELLS)[0]
 
 
 def _native(pose) -> tuple[float, ...]:
@@ -50,8 +50,8 @@ def _native(pose) -> tuple[float, ...]:
 
 
 def _walked_back(dtheta_deg: float, du: float, dv: float):
-    there = refine.pose_candidate(_pose(), dtheta_deg, du, dv)
-    return refine.pose_candidate(there, -dtheta_deg, -du, -dv)
+    there = _pose().moved(dtheta_deg, du, dv)
+    return there.moved(-dtheta_deg, -du, -dv)
 
 
 def _spread(one: tuple[float, ...], other: tuple[float, ...]) -> float:
@@ -72,7 +72,7 @@ def test_the_pose_quantum_collapses_a_walked_back_fit_and_nothing_else():
     for dtheta, du, dv, exact in WALK_BACKS:
         label = "rotation" if dtheta else "translation"
         back = _native(_walked_back(dtheta, du, dv))
-        step = _native(refine.pose_candidate(_pose(), dtheta, du, dv))
+        step = _native(_pose().moved(dtheta, du, dv))
         residual, moved = _spread(base, back), _spread(base, step)
         checks.equal(f"{label} walk-back recomposes bit-exactly",
                      back == base, exact)
@@ -247,10 +247,3 @@ def test_no_certificate_is_lost_across_a_colour_refinement_adoption(
 def test_no_certificate_is_lost_across_a_k_refinement_adoption(
         decode_k_degraded_w1):
     _assert_no_certificate_is_lost(decode_k_degraded_w1, "refine")
-
-
-def test_the_lanes_the_tripwire_watches_are_the_scheduled_ones():
-    from holo.receiver import engine
-
-    names = {descriptor.name for descriptor in engine.DESCRIPTORS}
-    assert set(REFINEMENT_LANES) <= names

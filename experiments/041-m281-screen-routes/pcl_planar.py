@@ -45,6 +45,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -59,7 +60,7 @@ PAGE_DOTS_XY = (4960, 7016)
 ORIGIN_YX = (148, 176)
 FIELD_YX = (6720, 4608)
 A4_LOGICAL_LEFT_DOTS = 142
-GPCL6 = "/opt/homebrew/bin/gpcl6"
+GPCL6 = shutil.which("gpcl6") or "gpcl6"
 GPCL6_ARGS = ("-lPCL5C", "-dNOPAUSE", "-dBATCH", "-sDEVICE=ppmraw", "-r600")
 GPCL6_FONT = "NimbusMono-Regular"
 CID_DEVICE_CMY_DIRECT_BY_PLANE = bytes([1, 2, 1, 1, 1, 1])

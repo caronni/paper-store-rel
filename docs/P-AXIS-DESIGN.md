@@ -1,4 +1,4 @@
-# Furniture density axis (pXXX) — v0.3, re-based on main @ a63ef788 (2026-09-16)
+# Pilot density axis (pXXX) — v0.3, re-based on main @ a63ef788 (2026-09-16)
 
 MERGED to main at b635eb23 on 2026-09-20 (Germano's order); branch and
 worktree dropped; not pushed, not printed, nothing promoted.
@@ -13,7 +13,7 @@ REASONING-LOG. Merge is Germano's. NOT landed and not decided by the
 landing: §7's remaining obligations (itemised there), the value case of
 §3, the workplan of §5, and every ruling of §6 but R1, R4, R13 and R14.
 Nothing is promoted, and no `p` but 120 has been printed or qualified
-on paper.
+on paper. [2026-10-30: the first p300 row on paper, K, c2-k-r0547-p300@20x20, one hand-cut sheet closed from two views, and the first p200 row, cmy, c2-cmy-r0547-p200@20x20, one hand-cut sheet of strips and one-tile chips closed from three views — experiments/048-fine-k-cuts-p300.md; both still unqualified, not promoted]
 
 RE-BASE BANNER. v0.2 was written against 2d56e5a. Since then (185
 commits): the v1 receiver (src/holo/receive) and holo2 were DELETED
@@ -54,7 +54,7 @@ harness behind every fragment number is lost. What survives, all
 measurable without toner: the K axis (already emits and decodes,
 zero code), page-field Y-anchor supply ×10 (a benefit on an OPEN
 page-field item, unclaimed in v0.2), and p as the only built-in way
-to reach a rate BELOW the ladder's bottom rung. **Ship the patch +
+to reach a rate BELOW the rung ladder's bottom rung. **Ship the patch +
 the K sim ladder + the pre-registered record, then stop and rule.**
 
 ## 1. The patch (verified 2026-09-16 by runtime composition)
@@ -152,7 +152,7 @@ worktree; merging is Germano's.
   (healthy Y) — under dead Y the dust leg reads at 1/3 error at every
   p and the benefit INVERTS. Hence R7 (per-channel dust in that one
   function) is a PRECONDITION of any colour benefit, not an option.
-  And the wall is narrower than v0.2 said: the page-field's furniture
+  And the wall is narrower than v0.2 said: the page-field's pilot
   template already reads dust per plane; only the pose/cold luma
   reference still collapses it — a one-function A/B, not a P2 arm.
 - **Calibration unit**: measured nulls on healthy sheets (receiver
@@ -164,7 +164,7 @@ worktree; merging is Germano's.
   (p244), 132-134 (p300); the page field's Y evidence IS the dust,
   and sheet H's Y sits at 0.122 vs the 0.12 bar — an open item p
   bears on directly, measurable in sim.
-- **Rate below the ladder** — the claim that got STRONGER: shortening
+- **Rate below the rung ladder** — the claim that got STRONGER: shortening
   by p is the only built-in way to an effective rate under the bottom
   rung without minting codes (r0550: 0.525 → 0.503 at p300). It is
   plane-UNIFORM, so it serves a uniformly-marginal page (K; a future
@@ -180,7 +180,7 @@ worktree; merging is Germano's.
   claim is re-priced under that standard (and is i.i.d.-only).
 - **Column groups**: Z is NON-MONOTONE in p; p244 collapses
   r0700x0700x0547 from 17 groups to 4 (zero-tail waste up an order
-  of magnitude). Of v0.2's three rungs only **p172** keeps the ruled
+  of magnitude). Of v0.2's three site counts only **p172** keeps the ruled
   triplets near their ruled waste; p244/p300 are dominated. p ×
   uneven-triplet works by construction under the same patch (verified
   3,796 cells); owed: one EMIT_GOLDENS row per (ruled triplet × p)
@@ -202,13 +202,13 @@ worktree; merging is Germano's.
 Cost p120→p300 = **56.25% of one rung step, rung-independent** (180
 of 320 user bits; 65,813 of 117,000 sheet bytes); in per-cell
 effective rate it is 28.0% (r0550) → 18.5% (r0700) → 9.0% (r0850).
-Candidate rungs at r0550: p172 −2.49%, p244 −5.94%, p300 −8.62%.
+Candidate site counts at r0550: p172 −2.49%, p244 −5.94%, p300 −8.62%.
 Constructibility: cmy8 r0550 p∈[101,2206] contiguous; p100 refused.
 Degeneracy is measurable only at p101–102 (a plane's dust carries
 zero ink); above that the p101–119 band is a quota-charter question,
-and p110 prices HIGHER than p120. Pooled furniture error e(p) =
+and p110 prices HIGHER than p120. Pooled pilot error e(p) =
 (1/3)·n_dust/p under dead Y: 0.056 (p120), 0.081 (p132), 0.200
-(p250), 0.222 (p300) — the AUDIT/GATE bars (pose.py:65 AUDIT_GOOD,
+(p250), 0.222 (p300) — the AUDIT/GATE bars (pose.py:68 AUDIT_GOOD,
 place.py:25-26 GATE_SEARCH_TRUE/GATE_RIVAL_DECOY) are violated
 directly at p≥250; BER_ENVELOPE (place.py:33) is not a bar but the
 assumed error inside the support-floor formula — it is FALSIFIED
@@ -241,7 +241,7 @@ floors, the 32²/96² calibration unit, the +0.7 pp threshold.
 **P0 — price, refuse, pre-register (no code; 1 day).** The rate
 statement WITH the close-floor column vs e035; the constant census
 re-derived on the page-field tree (rate-type vs count-type, and the
-count split by what it counts: word sites p-invariant, furniture
+count split by what it counts: word sites p-invariant, pilots
 ∝ p, payload ∝ 4096−p; incl. field_tiers ANCHOR_MIN_SITES /
 ANCHOR_MIN_PER_CLASS, fields.py MIN_DELTA_DOTS, CERTIFIED_RADIUS_CELLS,
 analyzer/calibrate.py:82); the Z-vs-p table; the NON-CLAIM paragraph
@@ -284,7 +284,7 @@ R9 Scope = src/holo/gen + src/holo/receiver; p × uneven triplets IN
    by construction, goldens owed; analyzer prose refresh only (its
    code is p-generic; seam 5 unaffected by the one-line form).
 R11 K independently — now the ONLY print candidate. (Yes.)
-R12 Quota-ize the large dust draw now that a rung above the floor is
+R12 Quota-ize the large dust draw now that a site count p above the floor is
    proposed, or defer explicitly.
 R13 NEW: p-axis lands before the pilots dedupe. (Yes.)
 R14 NEW: colour p is AltaLink-only; the trigger measurement is a

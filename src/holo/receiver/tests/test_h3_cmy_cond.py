@@ -39,7 +39,7 @@ log-likelihood ratios.  `G13_ROWS` and `G13_ALPHA` are that instrument's
 pick, made on its own seeds before this test ran (provenance at the
 constants); the analyzer's A5 reads the same constants from here.
 
-LEDGER 2026-10-12 (A6), records, not tests.  The (R*, alpha*) table came
+PIN LEDGER 2026-10-12 (A6), records, not tests.  The (R*, alpha*) table came
 out of cond_gate's three stages on machine 1 (RESULTS-2026-10-12-cond.md):
 hi given lo `c2-cmy-r0700x0547@10x10` at alpha 1.875, lo given hi
 `c2-cmy-r0547x0625@10x10` at 2.0 -- the windows about 1/8 in alpha wide,
@@ -53,7 +53,16 @@ and never reached the CRC; the sibling with 10 % flipped minted one
 certificate, the true bits (B1 lo given hi tile 12, 420 of 3,976 bits
 flipped) -- the plan's "certify nothing" for that arm does not hold, and
 no negative arm minted a wrong certificate.  The G13 parameters ran 14 to
-15 s each at -n 8 in their own xdist groups (17 s for the module).  The
+15 s each at -n 8 in their own xdist groups (17 s for the module).
+2026-11-24, the whole-lane review: under `--dist loadscope` the xdist_group
+marks were inert, and the four ids ran in series on one worker, 19.77,
+18.49, 14.99 and 14.72 s (70.11 s for the module, the slow lane's longest
+scope).  The test is now one class per shape (`TestG13B1`,
+`TestG13B14`), the order parametrized, each class its own loadscope
+scope; the marks are gone and every pin is unchanged.  A tile costs up
+to five `attempt_tile` calls (the sibling's plain scan, BICM, the
+conditioned attempt, and on a tile that needs its sibling the two
+negative arms); the wall saving waits on the next measured slow lane.  The
 cmy e2e records on a fresh cache, the first lane after A6: `cmy-w8`
 VERIFIED, 56 certificates, all `tiles/scan`, `tiles.cond` never born;
 `cmy-offset-w8` VERIFIED, 50 certificates (4 `tiles/scan`, 46
@@ -66,7 +75,7 @@ pop, engine.py:627-634, as the retries are -- the A6 refuter's probe);
 768-800 of 840 with a field, one stream certified beside a failed sibling
 is the case the row is for.
 
-LEDGER 2026-10-12 (the cmy implementation review, F2).  The row's
+PIN LEDGER 2026-10-12 (the cmy implementation review, F2).  The row's
 baseline was the retry's -- an ordinary verdict `failed` -- so a
 below-floor read never conditioned, though a zero marginal can be
 decisive given the sibling (the review's probe: joint scores separating
@@ -77,7 +86,7 @@ most once per generation as before; the retry keeps `failed` alone, and
 the conditioned attempt floors the CONDITIONAL LLRs
 (`tiles._attempt_stream` counts supported cells on
 `stream_llrs(..., sibling)`).  On paper it buys latency, not yield (the
-lead's count over machine 4 runs' events): sheet A, 140 tile-streams read
+lead's count over the machine 4 runs' events): sheet A, 140 tile-streams read
 below the floor after their sibling certified, 139 certified later by
 other rows, one never (tile (19, 0) hi); sheet B, 91, all certified later.
 """
@@ -340,6 +349,9 @@ def test_cond_is_priced_as_the_scan_of_its_lane():
         assert (cond.cost(store, cond_union, "payload", attempts, 0)
                 == tiles_sched.UNION_DESCRIPTOR.cost(
                     store, union_subject, "payload", attempts, 0))
+
+
+def test_cond_s_one_attempt_runs_at_the_retry_s_bp_budget():
     assert tiles.max_iters_for(tiles.STAGE_COND150) \
         == tiles.RETRY_BP_MAX_ITERS
 
@@ -681,13 +693,7 @@ def _g13_run(shape: str, order: str
     return deviations, {arm: tuple(tally) for arm, tally in negatives.items()}
 
 
-@pytest.mark.parametrize("shape, order", [
-    pytest.param(shape, order, id=f"{shape}-{order.replace('|', '-given-')}",
-                 marks=pytest.mark.xdist_group(
-                     f"g13-{shape}-{order.replace('|', '-given-')}"))
-    for shape in SHAPES for order in ORDERS])
-def test_g13_the_conditioned_attempt_certifies_where_bicm_fails(shape,
-                                                                 order):
+def _g13_gate(shape: str, order: str) -> None:
     """G13 (CMY-DESIGN §11, R19): per seed the outcome is fixed by the
     stimulus.  No arm mints a certificate that is not the generator's
     bits, the negative arms included; on every tile that needs its
@@ -697,9 +703,10 @@ def test_g13_the_conditioned_attempt_certifies_where_bicm_fails(shape,
     with each negative arm's certificates and CRC exposure beside it.
     The flipped arm is pinned, not asserted empty: a sibling 90 % right
     still carries most of the conditioning, and on these seeds it once
-    reaches the true bits (the ledger).  Each parameter is its own xdist
-    group: 32 tiles of up to five decodes, most failing at 150
-    iterations, are the slow lane's longest chain on one worker."""
+    reaches the true bits (the ledger).  One class per shape: 32 tiles
+    of up to five `attempt_tile` calls, most failing at 150 iterations,
+    and a class is its own scope under `--dist loadscope`, so the two
+    shapes can run on two workers."""
     _h3_support.skip_unless_slow_lane(
         "G13's 32 conditioned tiles per shape and order")
     deviations, negatives = _g13_run(shape, order)
@@ -709,3 +716,24 @@ def test_g13_the_conditioned_attempt_certifies_where_bicm_fails(shape,
         f"G13 {shape} {order}: tiles off {NEEDS_THE_SIBLING}, per negative "
         f"arm (certificates, CRC consults, CRC refusals)",
         (deviations, negatives), G13_PINNED[(shape, order)])
+
+
+G13_ORDER_IDS = [order.replace("|", "-given-") for order in ORDERS]
+
+
+class TestG13B1:
+    """G13 on the e043c B1 confusion, both orders (`_g13_gate`)."""
+
+    @pytest.mark.parametrize("order", ORDERS, ids=G13_ORDER_IDS)
+    def test_g13_the_conditioned_attempt_certifies_where_bicm_fails(
+            self, order: str) -> None:
+        _g13_gate("B1", order)
+
+
+class TestG13B14:
+    """G13 on the e043c B14 confusion, both orders (`_g13_gate`)."""
+
+    @pytest.mark.parametrize("order", ORDERS, ids=G13_ORDER_IDS)
+    def test_g13_the_conditioned_attempt_certifies_where_bicm_fails(
+            self, order: str) -> None:
+        _g13_gate("B14", order)

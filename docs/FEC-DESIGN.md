@@ -71,6 +71,11 @@ experiment 013 for the first time.
   uniform degree-3 waterfalls ~0.037 < the needed ~0.043. As-built DE
   threshold ≈ 0.046 at r0700. Golden-anchored (per-rate H edge-array
   sha256 + codeword vectors) in tests/test_ldpc.py — bump-don't-edit.
+  (2026-11-02: src/paperholo/ldpc_pure.py restates the draw without
+  numpy or hashlib — own RFC 7693 BLAKE2b and Philox-4x64-10, construction
+  path imports nothing — and rewrites the six JSON files of
+  src/holo/core/ldpc/data byte for byte; ldpc.py stays normative, no
+  golden moved; tests/test_ldpc_pure.py, paperholo lane.)
 - CRC-32 (zlib) over the tile payload, MSB-first packing, big-endian
   trailer, inside the info bits.
 - Payload stream = tiles' non-shortened codeword bits, slot raster order,

@@ -28,15 +28,16 @@ from ..descriptor import (
 )
 from ..format import keystream, pilots
 from ..format.identity import Family, FormatRow, SiteGeometry
+from ..lib import aperture, page_map
 from ..lib import pava
+from ..lib.aperture import APERTURE_CELLS
 from ..lib.decimate import luma_f32, plane_mean_luma_f32
 from ..lib.geometry import (
     TILE_CELLS,
-    compose_from_native,
-    rotated_points,
     site_parity,
 )
 from ..lib.owners import freeze_page_owners
+from ..lib.page_map import CellFrame
 from ..lib.pava import (
     CAL_MIN_HELDOUT,
     CAL_MIN_PER_CLASS,
@@ -51,11 +52,10 @@ from ..lib.pava import (
     probability_logloss,
 )
 
-#: Box-prefilter width in cell pitches, ~1/sqrt(2): the rotation
-#: compromise that keeps an axis-aligned kernel inside one printed cell
-#: even at 45 deg (docs/RECEIVE-DESIGN-EVIDENCE.md:130, from e022).
-#: Halo and aperture take the REGION-pooled pitch, never a window's own.
-APERTURE_CELLS: float = 0.7
+#: The aperture's width in cells is `lib/aperture.APERTURE_CELLS`,
+#: imported above by name for the importers of
+#: `calibrate.APERTURE_CELLS`.  Halo and aperture take the REGION-pooled
+#: pitch, never a window's own.
 SCORE_SPREAD_FLOOR: float = 1e-6
 PLANE_TAG_K: str = "K"
 
@@ -79,12 +79,17 @@ class SiteLookup:
     index: np.ndarray
 
 
+#: A filtered crop and what reading it needs: its origin, the filtered
+#: pixels, the fill a read beyond them takes, and the width in pixels
+#: they were filtered at, which places the crop's samples
+#: (`lib/aperture`).
 @dataclass(frozen=True)
 class WindowCrop:
     y0: int
     x0: int
     filtered: np.ndarray
     fill: float
+    aperture_px: int
 
 
 @dataclass(frozen=True)
@@ -160,34 +165,62 @@ def region_pitch_px(pitch_values: Sequence[float]) -> float:
 
 def window_page_cells(placement: Placement, window_shape_yx: tuple[int, int],
                       page_shape_yx: tuple[int, int]) -> np.ndarray:
-    local = np.asarray(placement.local_cells_yx, np.int64)
-    mapped = rotated_points(local, window_shape_yx, placement.rot_k)
-    mapped = mapped + np.asarray(placement.page_origin_yx, np.int64)
-    height, width = page_shape_yx
-    inside = ((mapped[:, 0] >= 0) & (mapped[:, 0] < height)
-              & (mapped[:, 1] >= 0) & (mapped[:, 1] < width))
-    return mapped[inside]
+    frame = CellFrame.window_cells(placement.rot_k, window_shape_yx,
+                                   placement.page_origin_yx)
+    page_cells, _local = frame.on_page(placement.local_cells_yx,
+                                       page_shape_yx)
+    return page_cells
 
 
 def scan_points_yx(native_affine: tuple[float, ...], frame: Fraction,
                    page_cells_yx: np.ndarray,
                    offsets_px: np.ndarray | None = None) -> np.ndarray:
-    terms = compose_from_native(tuple(native_affine), frame)
-    matrix = np.asarray(terms, np.float64).reshape(2, 3)
-    cells = np.asarray(page_cells_yx, np.float64) + 0.5
-    points: np.ndarray = cells @ matrix[:, :2].T + matrix[:, 2]
-    if offsets_px is not None:
-        points = points + np.asarray(offsets_px, np.float64)
-    return points
+    """K's sample points: page cells to level pixels, through the mapping.
+
+    `frame` is the scale of the level (native px per level px).  The pose
+    is the one `page_map.from_native` gives for page cells, with the half
+    cell in its origin, and the points are `page_map.to_pixels` on it;
+    `offsets_px` is its `shift_px`, in level pixels, added to the finished
+    points.  The pose is rebuilt on every call
+    (src/holo/receiver/docs/MAPPING-PLAN.md, step 6).
+    """
+    pose = page_map.from_native(tuple(native_affine), frame,
+                                CellFrame.page_cells((0, 0)))
+    return page_map.to_pixels(pose, np.asarray(page_cells_yx, np.float64),
+                              shift_px=offsets_px)
+
+
+def placement_points_yx(placement: Placement, frame: Fraction,
+                        page_cells_yx: np.ndarray,
+                        offsets_px: np.ndarray | None = None) -> np.ndarray:
+    """K's sample points of a placement: page cells to level pixels,
+    through the mapping.
+
+    `frame` is the scale of the level (native px per level px).  The pose
+    is the one `page_map.pose_for` gives for page cells from the placement
+    (its native affine and its terms), with the half cell in its origin,
+    and the points are `page_map.to_pixels` on it; `offsets_px` is its
+    `shift_px`, in level pixels, added to the finished points.  The pose
+    is rebuilt on every call (src/holo/receiver/docs/MAPPING-PLAN.md,
+    step 6).  The K evidence read, the crop of K's refinement and the
+    analyzer's footprint read come here.
+    """
+    pose = page_map.pose_for(placement, CellFrame.page_cells((0, 0)), frame)
+    return page_map.to_pixels(pose, np.asarray(page_cells_yx, np.float64),
+                              shift_px=offsets_px)
 
 
 #: A point off the raster means a MIS-POSED window, so the window
 #: refuses and emits no evidence.  Clamping instead would read an edge
 #: pixel as if it were the cell and hand a bad pose calibrated
-#: evidence (09-detect-calibrate-k.md:68-71).
+#: evidence (09-detect-calibrate-k.md:68-71).  "Off the raster" is off
+#: the FILTERED raster the read looks up: the sample points become
+#: lookup coordinates at the read aperture of `pitch_px` first, as in
+#: every read primitive below, and those must lie in `[0, n - 1]`.
 def points_inside_raster(points_yx: np.ndarray,
-                         raster_shape_yx: tuple[int, int]) -> bool:
-    points = np.asarray(points_yx, np.float64)
+                         raster_shape_yx: tuple[int, int],
+                         pitch_px: float) -> bool:
+    points = aperture.lookup_yx(points_yx, _aperture_px(pitch_px))
     if not points.size:
         return True
     return not bool(np.any(points[:, 0] < 0.0) or np.any(points[:, 1] < 0.0)
@@ -212,7 +245,7 @@ def crop_luma(planes: Sequence[np.ndarray], y0: int, y1: int, x0: int,
 #: median that wanders inside one pair re-reads nothing (2026-10-03).
 def sampling_pair(pitch_px: float) -> tuple[int, int]:
     return (int(np.ceil(APERTURE_CELLS * pitch_px)) + 2,
-            max(1, int(round(APERTURE_CELLS * pitch_px))))
+            aperture.width_px(pitch_px))
 
 
 def _crop_bounds(points: np.ndarray, raster_shape_yx: tuple[int, int],
@@ -229,15 +262,23 @@ def _aperture_px(pitch_px: float) -> int:
     return sampling_pair(pitch_px)[1]
 
 
+#: THE READ PRIMITIVES TAKE SAMPLE POINTS (level pixels by centre, the
+#: mapping's) and turn them into the filtered crop's lookup coordinates
+#: themselves, once, first thing, at the width they filter at
+#: (`aperture.lookup_yx`).  Crop bounds, lattice indices and the bilinear
+#: read are then the filtered crop's own index arithmetic, and
+#: `_filtered_lattice`'s offsets are `uniform_filter`'s own.  A test of
+#: the points against the raster (`points_inside_raster`) is the
+#: caller's; it takes the same sample points and makes the same lookup.
 def window_crop(planes: Sequence[np.ndarray], points_yx: np.ndarray,
                 raster_shape_yx: tuple[int, int],
                 pitch_px: float) -> WindowCrop:
-    points = np.asarray(points_yx, np.float64)
+    size = _aperture_px(pitch_px)
+    points = aperture.lookup_yx(points_yx, size)
     y0, x0, y1, x1 = _crop_bounds(points, raster_shape_yx, pitch_px)
     raw = crop_luma(planes, y0, y1, x0, x1)
-    filtered = ndimage.uniform_filter(raw, size=_aperture_px(pitch_px),
-                                      mode="nearest")
-    return WindowCrop(y0, x0, filtered, float(np.median(raw)))
+    filtered = ndimage.uniform_filter(raw, size=size, mode="nearest")
+    return WindowCrop(y0, x0, filtered, float(np.median(raw)), size)
 
 
 def _lattice_indices(coords: np.ndarray, length: int) -> np.ndarray:
@@ -260,10 +301,10 @@ def _filtered_lattice(raw: np.ndarray, size: int, rows: np.ndarray,
 def sampled_window_means(planes: Sequence[np.ndarray], points_yx: np.ndarray,
                          raster_shape_yx: tuple[int, int],
                          pitch_px: float) -> np.ndarray:
-    points = np.asarray(points_yx, np.float64)
+    size = _aperture_px(pitch_px)
+    points = aperture.lookup_yx(points_yx, size)
     y0, x0, y1, x1 = _crop_bounds(points, raster_shape_yx, pitch_px)
     raw = crop_luma(planes, y0, y1, x0, x1)
-    size = _aperture_px(pitch_px)
     local = points - np.asarray((y0, x0), np.float64)
     rows = _lattice_indices(local[:, 0], raw.shape[0])
     cols = _lattice_indices(local[:, 1], raw.shape[1])
@@ -272,12 +313,16 @@ def sampled_window_means(planes: Sequence[np.ndarray], points_yx: np.ndarray,
     else:
         filtered = np.zeros(raw.shape, np.float32)
         filtered[np.ix_(rows, cols)] = _filtered_lattice(raw, size, rows, cols)
-    return sample_points(WindowCrop(y0, x0, filtered, 0.0), points)
+    return _read_crop(WindowCrop(y0, x0, filtered, 0.0, size), points)
 
 
 def sample_points(crop: WindowCrop, points_yx: np.ndarray) -> np.ndarray:
-    points = np.asarray(points_yx, np.float64)
-    local = points - np.asarray((crop.y0, crop.x0), np.float64)
+    return _read_crop(crop, aperture.lookup_yx(points_yx, crop.aperture_px))
+
+
+def _read_crop(crop: WindowCrop, lookup_points: np.ndarray) -> np.ndarray:
+    """The bilinear read of a filtered crop at its lookup coordinates."""
+    local = lookup_points - np.asarray((crop.y0, crop.x0), np.float64)
     means = ndimage.map_coordinates(
         crop.filtered, local.T, order=1, cval=crop.fill)
     return np.asarray(means, np.float32)
@@ -404,10 +449,9 @@ def _sample_and_fit(planes: Sequence[np.ndarray], placement: Placement,
                     lookup: SiteLookup, pitch_px: float, frame: Fraction,
                     offsets_px: np.ndarray | None,
                     reference_values: np.ndarray | None) -> WindowEvidence:
-    points = scan_points_yx(placement.native_affine, frame, page_cells_yx,
-                            offsets_px)
+    points = placement_points_yx(placement, frame, page_cells_yx, offsets_px)
     raster_shape_yx = (int(planes[0].shape[0]), int(planes[0].shape[1]))
-    if not points_inside_raster(points, raster_shape_yx):
+    if not points_inside_raster(points, raster_shape_yx, pitch_px):
         return _refused_outside(placement)
     scores = window_scores(sampled_window_means(planes, points,
                                                 raster_shape_yx, pitch_px))

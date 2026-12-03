@@ -71,7 +71,7 @@ misaligned (§6.6).
    (v1 → v2), not a hotfix. PERIOD stays 60 across all modes; BLOCK becomes
    the robustness knob (B ∈ {6, 5, 4} → 2.78 / 4.0 / 6.25%).
 2. **Pilot cells are whole known cells** (all planes specified at the site),
-   overlaid into the payload lattice by the composer; they displace payload
+   overlaid into the payload lattice by the composer; they displace data
    cells one-for-one.
 3. **Plane assignment:** K pilots in K fields; co-located all-plane known
    cells in CMY fields; an optional C-on-white rail for the BW path
@@ -654,7 +654,7 @@ regeneration, sha-gated like every stimulus. All randomness via
    furniture-over-pilot: the site is skipped and its word bit becomes a
    known erasure at decode (within the 2e+f ≤ 30 budget; the composer
    asserts ≤ 10% of any tile's word is masked).
-2. **Payload cell enumeration**: lattice minus furniture, fixed raster
+2. **Data cell enumeration**: lattice minus furniture, fixed raster
    order → the payload-bit ↔ cell bijection is deterministic and public
    (the decoder re-derives it from the same spec).
    `payload_capacity_bits = n_payload_cells × bits_per_cell(constellation)`.
@@ -672,7 +672,7 @@ FormatDescriptor fields (LAYERS §0) — layout_version, seed_label, planes,
 emission_path per region class, constellation_id + params, pilot_layout_id
 (`p60b6.v2`), strip_layout_id or null, training_furniture, tile_geom_cells,
 scrambler convention — plus: page index, ps sha256, capacity accounting
-block (cells total / pilots / strips / bands / header / net payload cells /
+block (cells total / pilots / strips / bands / header / net data cells /
 net bits), per-region inventory (band table, e006 idiom), and the generator
 version. The manifest is bench convenience; the PRINTED page must remain
 self-sufficient (window code + header strip), per the no-side-channel rule.
@@ -912,6 +912,48 @@ pilot-tile placement geometry, and correlation placement separates true
 from every decoy by ≥0.20 (floor = the window code's own distance
 spectrum, sampled min 32/100; true min 27 (2026-07-29 exhaustive correction: TRUE min = 27, mult 3; 32 was a 400-pair sample — see the 014.4 correction)). F13 build GREEN.
 
+**e048 (2026-10-30), c2 r0547 p300, hand-cut strips, two 2400-dpi views, holo3:**
+MEASURED on one K sheet (c2-k-r0547-p300@20x20, 400 tiles, 184 needed),
+82 pieces. Word self-addressing from 5.7 mm width (one tile = 5.42 mm at
+c2): every piece that began with a decoded word was ≥ 5.7 mm wide (23 of
+123 placements). Cold placement (route "correlation", the receiver's cold
+tier) down to 2.6 mm (narrowest placed cold-first 2.58 × 21.3 mm). 2–3 mm
+is pose-dependent: of 6 pieces 1 placed in both views, 4 in one, 1 in
+neither. 1.8 mm never (the one P-5 sliver, 1.8 × 27 mm). Per width
+(placed both / one view / neither): <2 mm 0/0/1; 2–3 mm 1/4/1; 3–3.5 mm
+2/1/0; 3.5–4.5 mm 23/1/0; 4.5–6 mm 28/0/0; >6 mm 20/0/0. Of 264 tiles with
+any support (136 never reached the glass), 173 / 185 / 219 certified from
+one view / two views at the close / two views `--complete`. The page
+closed from two views of the same pieces (25 `tiles.union` certificates)
+where one view fell 11 symbols short. The v1 c3 line below ("P-4 cross-cut
+strips, 4 mm < one 7.62 mm tile) can NEVER self-address", Key mechanics)
+stands for words; at c2 p300 such strips
+placed cold. Hand cuts, one sheet, one row, unqualified
+(experiments/048-fine-k-cuts-p300.md §048.4–5).
+
+**e048 sheet D (2026-10-30), c2 r0547 p200 cmy, hand-cut into nine strips and 124 one-tile chips, four RGB views (1200, 2400, 2400, 4800), holo3:**
+MEASURED on one cmy sheet (c2-cmy-r0547-p200@20x20, 400 tiles, 384 of 800
+tile-streams needed), a third of it kept off the glass. No word on any
+separated piece: a word needs ≥ 90 of a tile's 100 pilot sites in one
+slot, a one-tile chip (median 4.2 × 7.0 mm, 28 mm²; the tile 5.42 mm,
+29.4 mm²) shows at most 78, a separated strip 89; 197 of 199 placements
+began cold (route "correlation"), the 5 word poses all on the block of
+abutting strips. Below the word rung the axis is area, not width (AUC 0.74
+against 0.65): no chip under 15 mm² placed in any view, 0.31 at 15–20 mm²,
+0.69 at 25–30, 0.84 at 30–40; the chips (median 28 mm², about one tile's
+area) placed 50 / 52 / 61 / 48 % per view, the same chip accepted in one
+view and refused in another. Strips 3.1–5.3 mm wide always placed. No view
+run alone closed (245, 352, 368 of 384; the 4800 never ran alone); three
+views 423, four 451; 80–85 % of the tile-streams on the glass certified;
+the tiles reached by chips alone gave 129 of the 423 certificates (30 %):
+86 in one view's scan pass (73 stitched from two to six chips, 13 from
+one), 23 from the union of views, 20 from the other tiers. The v1 line
+"can NEVER self-address" holds here for every separated piece, one-tile
+chips and sub-tile-wide strips alike; they place cold (one view alone, D3,
+reached 352 with no word) and carry certificates, and the strips alone
+(320 streams) could not have closed. Hand cuts, one sheet, one row, cmy,
+unqualified (experiments/048-fine-k-cuts-p300.md §048.10–§048.14).
+
 Key mechanics: the jigsaw is solved in **cell-coordinate space** (absolute
 addresses), never shape space; pieces need not touch. Below one tile, the
 pipeline inverts: lattice lock → content/pilot-correlation placement →
@@ -1017,7 +1059,7 @@ extrapolates to ≈3 mm (35-site class ~3σ, ESTIMATE); **the remaining
 unknown is the piece-local lattice lock** (all 014.4 bits inherited
 enclosing-lock geometry; a real isolated 6 mm piece must lock pitch/
 rotation on ~71 cells alone — first sim item of the F13 build).
-Payload cells cannot place a piece into unknown regions but
+Data cells cannot place a piece into unknown regions but
 **fast-reject redundant pieces** (match against F9 `known_cell_values`
 where the piece overlaps certified area — triage, not placement).
 
@@ -1490,7 +1532,7 @@ big word-path pieces newly pay one anchor search. Per-piece wall time
 AND re-anchor/retry counts vs the anchor chain are pre-registered
 deliverables, measured not argued.
 
-v1 deferrals: dense-label placement (certified tiles' payload cells
+v1 deferrals: dense-label placement (certified tiles' data cells
 as additional correlation reference for scraps straddling
 certified+pending regions — F15 alignment) = v1.1; the §15.7
 boundary-ribbon prior for sub-grain strips stays deferred; the

@@ -200,16 +200,26 @@ def _label_page(row, geometry):
     return certificates, tuple(raster[..., channel] for channel in range(3))
 
 
+@pytest.fixture(scope="module")
+def label_page() -> tuple:
+    """`_label_page` built once for both stream ids (one seed, one page;
+    2026-11-24, the whole-lane review), its rasters read-only."""
+    row = identity.resolve_format_ref(LABEL_REF)
+    geometry = identity.build_site_geometry(row)
+    certificates, planes = _label_page(row, geometry)
+    for plane in planes:
+        plane.flags.writeable = False
+    return row, geometry, certificates, planes
+
+
 @pytest.mark.parametrize("stream_id", ("hi", "lo"))
 def test_a_planek_label_attempt_certifies_the_stream_as_the_generator_wrote_it(
-        stream_id):
+        stream_id: str, label_page: tuple) -> None:
     """The target tile's two streams withheld, its neighbours certified:
     each toner read at its own (zero) field, the presences summed,
     priced on proven cells, written in product form — and the codec
     certifies the label stream with the generator's user bits."""
-    row = identity.resolve_format_ref(LABEL_REF)
-    geometry = identity.build_site_geometry(row)
-    certificates, planes = _label_page(row, geometry)
+    row, geometry, certificates, planes = label_page
     known = {key: certificate for key, certificate in certificates.items()
              if key[:3] != TARGET}
     height, width = row.cells_yx

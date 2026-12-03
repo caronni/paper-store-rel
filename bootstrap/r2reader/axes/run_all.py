@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 PY = sys.executable
 ROOT = os.getcwd()
@@ -19,7 +20,9 @@ INS = "bootstrap/r2reader/axes/instrument.py"
 S1 = "bootstrap/build/stage1/lower/r2"
 REC = "bootstrap/build/axes/record"
 RND = "bootstrap/build/axes/renders"
-PHOTOS = "scratch/typed"
+_ROOT: Path = Path(__file__).resolve().parents[3]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+PHOTOS = str(MAIN / "scratch/typed")
 
 
 def s1(p: int) -> list[str]:

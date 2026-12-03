@@ -1,6 +1,7 @@
 """gen_reader_long.py -- writes reader_long_v1.py, the long form of the typed
 stage-2 reader bootstrap/r2reader/reader_lite_v1.py, GENERATED from
-reader_template.py (beside the typed reader since ruling 48, 2026-10-22).
+reader_template.py, the source of both (since 2026-11-06; the typed file is
+written by gen_reader_lite.py).
 Ruling 35 (RECORD-2026-10-20): the long form and the short form of a stage
 MUST be functionally identical -- "if they diverge, the long form serves
 ZERO purpose" -- so the long form is never edited.
@@ -11,7 +12,7 @@ per line, four-space indents, lines over 79 columns broken inside brackets
 (or inside added parentheses), and a comment block above every function and
 above the statements COMMENTS names.  The shared block (the loader's d) is
 copied verbatim.  Layout, comments and literal spelling (SPELL: the same
-value written another way) are the only freedoms; before it writes, the
+value written another way; none since 2026-11-06) are the only freedoms; before it writes, the
 generator checks that the result's ast, every long name mapped back to its
 role, is the template's -- requirement B, which test_reader_identity.py
 checks again, independently, on the file.
@@ -19,8 +20,13 @@ checks again, independently, on the file.
 Usage (from anywhere):  python3 gen_reader_long.py          writes reader_long_v1.py
                         python3 gen_reader_long.py --check  compares the file only
                         python3 gen_reader_long.py --keys   lists the statement keys
+Since 2026-11-09 the flags are read by bootstrap/cli.py (card 1 of
+PIPELINE-REVIEW-2026-11-08.md's pattern): an unknown flag exits 2,
+--help exits 0 and writes nothing (until then a bare --help wrote
+the file).
 """
 import ast
+import copy
 import io
 import keyword
 import os
@@ -35,67 +41,68 @@ import reader_template as T  # noqa: E402
 OUT = os.path.join(HERE, 'reader_long_v1.py')
 INDENT = '    '
 WIDTH = 79
-SPELL = {3988292384: '0xEDB88320'}     # the CRC-32 polynomial as R2-FORMAT "CRC-32" writes it
+SPELL: dict[int, str] = {}     # none since 2026-11-06: the CRC-32 polynomial (0xEDB88320) went with b()
 
 HEADER = """
 # reader_long_v1.py -- the long form of the typed stage-2 reader, the
 # program the chain calls b.py (ruling 34), whose typed text is
 # bootstrap/r2reader/reader_lite_v1.py between its lines '# BEGIN READER'
-# and '# END READER' (R2-FORMAT v1).  Its form of record, beside it
-# (ruling 48 of RECORD-2026-10-20).  Like that text, this one reads b.py
-# (its own bytes, the primer) and writes c.py, the next stage.  The text is
-# the 2026-10-22 change set's (rulings 45-49: the quarter turn folded into
-# the seed's axes, the ring by the parity of the rounded radius, the frame
-# check on the block centre, the CRC-gated walk, the prompt 'file: ', the
-# text grid no longer read, the score ties broken toward the nearest
-# offset and the smallest rotation) after the rename-and-rewrite search;
-# the print of record's reader is git b544669e's.  Then the 2026-10-22
-# fresh-eyes arms (rulings 53-54, changeset/RESULTS-2026-10-22.md sections
-# 16-17): the refinement scored through the frame score (timing_score) and
-# moving the block in place; int.from_bytes and to_bytes with their default
-# byte order (big-endian), so the reader needs Python 3.11 or later (ruling
-# 53, the chain's floor); the progress line's words 'blocks, chunks'.
-# Then the progress line of ruling 56 as amended (2026-10-22,
-# changeset/RESULTS-2026-10-22.md section 18): 'N@ H/T' alone, the chunk
-# pool, the done test and the line inside the try, 'cannot read' alone.
+# and '# END READER'.  Both are generated from one source,
+# bootstrap/r2reader/reader_template.py (since 2026-11-06, step B of the
+# landing plan in bootstrap/STAGE2-REVAMP-2026-11-05.md).  Like the typed
+# text, this one reads b.py (its own bytes, the primer) and writes c.py,
+# the next stage.
+#
+# The page it reads is R2-FORMAT v2's (bootstrap/R2-FORMAT.md): no header;
+# every data slot holds one 256-bit block -- its offset number c (16 bits),
+# the payload's residue modulo the slot's modulus 2 ** 208 - c (208 bits),
+# and 32 check bits that make the block, as one big-endian integer,
+# divisible by the prime 4294965721.  The check binds a block to nothing
+# but itself.  Enough distinct blocks give the payload back by the Chinese
+# remainder theorem, and the reader knows it holds enough when leaving out
+# none or one of its moduli changes nothing (the leave-one-out guard,
+# below, with a margin of 128 bits).  The finder, the pose and the walk
+# are those of the 2026-10-22 change set (rulings 45-56), the grey padding
+# of 2026-10-23 and the convergences of ruling 60; the residue read, the
+# reconstruction and the guard are the stage-2 revamp's (2026-11-05: the
+# header and the CRC-32 gone, the white test cut, measured as arm C7 in
+# build/stage2-revamp/cuts/; the margin 128 bits, the frame of 2026-11-06).
 #
 # GENERATED by bootstrap/r2reader/gen_reader_long.py from
-# bootstrap/r2reader/reader_template.py: do not edit it.  The typed text is
-# the source: the template is that text with every name the reader binds
-# written as a role; to change the reader, change the typed text, re-mark
-# the changed lines in the template (r2reader/changeset/reroll_template.py
-# does it from the typed text by scope), and generate again.  The typed text
-# is the template with each role replaced by its letter of record, byte for
-# byte; this file is the template with each role replaced by a descriptive
-# name, laid out by Python's ast one statement per line, with comments.  The
-# statements, their order and every expression are the typed program's:
-# ruling 35 (RECORD-2026-10-20), the long form and the short form MUST be
-# functionally identical -- "if they diverge, the long form serves ZERO
-# purpose".  bootstrap/r2reader/test_reader_identity.py checks it: the
-# typed text is the template renamed; the template's roles are the typed
-# program's bindings; this file's ast, every name mapped back to its role,
-# is the template's; both programs, given the same frames, print the same
-# lines and write the same c.py.  One literal is spelled differently with
-# the same value: 0xEDB88320 is the typed text's 3988292384.
+# bootstrap/r2reader/reader_template.py: do not edit it.  The template is
+# the typed text with every name the reader binds written as a role; to
+# change the reader, change the template, then run gen_reader_lite.py and
+# this generator.  The typed text is the template with each role replaced
+# by its letter of record, byte for byte; this file is the template with
+# each role replaced by a descriptive name, laid out by Python's ast one
+# statement per line, with comments.  The statements, their order and
+# every expression are the typed program's: ruling 35 (RECORD-2026-10-20),
+# the long form and the short form MUST be functionally identical -- "if
+# they diverge, the long form serves ZERO purpose".
+# bootstrap/r2reader/test_reader_identity.py checks it: the typed text is
+# the template renamed; the template's roles are the typed program's
+# bindings; this file's ast, every name mapped back to its role, is the
+# template's; both programs, given the same frames, print the same lines
+# and write the same c.py.
 #
 # Run (Python 3.11 or later): python3 reader_long_v1.py, then one file name
-# per line, each a
-# frame: a P5 PGM, a photo or scan of an R2 page, whole or partial, in any
-# quarter turn.  The frames of several pages may come in any order.  A
-# module grid typed with a loupe (H lines of W characters, '1' ink, '0'
-# white) is not read directly: the Plate's one-liner,
+# per line, each a frame: a P5 PGM, a photo or scan of an R2 page, whole or
+# partial, in any quarter turn.  The frames of several pages may come in
+# any order.  A module grid typed with a loupe (H lines of W characters,
+# '1' ink, '0' white) is not read directly: the Plate's one-liner,
 # bootstrap/r2reader/grid_to_pgm.py, turns it into a P5 PGM at one pixel
 # per module with six white modules on every side, and that PGM is a frame
 # like any other (ruling 49).  An empty line or the end of input stops; a
 # file that cannot be read prints 'cannot read' and the next prompt
-# follows; one progress line per frame, 'N@ H/T' (the bullseyes found, the
-# chunks held / the total; below).  When chunks 0..N-1 are held and
-# the data's CRC-32 equals the header's, the data are decoded with the
-# loader's d, the primer being the bytes of b.py in the current directory
-# (needed only then), and written to c.py.  N2 and B2 are not variables:
-# they are the tokens the build replaces by the decoded bundle's length and
-# CRC-32, here as in the typed text; until they are replaced, a session
-# that closes stops with a NameError at N2 and writes nothing.
+# follows; one progress line per frame, 'N@ H' (the bullseyes found, the
+# residues held; below).  When the residues held determine the payload, it
+# is decoded with the loader's d, the primer being the bytes of b.py in the
+# current directory (needed only then), and c.py is written: b.py's first
+# S2 bytes (its definitions, the loader's d among them, which c.py calls)
+# and then the decoded bundle.  S2 is not a variable: it is the token the
+# build replaces by that slice bound, here as in the typed text; until it
+# is replaced, a session that closes stops with a NameError at S2 and
+# writes nothing.
 #
 # Units.  Positions in the frame are integers in 1/16 px; pixel i's value
 # sits at coordinate 16 * i (grey_at interpolates between them).  A pitch
@@ -119,18 +126,25 @@ HEADER = """
 """
 
 SHARED_NOTE = """
-# The loader's decoder d (cm2 v2), verbatim as the print of record's
-# bootstrap/loader/a.py defines it: d(x, n, r) -> the n bytes coded in the
-# integer x, the model first trained on the bits of the primer r.  The
-# typed chain drops this block: a.py writes b.py as the opening of its own
-# text (its check, alphabet and d) followed by the reader without the
-# block, so the typed reader calls a.py's d and never defines one; the
-# block is here only so that the file runs on its own.  It is the loader's
-# text, not the reader's: kept as it is, short names and all.
+# The loader's decoder d (cm2 v2), verbatim as the chain build's a.py
+# defines it (bootstrap/stage1/template.py's Dec in the upper case's
+# letters): d(y, r, o) -> the text coded in the integer y, the model first
+# trained on the bits of the primer r, at the orders o; one loop over the
+# bits, the walrus binding the bit's position in its byte, the history s
+# every bit so far and a context its last 8 * order + position bits with
+# the position (the flat decoder ruled 2026-11-06 night: the predictions
+# of the byte-and-partial-byte form of 2026-11-03, the masks line gone);
+# it stops when its state is zero at a byte boundary, at the text's last
+# byte.  The typed chain drops this block: a.py opens with d (d first since
+# 2026-11-06, its check and alphabet after it) and writes b.py as that d
+# alone followed by the reader without the block, so the typed reader calls
+# a.py's d and never defines one; the block is here only so that the file
+# runs on its own.  It is the loader's text, not the reader's: kept as it
+# is, short names and all.
 """
 
 COMMENTS = {
-    'Load': """
+    'main: Pixels =': """
 ---- input ----
 A frame file -> (width, height, pixels), one byte per pixel, row by row,
 0 = black.  The file is read as a P5 PGM: width and height are the second
@@ -143,13 +157,7 @@ opened raises, and so, somewhere along the way, does a file that is not a PGM
 (a typed 0/1 grid given directly answers 'cannot read', measured); the
 main loop reports it.  The loupe's grid goes through grid_to_pgm.py
 first.""",
-    'Crc': """
----- the check ----
-CRC-32 (R2-FORMAT "CRC-32"), the one check of the page: blocks, header and
-data.  The register starts at ffffffff (2 ** 32 - 1); for each byte, xor it
-in, then eight times shift right, xoring 0xEDB88320 when the bit shifted
-out is 1; the CRC is the register xor ffffffff.""",
-    'Spot': """
+    'Grey: Grey_X, Grey_Y =': """
 ---- a block's geometry ----
 The position (1/16 px) of module (dx, dy) of a block: its centre + (A * dx
 + B * dy) / 17, floor division per axis.""",
@@ -165,13 +173,8 @@ ring, d = 7, white.  Used only to confirm a bullseye candidate
 (find_bullseyes).""",
     'main: Cells =': """
 A block's 256 data modules in raster order (dy outer, dx inner, both in
--8..7): the order of a data block's bits, MSB first (byte k = modules 8k
-to 8k + 7).""",
-    'main: Head =': """
-A bullseye block's header modules (q >= 57) in the same raster order; the
-first 68 carry the header, MSB first: bits 0-15 the data's length, 16-47
-its CRC-32, 48-67 the CRC-32 of the six bytes above modulo 2 ** 20.  The
-11 not taken lie in the block's bottom row, which is white.""",
+-8..7): the order of a data block's bits, MSB first: its offset number
+(16 bits), its residue (208) and its check (32), R2-FORMAT v2.""",
     'main: Timing =': """
 The 68 timing modules around a block, as (dx, dy, (dx + dy) % 2): rows -9
 and 8 (18 modules each), columns -9 and 8 (16 each); 34 of each parity.
@@ -219,7 +222,7 @@ row; not sorted), x and y in 1/16 px, the pitch in 1/256 px per module.""",
 row_centre_x4: 4 x the comb's centre in px; row_span_x2: 2 x its span, so
 24 modules in px.""",
     'Bulls: Bulls_Col =': "the comb's centre pixel, rounded: the column searched next",
-    'Bulls: if [Bulls_Near...': """
+    'Bulls: if any(...': """
 |dx| + |dy| in 1/256 px against 6 x the pitch of a bullseye already
 found: within 6 modules of it, skip""",
     'Bulls: Bulls_Top, Bulls_End =': """
@@ -231,12 +234,12 @@ quarter px; (row_span_x2, 0, 0) when the column has none, which the next
 test refuses""",
     'Bulls: if Bulls_Span < 6 * Bulls_Miss': """
 more than one module (row_span_x2 / 6 quarter px) from the row: skip""",
-    'Bulls: Bulls_P, Bulls_X, Bulls_Y =': """
+    'Bulls: Bulls_P =': """
 the pitch 16 x (row_span_x2 + column_span_x2) / 3 = 256 x the mean px per
 module; the centre in 1/16 px""",
     'Bulls: if min(Bulls_X...': "the whole block not in the frame: skip",
     'Bulls: Bulls_Hits =': "the ring modules that match the rings",
-    'Bulls: if 4 * Bulls_Hits >= len(Rings) * 3': "75 % or more: a bullseye",
+    'Bulls: if Bulls_Hits > 132': "75 % or more: a bullseye",
     'Combs': """
 The bullseye's signature along one line of the binarised frame (1 = ink).
 run_starts: where each run of equal bits starts (0 first; the line's
@@ -284,11 +287,21 @@ grey value x (+1 at even dx + dy, -1 at odd).  Its magnitude says how well
 the seed's axes fit the timing frame; its sign gives the phase (negative:
 the even modules are ink, phase 1).""",
     'Read': """
-Step 6 for one data block: sample it; when more than 3 of its 256 data
-modules are darker than its threshold (the raw grey value, not sharpened),
-read and check it -> its 28 bytes (2 of chunk index, 26 of chunk) or None
-when no read passes; else b'': a block with three or fewer ink modules is
-a white slot, not tried, and the walk passes through it.""",
+Step 6 for one data block (R2-FORMAT v2 "Data blocks"): sample it and read
+its 256 data modules, MSB first, as one integer.  A module reads 1 (ink)
+when its grey value sharpened by half its 4-neighbour Laplacian -- grey -
+((the 4 neighbours' sum - 4 * grey) >> 1) -- is below the block's
+threshold.  The block passes when that integer is divisible by the prime
+4294965721: the plain read first, then with each single module flipped,
+from the last module (bit 0) to the first.  -> the block without its 32
+check bits, offset_number << 208 | residue (224 bits), at the first read
+that passes; 0 for a white slot (no ink reads 0, which is divisible); None
+when no read passes.  Until 2026-11-05 a block was checked by its CRC-32
+against the page header, and a block with three or fewer ink modules was
+taken for a white slot without a read (the white test, cut as arm C7).""",
+    'Read: for Read_Flip': """
+flip_index 0 flips nothing (1 << 0 >> 1 is 0); flip_index k flips bit
+k-1, so the reads are the plain one and the 256 single flips""",
     'Walk': """
 ---- step 5: the walk, with step 6's reads ----
 Breadth first from every seed at once.  queue starts as the frame's seeds
@@ -307,18 +320,20 @@ the block that queued it:
     one block nearer the seed along that axis, if that neighbour was placed
     and the block is off the seed's own column (for A) or row (for B);
   - a block other than the bullseye is read (read_data_block); a read that
-    passes its CRC-32 is kept;
-  - the walk passes through the bullseye, a block whose read passed its
-    CRC-32 and a white slot: such a block is placed and its four
-    neighbours are queued.  A block whose CRC-32 fails is a wall the walk
-    goes round (the CRC-gated walk, ruling 45; the timing-correlation test
-    of the print of record's reader is gone).
+    passes the block check is kept;
+  - the walk passes through the bullseye, a block whose read passed the
+    check and a white slot (it reads 0, which passes): such a block is
+    placed and its four neighbours are queued.  A block that fails the
+    check is a wall the walk goes round (the check-gated walk, ruling 45;
+    the check was the CRC-32 until 2026-11-05; a near-white block that is
+    not white is a wall since the white test went).
 The bullseye block itself is neither refined nor read.  -> the accepted
-blocks (28 bytes each), in the order read.""",
+blocks (224-bit integers, offset_number << 208 | residue), in the order
+read.""",
     'Walk: Walk_Cell, Walk_Placed =': """
 cell_size: 5 modules in 1/16 px (5 x pitch / 16); placed: the blocks
 walked through, by (seed_number, block_row, block_column)""",
-    'Walk: Walk_Cx =': "the cell of the predicted centre (before any refinement)",
+    'Walk: Walk_Key =': "the cell of the predicted centre (before any refinement)",
     'Walk: if min(Walk_Block[0]...': """
 the frame check on the block centre: closer than 10 modules (5 x pitch >>
 3 in 1/16 px) to the left or top edge, or to 16 x size - 32 (pixel size -
@@ -329,36 +344,21 @@ block_column) and B (index 3, counted by block_row) from the placed
 neighbour one step nearer the seed; sign = 0 on the seed's own column or
 row keeps the step the block was queued with""",
     'Walk: Walk_Read =': """
-0 for the bullseye (not read); for any other block its 28 bytes, b'' for
-a white slot, None when its CRC-32 fails""",
+0 for the bullseye (not read); for any other block its 224 bits, 0 for a
+white slot, None when no read passes the check""",
     'Walk: if Walk_Read != None': """
 walk through it: place it and queue its four neighbours, direction 0 / 1
 = +A / -A (block_column + 1 / - 1), 2 / 3 = +B / -B (block_row + 1 / - 1),
 the phase flipped (a block is 17 modules, an odd number)""",
-    'Sample': """
+    'Read: Read_Grey =': """
 The grey value at the centre of each of a block's 18 x 18 modules (dx, dy
 in -9..8: the 256 data modules and the timing frame), and the block's
 threshold, midway between the 9th darkest and the 9th brightest of its 68
 timing modules (R2-FORMAT step 6).  -> (greys by (dx, dy), threshold).""",
-    'Bits': """
----- step 6, and step 4's header: read and check ----
-The bits of the given modules, MSB first, checked.  A module reads 1 (ink)
-when its grey value sharpened by half its 4-neighbour Laplacian -- grey -
-((the 4 neighbours' sum - 4 * grey) >> 1) -- is below the threshold.  The
-last check_bits bits must equal the CRC-32, modulo 2 ** check_bits, of the
-global header followed by the bytes before them.  A data block (256
-modules, 32 check bits) is checked against the payload's six header bytes
-(R2-FORMAT "Data blocks": a block validates only against its own
-payload), plain first, then with each single module flipped, from the
-last module (bit 0) to the first.  The header (68 modules, 20 check bits)
-is read only while no header is known: the global header is b'' then, so
-the check is the CRC-32 of its six bytes modulo 2 ** 20; it is read plain
-only.  -> the bytes before the check (28 for a data block, 6 for the
-header), or None.""",
     'Pose': """
-Steps 1-4 for the frame in the globals.  -> ((walk_pitch, seeds), header):
-the first bullseye's pitch (0 when there is none), the seeds, and the
-session's header -- read here when none was known; b'' while none is.""",
+Steps 1-3 for the frame in the globals.  -> (walk_pitch, seeds): the first
+bullseye's pitch (0 when there is none) and the seeds.  The page has no
+header (R2-FORMAT v2): nothing else is read here.""",
     'Pose: Pose_Bulls =': """
 Step 1: binarise with one threshold midway between the darkest and the
 brightest of every 97th pixel (a grey value below it maps to 1, ink); it
@@ -373,22 +373,15 @@ comb centre and pitch, give the largest sum of |timing score| over all
 bullseyes.  An exact tie goes to the smallest |r| (ruling 47), then the
 larger r, then the larger turn; with no bullseye every score is 0 and the
 pair is (0, 3).  The score and the tie key are dropped.""",
-    'Pose: for Pose_Hits, Pose_X, Pose_Y, Pose_P': """
+    'Pose: return': """
 Each bullseye becomes a seed: its comb centre (not refined), the frame's
 axes at its own pitch, its phase from the sign of its timing score, and
 (its index, 0, 0).""",
-    'Pose: Pose_Head =': """
-Step 4: a known header stands and no header is read; otherwise the header
-modules of each seed are read in turn, at the seed as placed (its own
-timing threshold, the plain read, the 20-bit check), until one passes.""",
-    'main: Header, Done, Chunks, Count =': """
+    'main: Done, Residues =': """
 ---- the session ----
-chunks: chunk index -> its 26 bytes, pooled over every frame and page, the
-last read of an index winning.  header: the payload's six header bytes
-(the data's length and CRC-32), b'' until the first header passes its
-check, then fixed for the session: later frames are checked against it
-and their own headers are not read.  done: 0, then the data's CRC-32
-test.  chunk_count: N = ceil(length / 26), '?' until a header is known.""",
+residues: modulus -> residue, pooled over every frame and page, a later
+read of a modulus replacing the earlier.  done: 0, then the verdict of
+the leave-one-out guard after each frame.""",
     'main: while Done < 1': "one frame per pass, until done",
     'main: Name =': """
 0 before the prompt: at the end of input, input() raises and frame_name
@@ -396,44 +389,58 @@ stays 0; an empty line (or spaces) makes load_frame('') raise; either way
 'not frame_name' ends the loop quietly""",
     'main: try': """
 Any exception while the frame is loaded, posed or walked prints 'cannot
-read' alone and the frame adds no chunk (the walk's blocks are pooled only
-once it returns); the done test runs again with the next frame.  The bare
-except also catches Ctrl-C: during a frame it skips the frame, at the
-prompt it ends the run.  A header that pose_frame returned stands even if
-the walk then raises.""",
-    'main: Width, Height, Pixels =': """
+read' alone and the frame adds no residue (the walk's blocks are pooled
+only once it returns); the reconstruction runs again with the next frame.
+The bare except also catches Ctrl-C: during a frame it skips the frame, at
+the prompt it ends the run.""",
+    'main: Pixels = #2': """
 the frame globals that grey_at, find_bullseyes, walk_blocks and
 pose_frame read""",
     'main: Found =': "the bullseyes are counted before the walk extends the seed list",
-    'main: for Block': """
-blocks are checked against the header: none known yet, no walk.  pool: the
-chunk index is the block's first two bytes, big-endian (the
-default byte order of int.from_bytes from Python 3.11 on); the chunk is its
-other 26""",
-    'main: if Header': """
-step 7: when chunks 0..N-1 are all held, the data are the chunks joined
-and cut to the length, and done is whether their CRC-32 equals the
-header's (bytes 2-5)""",
-    'main: expr': """
-The progress line (ruling 56 as amended, 2026-10-22): 'N@ H/T', e.g.
-'9@ 500/557'.  N counts the bullseyes found in the frame (none: shoot
-again; many and no new chunks: move the camera); '@' is the target mark,
-a literal in the format string since 2026-10-23 (the owner's ruling:
-count_reader.py admits an '@' inside a string literal; on 2026-10-22 it
-was printed as %c of 64).  H counts every chunk index held (a false
-accept carrying an index of N or more counts too); T is N, '?' until a
-header is known.  No file name (the prompt line above shows it), no
-blocks count, no done flag: the exit with c.py written is the done
-signal.  Until then the line was
-'NAME: N bullseyes, B blocks, chunks H / T more' (or 'done'; ruling 54,
-before it 'blocks accepted, chunks').""",
-    'main: expr #2': "a file that cannot be read: the line 'cannot read' alone",
-    'main: if Done': """
-Step 7, the close: the data as one big-endian integer, decoded by the
-loader's d with N2 bytes to produce and b.py's bytes (read in binary) as
-the primer; the result's CRC-32 must be B2, else AssertionError and no
-file; then c.py.  A changed b.py (other line ends, an extra newline)
-decodes to other bytes and stops at the assert.""",
+    'Walk: Residues[2 ** 208 - Walk_Read // 2 ** 208] =': """
+pool: a block's top 16 bits are its offset number c, its modulus is
+2**208 - c; its low 208 bits are its residue""",
+    'main: Product =': """
+Step 7, the reconstruction (the Chinese remainder theorem), after every
+frame, from every residue held: crt_value is the one value below
+modulus_product, the product of the moduli taken so far, that has each of
+their residues; a modulus is taken in by crt_value += modulus_product *
+((residue - crt_value) * inverse % modulus), inverse being
+modulus_product's inverse modulo the modulus.""",
+    'main: for Left_Out': """
+The leave-one-out guard: the residues held determine the payload P when
+crt_value % product_rest is below product_rest >> 128, product_rest being
+the product of the moduli with left_out left out (1: none).  The printer
+gives the payload N = ceil((bits + 128) / 208) blocks' worth of moduli, so
+P is below the product of any N of them >> 128: with N right residues or
+more, crt_value is P and passes with none left out.  One wrong residue
+among enough right ones makes crt_value wrong, and the test that leaves
+the wrong modulus out gives P from the others.  With too few, the value
+is P modulo a product too small; it passes only on a payload with a run
+of 128 zero bits just below bit 208 (N - 1), which the printer refuses
+(about 2 ** -128 for a cm2 stream).  The margin was 64 bits until
+2026-11-06; a run of 64 zero bits there fooled it
+(build/stage2-revamp/headerless/RESULTS.md section 5).""",
+    'main: if Done': "the first test that passes stops the search; product_rest stays its product",
+    'main: expr #2': """
+The progress line: 'N@ H', e.g. '15@ 615'.  N counts the bullseyes found
+in the frame (none: shoot again; many and no new residues: move the
+camera); '@' is the target mark, a literal in the format string since
+2026-10-23.  H counts the residues held, one per offset number, over the
+frames so far.  There is no total to show (the reader does not know the
+payload's length): the exit with c.py written is the done signal.  Until
+2026-11-05 the line was 'N@ H/T', the chunks held and the header's total
+(ruling 56 as amended).""",
+    'main: expr #3': "a file that cannot be read: the line 'cannot read' alone",
+    'main: if Done #2': """
+Step 8, the close: b.py's bytes, read in binary, are the primer; the
+payload, crt_value modulo the product that passed the guard, decoded by
+the loader's d, which stops at the bundle's last byte; then c.py, written
+as b.py's first S2 bytes (everything before its top-level code: the
+definitions c.py inherits, d among them) followed by the bundle.  No check
+of the bundle (the blocks' checks carry the integrity, ruled 2026-11-03):
+a changed b.py (other line ends, an extra newline) decodes to other bytes,
+and the c.py written does not compile.""",
 }
 
 # ---- layout: one statement -> lines ------------------------------------------
@@ -486,8 +493,17 @@ def _groups(toks):
     return sorted((j, i) for j, i in _matches(toks).items() if dep[j] == 0)
 
 
-def _norm(dump):
-    return dump.replace('ctx=Store()', 'ctx=Load()')
+def _loaded(node):
+    """ast.dump with every context a load: an assignment target and its
+    re-parse as an expression compare equal.  The contexts are set on a copy
+    and then dumped, not replaced in the dump's text: Python 3.15's ast.dump
+    omits a default ctx=Load() but still writes ctx=Store(), so a textual
+    replacement compared 'ctx=Load()' with nothing there."""
+    node = copy.deepcopy(node)
+    for n in ast.walk(node):
+        if hasattr(n, 'ctx'):
+            n.ctx = ast.Load()
+    return ast.dump(node)
 
 
 def _respell(text):
@@ -503,7 +519,7 @@ def _same(text, node):
         got = ast.parse(text, mode='eval').body
     except SyntaxError:
         return False
-    return _norm(ast.dump(got)) == _norm(ast.dump(node))
+    return _loaded(got) == _loaded(node)
 
 
 def _drop_redundant_parens(text, node):
@@ -869,14 +885,27 @@ def generate(keys=None):
     return text
 
 
-def main():
-    if '--keys' in sys.argv:
+def flags():
+    """The flags as the hand-read argv took them until 2026-11-09; bootstrap/cli.py imported here, not at
+    the top, so an import of this module changes no sys.path."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import cli  # noqa: E402  (bootstrap/cli.py)
+    p = cli.parser(__doc__)
+    p.add_argument('--check', action='store_true', help='compare reader_long_v1.py with the output; write nothing')
+    p.add_argument('--keys', action='store_true', help='list the statement keys; write nothing')
+    return p, cli
+
+
+def main(argv=None):
+    p, cli = flags()
+    a = cli.parse(p, argv)
+    if a.keys:
         keys = []
         generate(keys)
         print('\n'.join(keys))
         return
     text = generate()
-    if '--check' in sys.argv:
+    if a.check:
         same = os.path.exists(OUT) and open(OUT, encoding='ascii').read() == text
         print(f'{OUT}: {"the generator\'s output" if same else "DIFFERS from the generator\'s output"}')
         sys.exit(0 if same else 1)

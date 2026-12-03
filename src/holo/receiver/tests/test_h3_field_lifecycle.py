@@ -29,9 +29,14 @@ The suite was written red under one strict `xfail` per test, removed
 test by test as the build made each pass; the whole marker went at the
 W8 integration, when the last of them did.
 
-The collector fixtures come from `test_h3_plane_fields`, whose own
-collector-internal tests this suite supersedes; when that module goes,
-its builders move to `_h3_fixtures_field` and this import follows them.
+The collector fixtures (the placed store, its certificates, the store's
+own collection `collect_fact`) and `prior` are `_h3_field_support`'s
+since 2026-11-24; `prior` is built there on production's
+`plugins.fields.DOTS_PER_MM`, which this module restated until then.
+The colour bench's printed page is `_h3_color_pages`' and the hand-driven
+executor `_h3_executor`'s since the same day: this module imports no test
+module (it read them from `test_h3_plugins_color` and
+`test_h3_scheduler_law` until then).
 """
 
 from __future__ import annotations
@@ -42,42 +47,17 @@ from fractions import Fraction
 import numpy as np
 
 from holo.receiver import data, engine, snapshot
-from holo.receiver.format import identity
 from holo.receiver.lib import plane_field
-from holo.receiver.plugins import (color_refine, color_region,
+from holo.receiver.plugins import (color_model, color_refine, color_region,
                                    fields, fields_collect)
-from holo.receiver.tests import (_h3_facts, _h3_fixture_geometry,
-                                 test_h3_plane_fields as fx)
-from holo.receiver.tests.test_h3_scheduler_law import _Executor
+from holo.receiver.tests import (_h3_color_pages as pages, _h3_facts,
+                                 _h3_field_support as fx, _h3_fixture_geometry)
+from holo.receiver.tests._h3_executor import Executor
+from holo.receiver.tests._h3_field_support import collect_fact, prior
 
-#: printed dots per millimetre: the PRINTER's number, named where the
-#: printer is named.  `lib/` names no printer, so design §2.4's two
-#: lengths reach the solve as this scale and never by an import
-#: (`test_h3_field_consumers` pins that boundary).
-DOTS_PER_MM = identity.HW_DPI / identity.MM_PER_INCH
-
-
-def prior(cell_dots: int) -> object:
-    """The design's own prior at this pitch, with the printer's scale.
-
-    Here because the other four modules already import from this one and
-    the reverse direction would be an import cycle; it moves to
-    `_h3_fixtures_field` with the builders.
-    """
-    return plane_field.default_prior(cell_dots, dots_per_mm=DOTS_PER_MM)
-
-SUBJECT = (fx.CAPTURE_ID, fx.PAGE)
 #: a tile the fixture's window does not cover: a certificate here is new
 #: evidence to the STORE and no new measurement to the collection
 UNCOVERED_TILE = (5, 5)
-
-
-def _collect_fact(store: object) -> data.FieldObservations:
-    job = fields_collect.prepare_collect(store, SUBJECT,
-                                         fields_collect.STAGE_COLLECT)
-    assert job is not None, "the page has a placement and no collection"
-    fact, = job().facts
-    return fact
 
 
 def _solve_facts(store: object) -> tuple[data.PlaneField, ...]:
@@ -117,8 +97,8 @@ def test_a_fresh_placement_on_a_collected_page_re_collects():
     made real.  Under R-D the store's own revision advances on the
     birth, so the second collection outranks the first.
     """
-    store = fx._placed_store({})
-    store._fold(_collect_fact(store))
+    store = fx.placed_store({})
+    store._fold(collect_fact(store))
     wid = _finer_lane(store)
     before = store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)
     store._fold(dataclasses.replace(
@@ -126,7 +106,7 @@ def test_a_fresh_placement_on_a_collected_page_re_collects():
         native_affine=_h3_fixture_geometry.page_native_affine(
             fx.PITCH_PX, 1.0)))
     assert store.evidence_revision(fx.CAPTURE_ID, fx.PAGE) > before
-    adopted, _keys, _kind = store._fold(_collect_fact(store))
+    adopted, _keys, _kind = store._fold(collect_fact(store))
     assert adopted, "the re-collection a new window made real was refused"
 
 
@@ -134,15 +114,15 @@ def test_the_store_adopts_the_finer_owner_of_a_re_collected_tile():
     """The other half of F4: the finest level with a placement over a
     tile owns its measurement (design §2.5, rule 1), and the ownership
     handoff has to survive the FOLD, not only the collection."""
-    store = fx._placed_store({})
-    first = _collect_fact(store)
+    store = fx.placed_store({})
+    first = collect_fact(store)
     store._fold(first)
     wid = _finer_lane(store)
     store._fold(dataclasses.replace(
         store.placement(fx.WID), window_id=wid, level_index=1,
         native_affine=_h3_fixture_geometry.page_native_affine(
             fx.PITCH_PX, 1.0)))
-    second = _collect_fact(store)
+    second = collect_fact(store)
     store._fold(second)
     standing, = store.field_observations(fx.PAGE)
     assert [window[1] for window in standing.window_ids] == [1]
@@ -163,14 +143,14 @@ def test_the_last_window_to_leave_a_page_publishes_an_empty_collection():
     else — so the collection has to PUBLISH that emptiness under a new
     revision rather than become ineligible and leave the rows pooled.
     """
-    store = fx._placed_store({})
-    store._fold(_collect_fact(store))
+    store = fx.placed_store({})
+    store._fold(collect_fact(store))
     before = store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)
     store._fold(dataclasses.replace(store.placement(fx.WID), page=1,
                                     route=data.ROUTE_REFINE))
     assert store.lane_page_windows(fx.CAPTURE_ID, 0, fx.PAGE) == ()
     assert store.evidence_revision(fx.CAPTURE_ID, fx.PAGE) > before
-    empty = _collect_fact(store)
+    empty = collect_fact(store)
     assert len(np.asarray(empty.tile_code)) == 0
     store._fold(empty)
     rows, _captures = fields.page_observations(store, fx.PAGE)
@@ -185,11 +165,11 @@ def test_a_page_with_no_evidence_left_solves_to_the_pose():
     POSE everywhere, and says so — the uncertainty is the prior's own,
     which is what "we know nothing here" means in dots.
     """
-    store = fx._placed_store({})
-    store._fold(_collect_fact(store))
+    store = fx.placed_store({})
+    store._fold(collect_fact(store))
     store._fold(dataclasses.replace(store.placement(fx.WID), page=1,
                                     route=data.ROUTE_REFINE))
-    store._fold(_collect_fact(store))
+    store._fold(collect_fact(store))
     at = prior(fx.CELL_DOTS)
     published = _solve_facts(store)
     assert len(published) == 3
@@ -202,8 +182,7 @@ def test_a_page_with_no_evidence_left_solves_to_the_pose():
 # 3. the colour row's refit debt
 # --------------------------------------------------------------------
 
-def _color_lane(store: object, color_fx: object,
-                raster_dir: object) -> tuple:
+def _color_lane(store: object, raster_dir: object) -> tuple:
     """The review's own colour bench: one fitted head, one new window.
 
     Everything here is `color_assembly.py`'s construction — the same
@@ -219,20 +198,20 @@ def _color_lane(store: object, color_fx: object,
     `_run_the_queue` returning zero jobs whatever the stage rule says.
     """
     row = store.row
-    cells = color_fx._page_cells(row)
-    states, _ = color_fx.color_model.reference_states(
+    cells = pages.page_cells(row)
+    states, _ = color_model.reference_states(
         row, store.geometry, 0, cells)
     rng = np.random.default_rng(20260908)
     full = np.where(states >= 0, states,
                     rng.integers(0, 8, len(states))).astype(np.uint8)
-    planes = color_fx._printed_planes(row, full, raster_dir)
+    planes = pages.printed_planes(row, full, raster_dir)
     store._planes_by_lane[("cap", 0)] = dict(zip("rgb", planes))
     store._levels[("cap", 0)] = data.Level(
-        index=0, ppc=Fraction(color_fx.RASTER_PPC), scale=Fraction(1),
+        index=0, ppc=Fraction(pages.RASTER_PPC), scale=Fraction(1),
         shape_px=planes[0].shape_px, label="l0")
     lane = ("cap", 0, 0)
     native = _h3_fixture_geometry.page_native_affine(
-        color_fx.RASTER_PPC, color_fx.RASTER_MARGIN_PX)
+        pages.RASTER_PPC, pages.RASTER_MARGIN_PX)
     first = _h3_fixture_geometry.window_placement(
         ("cap", 0, 0, (0, 0, *row.cells_yx)), native, cells)
     second = _h3_fixture_geometry.window_placement(
@@ -245,8 +224,8 @@ def _color_lane(store: object, color_fx: object,
     return lane, second
 
 
-def _run_the_queue(store: object) -> _Executor:
-    executor = _Executor()
+def _run_the_queue(store: object) -> Executor:
+    executor = Executor()
     store._fill(executor)
     for index in range(len(executor.jobs)):
         store._merge(executor.finish(index))
@@ -254,50 +233,76 @@ def _run_the_queue(store: object) -> _Executor:
     return executor
 
 
-def test_a_new_window_and_a_new_field_make_the_colour_row_refit(
+def _finished_facts(executor: Executor, kind: type) -> list:
+    """The facts of this kind of every job the queue run finished."""
+    return [fact for _job, future in executor.jobs if future.done()
+            for fact in future.result().facts if isinstance(fact, kind)]
+
+
+def _lane_fits_of(executor: Executor) -> list:
+    return _finished_facts(executor, color_region.ColorLaneFit)
+
+
+def test_the_colour_lane_refits_as_growth_at_each_doubling(
         monkeypatch, tmp_path):
-    """Review F6: assembly may clear window debt, never refit debt.
+    """The growth rule (2026-11-22, docs/COLOUR-HEAD-2026-11-21.md §9),
+    on the engine's own path at workers 1.
 
-    A new window and a field publication arrive together.  Assembly is
-    the cheap stage and it covers the new window, and clearing that debt
-    emits no wake — so the head that reads the page goes on reading it
-    through the geometry it was fitted in.  Under R-D the refit debt is
-    its own state and the field revision is what clears it.
+    A lane whose last fit covered one window owes a growth fit once two
+    are placed, applies its head at three, and owes the next at four;
+    the fit basis, the store cell `color_lane_fit_windows`, reads 1, 2,
+    2, 4; no field moves, so no refit is owed to the page field, and a
+    growth fit never raises the re-fit ordinal.
     """
-    from holo.receiver.tests import test_h3_plugins_color as color_fx
-
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (color_region.COLOR_DESCRIPTOR,))
-    store = fx._engine(color_fx.CMY8_TINY)
-    lane, arriving = _color_lane(store, color_fx, tmp_path)
-    fits_before = store.color_lane_head_fits(lane)
-    store._placements[arriving.window_id] = arriving
-    store._lane_page_wids[lane].add(arriving.window_id)
-    store._ingest(_h3_facts.plane_field(delta_dots=1.0,
-                                        tiles_yx=store.row.tiles_yx))
+    store = fx.field_engine(pages.CMY8_TINY)
+    lane, second = _color_lane(store, tmp_path)
     _run_the_queue(store)
-    assert store.color_lane_head_fits(lane) > fits_before
+    assert store.color_lane_head(lane) is not None
+    assert store.color_lane_fit_windows(lane) == 1
+    fits = store.color_lane_head_fits(lane)
+    native = second.native_affine
+    cells = second.local_cells_yx
 
+    def place(ordinal: int) -> Executor:
+        placement = (second if ordinal == 1 else
+                     _h3_fixture_geometry.window_placement(
+                         ("cap", 0, ordinal, (0, 0, *store.row.cells_yx)),
+                         native, cells, patch_ordinal=ordinal,
+                         region_index=ordinal))
+        store._ingest(placement)
+        return _run_the_queue(store)
 
-def test_the_colour_head_records_the_field_revision_it_was_fitted_with(
-        monkeypatch, tmp_path):
-    """R-D's consumer clause: a fitted input has a version.
+    executor = place(1)
+    grown, = _lane_fits_of(executor)
+    assert (grown.head_fitted, grown.growth, grown.assembled) == (
+        True, True, (0, 1)), (
+        "the second window doubles the lane: its fire is a growth fit "
+        "over the whole lane-page")
+    assert store.color_lane_head_fits(lane) == fits, (
+        "a growth fit is first work and never raises the ordinal")
+    assert store.color_lane_fit_windows(lane) == 2
+    assert store.field_revision(0) == store.color_lane_head(
+        lane).field_revision == 0
+    assert sorted(row.patch_ordinal for row in _finished_facts(
+        executor, data.ColorEvidenceRow)) == [0, 1], (
+        "the growth fire wrote both windows' rows, the first one's again "
+        "under the new head")
+    assert ("cap", 0, 0, 1) in store._color_rows
 
-    The head carries the frame it was fitted in so a later window can be
-    read without re-fitting; the page's registration is part of that
-    frame, so the revision it was fitted with belongs beside the pitch
-    and the divisor.  Without it "is a refit owed?" is not a question
-    this store can answer.
-    """
-    from holo.receiver.tests import test_h3_plugins_color as color_fx
+    applied, = _lane_fits_of(place(2))
+    assert (applied.head_fitted, applied.growth, applied.assembled) == (
+        False, False, (2,)), "three placed against two fitted: assembly"
+    assert store.color_lane_fit_windows(lane) == 2
+    assert store.color_lane_head_fits(lane) == fits
 
-    monkeypatch.setattr(engine, "DESCRIPTORS",
-                        (color_region.COLOR_DESCRIPTOR,))
-    store = fx._engine(color_fx.CMY8_TINY)
-    lane, _arriving = _color_lane(store, color_fx, tmp_path)
-    head = store.color_lane_head(lane)
-    assert head is not None
-    assert head.field_revision == store.field_revision(0)
+    regrown, = _lane_fits_of(place(3))
+    assert (regrown.head_fitted, regrown.growth, regrown.assembled) == (
+        True, True, (0, 1, 2, 3)), "four placed against two: growth"
+    assert store.color_lane_fit_windows(lane) == 4
+    assert store.color_lane_head_fits(lane) == fits
+    assert not store.color_lane_debt(lane)
 
 
 # --------------------------------------------------------------------
@@ -313,7 +318,7 @@ def test_an_adopted_colour_pose_becomes_refinable_after_a_field_change():
     partially decoded window with cargo left is refusable only until
     something moves.
     """
-    store = fx._placed_store(fx._tile_certificates(0, 0))
+    store = fx.placed_store(fx.tile_certificates(0, 0))
     reach = store.window_reach(fx.WID)
     assert reach, "the fixture placement declared no reach to refine over"
     basis = color_refine.reach_certified(store, fx.PAGE, reach)
@@ -344,9 +349,9 @@ def test_every_placement_and_certificate_advances_the_pages_revision():
     adopts, which in production is a refinement or a better fit; the
     lower quality is the shortest spelling of that here.
     """
-    store = fx._placed_store({})
+    store = fx.placed_store({})
     seen = [store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)]
-    for certificate in fx._tile_certificates(*UNCOVERED_TILE).values():
+    for certificate in fx.tile_certificates(*UNCOVERED_TILE).values():
         store._fold(certificate)
     seen.append(store.evidence_revision(fx.CAPTURE_ID, fx.PAGE))
     store._fold(dataclasses.replace(
@@ -363,7 +368,7 @@ def test_every_placement_and_certificate_advances_the_pages_revision():
 def test_nothing_but_placements_and_certificates_advances_it():
     """The revision is the collection's INPUTS and nothing else: a fact
     that cannot change a measurement must not re-price one."""
-    store = fx._placed_store({})
+    store = fx.placed_store({})
     standing = store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)
     store._fold(_h3_facts.color_row())
     store._fold(_h3_facts.plane_field(page=fx.PAGE, plane=2, ordinal=3,
@@ -384,7 +389,7 @@ def test_a_resume_restores_the_revision(tmp_path):
     outranked by a restored one.  The number is carried, not derived
     (design §2.7).
     """
-    store = fx._placed_store(fx._tile_certificates(0, 0))
+    store = fx.placed_store(fx.tile_certificates(0, 0))
     store._fold(dataclasses.replace(
         store.placement(fx.WID),
         native_affine=_h3_fixture_geometry.page_native_affine(
@@ -394,7 +399,7 @@ def test_a_resume_restores_the_revision(tmp_path):
     expected = store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)
     path = tmp_path / snapshot.NAME
     snapshot.write(path, snapshot.collect(store))
-    resumed = fx._engine()
+    resumed = fx.field_engine()
     # the capture through its own fold, as a resume declares it: the
     # placement fold reads the lane's level scale (2026-10-03)
     resumed._fold(_h3_facts.capture())
@@ -461,7 +466,7 @@ def _publish(store: object) -> tuple[data.PlaneField, ...]:
 
 
 def _standing_store(*collections: data.FieldObservations) -> object:
-    store = fx._engine()
+    store = fx.field_engine()
     for collection in collections:
         store._fold(collection)
     return store
@@ -607,14 +612,14 @@ def test_two_identical_collections_publish_one_field():
     the PUBLICATION carry the "did anything change" question, which is
     the one a residual statistic could never answer honestly.
     """
-    store = fx._placed_store({})
-    store._fold(_collect_fact(store))
+    store = fx.placed_store({})
+    store._fold(collect_fact(store))
     for field in _solve_facts(store):
         store._fold(field)
     solved_at = store.field_revision(fx.PAGE)
-    for certificate in fx._tile_certificates(*UNCOVERED_TILE).values():
+    for certificate in fx.tile_certificates(*UNCOVERED_TILE).values():
         store._fold(certificate)
-    store._fold(_collect_fact(store))
+    store._fold(collect_fact(store))
     assert _solve_facts(store) == ()
     assert store.field_revision(fx.PAGE) == solved_at
 
@@ -648,10 +653,10 @@ def test_ten_certificates_between_two_admissions_buy_one_collection(
     """
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (fields_collect.COLLECT_DESCRIPTOR,))
-    store = fx._placed_store({})
+    store = fx.placed_store({})
     before = store.evidence_revision(fx.CAPTURE_ID, fx.PAGE)
     for ty, tx in CHURN_TILES:
-        certificate = next(iter(fx._tile_certificates(ty, tx).values()))
+        certificate = next(iter(fx.tile_certificates(ty, tx).values()))
         store._ingest(certificate)
     assert store.evidence_revision(fx.CAPTURE_ID, fx.PAGE) == \
         before + len(CHURN_TILES)
@@ -672,12 +677,10 @@ def test_a_second_publication_of_the_same_field_wakes_no_reader(
     it was fitted with, and the same field arriving again leaves it
     alone.
     """
-    from holo.receiver.tests import test_h3_plugins_color as color_fx
-
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (color_region.COLOR_DESCRIPTOR,))
-    store = fx._engine(color_fx.CMY8_TINY)
-    lane, arriving = _color_lane(store, color_fx, tmp_path)
+    store = fx.field_engine(pages.CMY8_TINY)
+    lane, arriving = _color_lane(store, tmp_path)
     store._placements[arriving.window_id] = arriving
     store._lane_page_wids[lane].add(arriving.window_id)
     field = _h3_facts.plane_field(delta_dots=1.0,
@@ -705,12 +708,10 @@ def test_a_pages_three_fields_buy_one_refit_and_not_three(
     the planes would make the gauge repair cost three head fits per
     real field change.
     """
-    from holo.receiver.tests import test_h3_plugins_color as color_fx
-
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (color_region.COLOR_DESCRIPTOR,))
-    store = fx._engine(color_fx.CMY8_TINY)
-    lane, arriving = _color_lane(store, color_fx, tmp_path)
+    store = fx.field_engine(pages.CMY8_TINY)
+    lane, arriving = _color_lane(store, tmp_path)
     store._placements[arriving.window_id] = arriving
     store._lane_page_wids[lane].add(arriving.window_id)
     settled = store.color_lane_head_fits(lane)
@@ -734,7 +735,7 @@ def test_a_pages_three_fields_buy_one_refit_and_not_three(
 def _certify_the_whole_page(store: object) -> None:
     for ty in range(fx.TILES_YX[0]):
         for tx in range(fx.TILES_YX[1]):
-            for certificate in fx._tile_certificates(ty, tx).values():
+            for certificate in fx.tile_certificates(ty, tx).values():
                 store._ingest(certificate)
 
 
@@ -746,7 +747,7 @@ def _drain_the_queue(store: object) -> tuple[str, ...]:
     by another row's RESULT.  The solve is such a row, so its two tests
     have to run the queue to a standstill.
     """
-    executor = _Executor()
+    executor = Executor()
     merged = 0
     while True:
         store._fill(executor)
@@ -771,8 +772,8 @@ def test_the_engine_fires_the_collection_and_then_the_solve(monkeypatch):
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (fields_collect.COLLECT_DESCRIPTOR,
                          fields.FIELDS_DESCRIPTOR))
-    store = fx._placed_store({})
-    certificate = next(iter(fx._tile_certificates(*UNCOVERED_TILE).values()))
+    store = fx.placed_store({})
+    certificate = next(iter(fx.tile_certificates(*UNCOVERED_TILE).values()))
     store._ingest(certificate)
     assert _drain_the_queue(store) == (fields_collect.PLUGIN, fields.PLUGIN)
     assert store.field_observations(fx.PAGE)
@@ -801,9 +802,9 @@ def test_a_page_that_finishes_under_a_collection_still_solves_it(
     monkeypatch.setattr(engine, "DESCRIPTORS",
                         (fields_collect.COLLECT_DESCRIPTOR,
                          fields.FIELDS_DESCRIPTOR))
-    store = fx._placed_store({})
-    store._ingest(next(iter(fx._tile_certificates(*UNCOVERED_TILE).values())))
-    executor = _Executor()
+    store = fx.placed_store({})
+    store._ingest(next(iter(fx.tile_certificates(*UNCOVERED_TILE).values())))
+    executor = Executor()
     store._fill(executor)
     assert len(executor.jobs) == 1, "the collection did not go in flight"
     _certify_the_whole_page(store)

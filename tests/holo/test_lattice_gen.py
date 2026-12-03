@@ -153,14 +153,9 @@ V2_GOLDEN_GT_SHA256 = (
 
 def test_v2_emit_golden_is_byte_stable(tmp_path: Path) -> None:
     spec = parse_format_id(V2_GOLDEN_ID)
+    # One emission: the frozen digests below entail its determinism.
     first = emit_volume(spec, V2_GOLDEN_PAYLOAD, 0.5, tmp_path / "a",
                         paper="A4-6mm")
-    second = emit_volume(spec, V2_GOLDEN_PAYLOAD, 0.5, tmp_path / "b",
-                         paper="A4-6mm")
-    assert [p.ps_sha256 for p in first.pages] == \
-        [p.ps_sha256 for p in second.pages]
-    assert [p.gt_sha256 for p in first.pages] == \
-        [p.gt_sha256 for p in second.pages]
     assert first.plan.n_pages == 1
     page = first.pages[0]
     assert page.ps_sha256 == V2_GOLDEN_PS_SHA256
@@ -446,5 +441,6 @@ def test_cli_legacy_paths_still_resolve(capsys) -> None:
     out = capsys.readouterr().out
     assert "printer" not in out
     assert "net_area_basis: media" in out
+    assert "n_pages" in out    # from test_gen.py's fossil-row twin, 2026-11-24
     assert cli.main([*head, "--printer", "default"]) == 0
     assert "printer: default" in capsys.readouterr().out

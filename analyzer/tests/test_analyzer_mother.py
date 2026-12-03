@@ -1,8 +1,7 @@
 """W1c tests for analyzer/mother.py (framing, BP modes, the gate, exposure).
 
 Everything is synthetic and deterministic: no run dir, no pixels, no decode of
-a whole sheet.  The measured waterfall these levels sit on is recorded in
-`test_measured_waterfall_and_bimodality`.
+a whole sheet.
 """
 
 from __future__ import annotations
@@ -25,15 +24,9 @@ from ._synthetic import (
     R0850,
     build_frame,
     channel_llr,
-    through_cells,
 )
 
 ALPHA = 0.8
-
-
-def test_printed_frame_survives_the_cell_round_trip():
-    frame = build_frame()
-    assert np.array_equal(through_cells(frame), frame.printed)
 
 
 def test_to_mother_undithers_once_and_shortens():

@@ -1,0 +1,673 @@
+diff --git a/bootstrap/r2reader/changeset/land_reader.py b/bootstrap/r2reader/changeset/land_reader.py
+index 0fe8716c..61650778 100644
+--- a/bootstrap/r2reader/changeset/land_reader.py
++++ b/bootstrap/r2reader/changeset/land_reader.py
+@@ -58,7 +58,10 @@ rename(TEMPLATE, LETTERS) without the shared block, and at the same time to
+ TEMPLATE in role names: a rename move re-letters the roles of the tokens it
+ renames (one letter per role, every occurrence of the role renamed), a
+ rewrite move replaces the template's span under the typed span it
+-changed, its names given the roles that spelled them in that span.  After
++changed, its names given the roles that spelled them in that span. A
++top-level def move instead transports the matching whole role-name chunks:
++the typed chunks must be byte-identical before and after their permutation,
++and the move must obey top_moves' dependency rule. After
+ every move rename(new TEMPLATE, new LETTERS) must be the replayed text byte
+ for byte.  Refused when a move does not find its token or its span on the
+ text, when a name of a rewritten span is spelled by two roles of the span
+@@ -253,21 +256,23 @@ def names_read(sts: list[ast.stmt]) -> set[str]:
+     return {x.id for s in sts for x in ast.walk(s) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
+ 
+ 
+-def permutation(rest: str, new: str) -> list[int] | None:
++def permutation(rest: str, new: str, *, exact: bool = False) -> list[int] | None:
+     """The order of rest's top-level chunks that the winner has, by shape
+     (names blanked), checked against top_moves' rule; None when the winner's
+-    chunks are not a reordering of rest's."""
++    chunks are not a reordering of rest's. With exact=True the chunks must
++    match byte for byte, retaining the identity of every name occurrence."""
+     old_c, old_s = chunks(rest, 'TEMPLATE')
+     try:
+         new_c, _ = chunks(new, 'the winner')
+     except (Refused, SyntaxError):
+         return None
+-    ok = [mask(c, 'TEMPLATE') for c in old_c]
+-    nk = [mask(c, 'the winner') for c in new_c]
++    ok = old_c if exact else [mask(c, 'TEMPLATE') for c in old_c]
++    nk = new_c if exact else [mask(c, 'the winner') for c in new_c]
+     if sorted(ok) != sorted(nk):
+         return None
+     if len(set(ok)) != len(ok):
+-        raise Refused('two top-level statements of TEMPLATE are alike up to their names: '
++        raise Refused('two top-level statements of TEMPLATE are '
++                      + ('identical' if exact else 'alike up to their names') + ': '
+                       'cannot tell which one moved')
+     idx = [ok.index(k) for k in nk]
+     is_def = [all(isinstance(s, ast.FunctionDef) for s in sts) for sts in old_s]
+@@ -620,7 +625,37 @@ def replay_rewrite(SL: ModuleType, role: str, typed: str, after: str, letters: d
+                    move: dict) -> str:
+     """A rewrite move on TEMPLATE in role names: the template's span under the typed span the
+     move changed (widened to whole tokens) replaced by the new typed span, its names given the
+-    roles that spelled them in the old span. -> the new template text (without the shared block)."""
++    roles that spelled them in the old span. Whole-def moves transport the
++    corresponding role chunks instead, so reused letters in other scopes
++    are never inferred from the union of names in the changed span.
++    -> the new template text (without the shared block)."""
++    if move.get('label', '').startswith('move '):
++        idx = permutation(typed, after, exact=True)
++        if idx is None:
++            raise Refused('a def move must be an exact permutation of top-level chunks')
++        _, statements = chunks(typed, 'the current typed text')
++        role_chunks, _ = chunks(role, 'TEMPLATE')
++        assert len(role_chunks) == len(statements), 'the template and typed chunks differ'
++        # A logged top_moves step moves one def, before every module-level
++        # call of a defined function (including calls through another def).
++        defs = {st[0].name for st in statements if len(st) == 1 and isinstance(st[0], ast.FunctionDef)}
++        callers = [i for i, st in enumerate(statements)
++                   if not all(isinstance(s, ast.FunctionDef) for s in st) and names_read(st) & defs]
++        legal = False
++        for i, st in enumerate(statements):
++            if len(st) != 1 or not isinstance(st[0], ast.FunctionDef):
++                continue
++            order = [j for j in range(len(statements)) if j != i]
++            order.insert(idx.index(i), i)
++            if order == idx and (not callers or idx.index(i) < min(idx.index(j) for j in callers)):
++                legal = True
++                break
++        if not legal:
++            raise Refused('a def move must move one def before the module-level calls')
++        out = ''.join(role_chunks[i] for i in idx)
++        if T_rename(out, letters) != after:
++            raise Refused('the permuted role chunks do not render the replayed def move')
++        return out
+     rt, tt = SL.toks(role), SL.toks(typed)
+     assert len(rt) == len(tt), 'the template and its typed text are not token for token'
+     p, q = SL.span(typed, move)
+diff --git a/bootstrap/stage1/joint.py b/bootstrap/stage1/joint.py
+index 7e3e02eb..0369ef13 100644
+--- a/bootstrap/stage1/joint.py
++++ b/bootstrap/stage1/joint.py
+@@ -128,8 +128,8 @@ In order, each step refusing the landing with the frozen files untouched:
+      lands); the lower case reported beside it;
+   5. a proposal that moves the reader: land_reader.py --winner
+      best_typed.py --search search.json --write into --r2reader (default
+-     bootstrap/r2reader/), its lanes on the staged build (it restores its
+-     files when a lane fails);
++     bootstrap/r2reader/), its lanes on the proposal case's staged build
++     DIR/land/build/CASE (it restores its files when a lane fails);
+   6. the two frozen files written, each with the history[] of the file it
+      replaces carried and one entry appended (date, the proposal's path
+      and sha256, its moves, the typed totals and a.py sizes before and
+@@ -859,7 +859,7 @@ def land(prop_path: str | None, case: str, out: str, workers: int, inp: I.Inputs
+             with open(os.path.join(out, 'land', 'land_reader.log'), 'w') as logf:
+                 run_logged([sys.executable, LAND_READER, '--winner', os.path.join(rdir, 'best_typed.py'),
+                             '--search', os.path.join(rdir, 'search.json'), '--write', '--r2reader', r2reader,
+-                            '--chain', os.path.join(out, 'land', 'build')], logf,
++                            '--chain', P.chain(facts['case'], os.path.join(out, 'land', 'build'))], logf,
+                            'land_reader.py --write (it restores the reader files it wrote)')
+             say(f'the reader landed by land_reader.py --write in {r2reader}')
+         inp_now = I.Inputs.tree(inp.root, build=inp.build, reader=inp.reader, bundle=inp.bundle,
+diff --git a/bootstrap/stage1/template.py b/bootstrap/stage1/template.py
+index 048e4240..e579b3f1 100644
+--- a/bootstrap/stage1/template.py
++++ b/bootstrap/stage1/template.py
+@@ -11,7 +11,8 @@ derived from it, and nothing else is a source:
+     replaced by descriptive names, laid out one statement per line by the
+     ast, with comments;
+   - the search's candidate texts (search.py).
+-Placeholders: @A@ the alphabet (--case), @O@ the default order tuple, @C1@
++Placeholders: @A@ the alphabet (--case), @O@ the default order tuple (the
++order-spelling edits select another marker from ORDER_MARKERS), @C1@
+ the loop bound (first data line + C), @R@ the reader's check code, @E@ the
+ end of the b.py slice (bake(); the fixed point is make_typed.py's).  One
+ space per indent level.
+@@ -159,6 +159,55 @@ def _tokens_all(old, new):
+     return f
+ 
+ 
++ORDER_MARKERS = {'tuple': '@O@', 'tuple-prefix': '@OP@', 'list': '@OL@',
++                 'list-prefix': '@OLP@', 'range': '@OR@'}
++
++
++def order_spelling(orders, style='tuple'):
++    """Spell the same reusable context sequence, preserving order and repeats.
++
++    Prefix forms expand only the initial 0,1,... run, leaving every later
++    value in place. A bare range is possible only for a complete such run;
++    otherwise it falls back to the tuple literal. No model tuple is changed.
++    """
++    orders = tuple(orders)
++    assert style in ORDER_MARKERS, f'unknown order spelling {style}'
++    literal = str(list(orders) if style.startswith('list') else orders).replace(' ', '')
++    prefix = next((i for i, value in enumerate(orders) if value != i), len(orders))
++    if style == 'range':
++        return f'range({prefix})' if prefix == len(orders) else literal
++    if style.endswith('-prefix') and prefix:
++        parts = [f'*range({prefix})'] + [str(v) for v in orders[prefix:]]
++        body = ','.join(parts)
++        return f'[{body}]' if style.startswith('list') else '(' + body + (',' if len(parts) == 1 else '') + ')'
++    return literal
++
++
++def _fill_orders(text, orders):
++    orders = tuple(orders)
++    for style, marker in ORDER_MARKERS.items():
++        if marker in text:
++            text = text.replace(marker, order_spelling(orders, style))
++    return text
++
++
++def _order_style(style):
++    """Set the spelling directly, including from another spelling edit.
++
++    Edits retain their normal ordered-list semantics: the latest style
++    wins. There are five selectors, each usable once, so history is bounded.
++    No normalization or new search budget is introduced.
++    """
++    marker = ORDER_MARKERS[style]
++
++    def f(text):
++        present = [m for m in ORDER_MARKERS.values() if m in text]
++        if len(present) != 1 or present[0] == marker or text.count(present[0]) != 1:
++            return None
++        return text.replace(present[0], marker)
++    return f
++
++
+ def _re(pat, repl, count=1):
+     """The regular expression matched exactly count times, each replaced."""
+     def f(t):
+@@ -246,6 +295,11 @@ INIT_RE = r'Len,Hist,Table,Pos=len\(Primer\),0,\{\},0'
+ ALPHA_RE = r"Num,Alpha,Line=0,'@A@',1"
+ _BYTE = r'Pos(?://8|>>3)'      # the byte index, either spelling
+ CANDIDATES = [
++    ('orders-tuple', 'the context sequence as its original tuple literal', _order_style('tuple')),
++    ('orders-prefix', 'the context sequence as a tuple with its initial range expanded', _order_style('tuple-prefix')),
++    ('orders-list', 'the context sequence as a list literal', _order_style('list')),
++    ('orders-list-prefix', 'the context sequence as a list with its initial range expanded', _order_style('list-prefix')),
++    ('orders-range', 'a wholly contiguous context sequence as range (otherwise the tuple literal)', _order_style('range')),
+     ('partner-1my', 'the partner count c[h-1] as c[1-h]', _sub('PairU[Y-1]', 'PairU[1-Y]', 3)),
+     ('partner-xor', 'the partner count c[h-1] as c[h^1]', _sub('PairU[Y-1]', 'PairU[Y^1]', 3)),
+     ('boost-xor', "the boost's c[~y] as c[y^1]", _sub('Pair[~Yc]', 'Pair[Yc^1]')),
+@@ -329,7 +383,7 @@ def first_data_line(text):
+ 
+ 
+ def fill(text, case, orders):
+-    return text.replace('@A@', ALPHABETS[case]).replace('@O@', str(tuple(orders)).replace(' ', ''))
++    return _fill_orders(text.replace('@A@', ALPHABETS[case]), orders)
+ 
+ 
+ def rename(text, names):
+@@ -347,7 +401,7 @@ def rename(text, names):
+ def placeholder_free(text):
+     """The text with the numeric placeholders set to stand-in values, for the
+     parser and the symbol tables."""
+-    return (text.replace('@O@', '(0,)').replace('@C1@', '9').replace('@R@', 'xxxx')
++    return (_fill_orders(text, (0,)).replace('@C1@', '9').replace('@R@', 'xxxx')
+             .replace('@E@', '9'))
+ 
+ 
+diff --git a/bootstrap/stage3/lab/cm2h.c b/bootstrap/stage3/lab/cm2h.c
+index 9036c0a7..21c68bb3 100644
+--- a/bootstrap/stage3/lab/cm2h.c
++++ b/bootstrap/stage3/lab/cm2h.c
+@@ -6,24 +6,41 @@
+ #include <string.h>
+ #include <stdint.h>
+ #include <math.h>
+-typedef struct { uint8_t k[16]; uint8_t len; uint8_t pad; uint16_t u; uint32_t gen; uint32_t c[2]; } E; /* 32 B */
++#define KMAX 64
++#define NOMAX 42
++typedef struct { uint8_t k[KMAX]; uint8_t len; uint8_t pad; uint16_t u; uint32_t gen; uint32_t c[2]; } E;
+ typedef struct { uint32_t idx; uint32_t c0, c1; uint32_t fresh; } U;
+-typedef struct { E*T; size_t M; uint32_t gen; int O[32]; int no;
++typedef struct { E*T; size_t M; uint32_t gen; int O[NOMAX]; int no;
+   uint8_t *hist; long nh, caph;
+   U*ul; size_t nul, capul; int logging; } H;
+ static uint64_t hsh(const uint8_t*k,int len,int u){uint64_t h=1469598103934665603ULL^(uint64_t)u*0x9E3779B97F4A7C15ULL^len;for(int i=0;i<len;i++){h^=k[i];h*=1099511628211ULL;}h^=h>>29;h*=0xbf58476d1ce4e5b9ULL;h^=h>>32;return h;}
+-H* cm2_new(long maxbytes,const int*O,int no){H*h=calloc(1,sizeof(H));h->M=1024;while(h->M<(size_t)maxbytes*8*no)h->M<<=1;h->T=calloc(h->M,sizeof(E));h->gen=1;h->no=no;memcpy(h->O,O,no*sizeof(int));h->caph=maxbytes+64;h->hist=malloc(h->caph);h->capul=1<<20;h->ul=malloc(h->capul*sizeof(U));return h;}
+-void cm2_free(H*h){free(h->T);free(h->hist);free(h->ul);free(h);}
++void cm2_free(H*h){if(!h)return;free(h->T);free(h->hist);free(h->ul);free(h);}
++H* cm2_new(long maxbytes,const int*O,int no){
++  if(maxbytes<=0||!O||no<1||no>NOMAX)return NULL;
++  for(int i=0;i<no;i++)if(O[i]<0||O[i]>KMAX)return NULL;
++  /* Zero bytes can make every order share one counter for the whole input.
++     Bound counts and summed boosted weights before allocating or shifting. */
++  if((uint64_t)maxbytes>UINT32_MAX/(uint64_t)no)return NULL;
++  uint64_t count=(uint64_t)maxbytes*no, factors=(1ULL<<no)-1;
++  if(count>(UINT64_MAX-2)/2/factors)return NULL;
++  if(count>SIZE_MAX/8)return NULL;
++  H*h=calloc(1,sizeof(H));if(!h)return NULL;
++  h->M=1024;
++  while(h->M<count*8){if(h->M>UINT32_MAX/2){cm2_free(h);return NULL;}h->M<<=1;}
++  if(h->M>SIZE_MAX/sizeof(E)){cm2_free(h);return NULL;}
++  h->T=calloc(h->M,sizeof(E));h->gen=1;h->no=no;memcpy(h->O,O,no*sizeof(int));
++  h->caph=maxbytes;h->hist=malloc(h->caph);h->capul=1<<20;h->ul=malloc(h->capul*sizeof(U));
++  if(!h->T||!h->hist||!h->ul){cm2_free(h);return NULL;}return h;}
+ static void ulog(H*h,uint32_t idx,uint32_t*c,int fresh){if(!h->logging)return;if(h->nul==h->capul){h->capul*=2;h->ul=realloc(h->ul,h->capul*sizeof(U));}U*x=&h->ul[h->nul++];x->idx=idx;x->c0=c[0];x->c1=c[1];x->fresh=fresh;}
+ static uint32_t* look(H*h,const uint8_t*k,int len,int u,uint32_t*ix){size_t x=hsh(k,len,u)&(h->M-1);for(;;){E*e=&h->T[x];if(e->gen!=h->gen){e->gen=h->gen;e->len=len;e->u=u;memcpy(e->k,k,len);e->c[0]=e->c[1]=0;*ix=x;ulog(h,x,e->c,1);return e->c;}if(e->len==len&&e->u==u&&!memcmp(e->k,k,len)){*ix=x;return e->c;}x=(x+1)&(h->M-1);}}
+ static double feed(H*h,const uint8_t*D,long nd,int count){
+   double bits=0; int no=h->no;
+   for(long q=0;q<nd;q++){
+     long i=h->nh; if(h->nh>=h->caph)return -1; h->hist[h->nh++]=D[q]; const uint8_t*B=h->hist;
+-    int byte=D[q],u=1; const uint8_t*ks[32]; int ls[32];
++    int byte=D[q],u=1; const uint8_t*ks[NOMAX]; int ls[NOMAX];
+     for(int w=0;w<no;w++){long L=h->O[w]<i?h->O[w]:i; const uint8_t*s=B+i-L; while(L&&*s==0){s++;L--;} ks[w]=s; ls[w]=(int)L;}
+     for(int j=0;j<8;j++){
+-      uint32_t*g[32]; uint32_t ix[32];
++      uint32_t*g[NOMAX]; uint32_t ix[NOMAX];
+       for(int w=0;w<no;w++) g[w]=look(h,ks[w],ls[w],u,&ix[w]);
+       uint64_t p[2];
+       for(int y=0;y<2;y++){uint64_t s=1;for(int w=0;w<no;w++)s+=(uint64_t)g[w][y]<<(w+(g[w][1-y]<1));p[y]=s;}
+diff --git a/bootstrap/stage3/lab/ev.py b/bootstrap/stage3/lab/ev.py
+index 3430c737..e6674832 100644
+--- a/bootstrap/stage3/lab/ev.py
++++ b/bootstrap/stage3/lab/ev.py
+@@ -29,6 +29,8 @@ def _load():
+     h = ctypes.CDLL(LIB)
+     h.cm2_new.restype = ctypes.c_void_p
+     h.cm2_new.argtypes = [ctypes.c_long, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
++    h.cm2_free.argtypes = [ctypes.c_void_p]
++    h.cm2_free.restype = None
+     h.cm2_bits.restype = ctypes.c_double
+     h.cm2_bits.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_char_p, ctypes.c_long]
+     h.cm2_prefix.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long]
+@@ -42,10 +44,26 @@ _h = _load()
+ 
+ class Handle:
+     def __init__(s, maxbytes, orders):
++        orders = tuple(orders)
++        if not isinstance(maxbytes, int) or maxbytes <= 0:
++            raise ValueError('cm2h maxbytes must be a positive integer')
++        if ctypes.c_long(maxbytes).value != maxbytes:
++            raise ValueError('cm2h maxbytes does not fit a C long')
++        if not 1 <= len(orders) <= 42 or any(not isinstance(o, int) or not 0 <= o <= 64 for o in orders):
++            raise ValueError('cm2h needs 1..42 orders, each an integer in 0..64')
+         o = (ctypes.c_int * len(orders))(*orders)
+         s.h = _h.cm2_new(maxbytes, o, len(orders))
++        s._free = _h.cm2_free
++        if not s.h:
++            raise ValueError('cm2h size/count/weight bound exceeded or allocation failed')
+         s.max = maxbytes
+-        s.orders = tuple(orders)
++        s.orders = orders
++
++    def __del__(s):
++        h = getattr(s, 'h', None)
++        if h:
++            s._free(h)
++            s.h = None
+ 
+     def bits(s, data, primer):
+         if isinstance(data, str):
+diff --git a/bootstrap/stage3/make_c.py b/bootstrap/stage3/make_c.py
+index 112eef5d..1b04e0d0 100644
+--- a/bootstrap/stage3/make_c.py
++++ b/bootstrap/stage3/make_c.py
+@@ -76,7 +76,8 @@ THE GENERATION (no argument):
+       2026-11-08 checked after the make with paths.fresh, build.json's
+       files_sha256 against the files) at the tuple that build chose,
+       (0,1,2,3,4,6) -- the primer and tuple the chain's R2 payload is coded
+-      under.  At the fixed point the c.py in the tree gives itself; a new
++      under (read from the fresh chain, not imposed by this optimizer).
++      At the fixed point the c.py in the tree gives itself; a new
+       c_readable.py (or reader, or spelling) re-opens the convergence;
+       since 2026-11-03 b.py bakes nothing of c.py (the slice bound S2 is
+       b.py's own), so the primer no longer moves with c.py.  (Before: the stand-in
+@@ -109,11 +110,12 @@ THE GENERATION (no argument):
+       and the log says by how much the output lost.  That comparison holds
+       only while the source is the one the tree's c.py was made from: since
+       2026-11-09 (write_rule), when c_readable.py's sha256 differs from the
+-      one build/stage3/make_c.json records (or there is no record), the
++      one build/stage3/make_c.json records, the
+       output is written whatever its bits, the verdict "written (source
+       changed)", and make_c.json's source says so; before, a larger output
+       of a new source left the old c.py while the record named the new
+-      source.  The order (since 2026-11-09): make_c.json first, naming the
++      source. With no prior record the bits rule applies (since 2026-11-10).
++      The order (since 2026-11-09): make_c.json first, naming the
+       pending c.py's sha256 and the verdict, then c.py replaced, then the
+       prov record and the seed; a kill between the two leaves at worst a
+       record ahead of the text, which bootstrap/status.py flags (c.py is
+@@ -224,25 +226,34 @@ file's mtime), so a re-run no longer overwrites the log before it;
+ make_c.json names the run's log and forms folder.
+ 
+   env/bin/python bootstrap/stage3/make_c.py [--workers N] [--starts fresh,tree,seeds]
+-      [--seeds DIR] [--sweeps N] [--passes N] [--dry] [--allow-length-check]
++      [--start-jobs N] [--seeds DIR] [--sweeps N] [--passes N] [--dry] [--allow-length-check]
+   env/bin/python bootstrap/stage3/make_c.py --provenance [--allow-length-check]
+   env/bin/python bootstrap/stage3/make_c.py --repin-anchor
++(--start-jobs defaults to 1, the serial start schedule. With N > 1, all
++prepared starts run unchanged in N spawned processes, each with --workers
++scorer threads and a separate forms/<RUN>/<start>.log. Source/seed checks
++and transfers stay in the parent. Results are aggregated in original
++best-first order before the same winner and write rules; a worker failure
++aborts before either record or c.py is landed. This changes scheduling,
++never the starts, sweeps, passes or proof requirements.)
+ (all with PYTHONPATH=src:. from the repository root; the quick checks are
+ --provenance and unit_c.py --readable PATH: make_c has no fast lane.)
+ """
+ import ast
++import contextlib
+ import difflib
+ import hashlib
+ import importlib.util
+ import io
+ import json
++import multiprocessing
+ import os
+ import subprocess
+ import sys
+ import threading
+ import time
+ import tokenize
+-from concurrent.futures import ThreadPoolExecutor
++from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+@@ -257,12 +268,16 @@ import prov  # noqa: E402  (bootstrap/prov.py, 2026-11-08: make_c.prov.json besi
+ 
+ def flags():
+     p = cli.make_c_flags(cli.parser(__doc__))   # the flags read here (make_c_cv.py took the same set until 2026-11-09)
++    p.add_argument("--start-jobs", type=int, default=1,
++                   help="independent start processes; each uses --workers scorer threads (default %(default)s)")
+     p.add_argument("--provenance", action="store_true", help="prove the links (a)-(g) only; seconds")
+     p.add_argument("--repin-anchor", action="store_true", help="re-pin the anchor of the frozen link")
+     return p
+ 
+ 
+ A = cli.parse(flags(), strict=__name__ == "__main__")   # before the lab's imports: --help writes nothing
++if A.start_jobs < 1:
++    raise SystemExit("make_c: --start-jobs must be positive")
+ DRY = A.dry                                 # 2026-11-06: every output under build/stage3/dry/, none in stage3/
+ BUILD = Path(P.STAGE3_DRY if DRY else P.STAGE3)   # build/stage3/dry/ or build/stage3/
+ RUN = time.strftime("%Y%m%d-%H%M%S")        # the run's start: its forms folder and log name (2026-11-09)
+@@ -279,7 +294,8 @@ import measure as MS  # noqa: E402  (r3/measure.py: minify; it reads build/loade
+ 
+ PY = ENV.PY                                # the venv interpreter (env/bin/python here)
+ WORKERS = int(A.workers)
+-ORDERS = (0, 1, 2, 3, 4, 6)                # the chain build's tuple (asserted in primer())
++START_JOBS = A.start_jobs                  # scheduling only: every prepared start still runs in full
++ORDERS = (0, 1, 2, 3, 4, 6)                # replaced by the fresh chain's tuple in primer()
+ # every scorer (Scorer, search2.Searcher) is given its tuple: ev has no default (card 15, 2026-11-08;
+ # Handle's default was set to ORDERS here before)
+ MAXB = 48000
+@@ -814,7 +830,8 @@ def m2_rename(src, primer, orders=None):
+     sweep changes nothing (at most SWEEPS); at ORDERS (None: this module's)."""
+     se = S.Searcher(primer, MAXB, workers=WORKERS, window=1500, log=lambda m: log("  M2 " + m),
+                     orders=ORDERS if orders is None else orders)
+-    cur, best = se.run(src, POOL, sweeps=SWEEPS, only=lambda b: b[0] != 0)
++    with se.ex:                           # release worker-local native handles between passes
++        cur, best = se.run(src, POOL, sweeps=SWEEPS, only=lambda b: b[0] != 0)
+     return cur, dict(end_bits=best, tries=se.ntry, full_evals=se.nfull)
+ 
+ 
+@@ -933,8 +950,9 @@ def m4_module(src, primer, orders=None):
+     at ORDERS (None: this module's)."""
+     se = S.Searcher(primer, MAXB, workers=WORKERS, window=None, log=lambda m: log("  M4 " + m),
+                     orders=ORDERS if orders is None else orders)
+-    start = se.full(src.encode())
+-    cur, best = se.run(src, POOL, sweeps=SWEEPS, only=lambda b: b[0] == 0)
++    with se.ex:
++        start = se.full(src.encode())
++        cur, best = se.run(src, POOL, sweeps=SWEEPS, only=lambda b: b[0] == 0)
+     return cur, dict(start_bits=start, end_bits=best, tries=se.ntry, full_evals=se.nfull)
+ 
+ 
+@@ -1037,12 +1055,13 @@ def primer(bundle=None, chain=CHAIN):
+     """b.py of the chain: stage1/chain_v2.py make upper (the tree's template,
+     frozen spelling, reader and c.py -- or BUNDLE as the content, into CHAIN),
+     rebuilt every run so it is never stale."""
++    global ORDERS
+     bundle = Path(bundle or HERE / "c.py")
+     log(f"primer: stage1/chain_v2.py make upper --out {chain} (c.py {sha(bundle.read_bytes())[:16]})")
+     subprocess.run([PY, str(BOOT / "stage1" / "chain_v2.py"), "make", "upper", "--out", str(chain),
+                     "--bundle", str(bundle)], cwd=BOOT / "stage1", check=True, stdout=subprocess.DEVNULL)
+     b = P.fresh(chain / "upper")           # build.json, its files checked against it (2026-11-08)
+-    assert tuple(b["orders"]) == ORDERS, b["orders"]
++    ORDERS = tuple(b["orders"])
+     assert b["bundle_sha256"] == sha(bundle.read_bytes()), "the primer's build is not of the bundle"
+     return (chain / "upper" / "b.py").read_bytes(), b
+ 
+@@ -1444,6 +1463,75 @@ def run_start(name, start, m1, pb, sc, ex):
+     return cur, rec
+ 
+ 
++def start_worker(job):
++    """Run one prepared start in a spawned process, with no parent writers.
++
++    Imports recompute module defaults, including FORMS and ORDERS, so every
++    setting used by run_start is supplied by the parent explicitly. Only
++    this start's forms and log are written; main() and land() are never run.
++    """
++    global FORMS, ORDERS, WORKERS, SWEEPS, PASSES, MAXB, POOL, INHERITED, LOG, LOG_FILE
++    FORMS, ORDERS = Path(job["forms"]), tuple(job["orders"])
++    WORKERS, SWEEPS, PASSES, MAXB = (job[k] for k in ("workers", "sweeps", "passes", "maxbytes"))
++    POOL, INHERITED = list(job["pool"]), tuple(job["inherited"])
++    LOG, LOG_FILE = [], None
++    path = FORMS / f"{job['name']}.log"
++    try:
++        with path.open("w") as stream, contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
++            with ThreadPoolExecutor(WORKERS) as ex:
++                sc = Scorer(job["primer"], ORDERS)
++                text, record = run_start(job["name"], job["text"], job["base"], job["primer"], sc, ex)
++            # The scorer's main-thread handle is independent of the worker
++            # handles released when the executor's threads finish.
++            del sc
++        record["worker_log"] = shown(path)
++        return text, record
++    finally:
++        LOG, LOG_FILE = [], None
++
++
++def run_starts(starts, pb, sc, ex):
++    """All prepared starts, returned in their original best-first order.
++
++    A start is independent after transfer: no candidate or proof depends on
++    an earlier start's result. Processes isolate names2._ROOT; threads are
++    still used only for the existing candidate scoring within each start.
++    """
++    if START_JOBS == 1:
++        for _, name, text, _, base in starts:
++            yield run_start(name, text, base, pb, sc, ex)
++        return
++    assert len({name for _, name, _, _, _ in starts}) == len(starts), "duplicate start form paths"
++    jobs = [dict(name=name, text=text, base=base, primer=pb, orders=tuple(ORDERS),
++                 forms=str(FORMS.resolve()), workers=WORKERS, sweeps=SWEEPS, passes=PASSES,
++                 maxbytes=MAXB, pool=tuple(POOL), inherited=tuple(INHERITED))
++            for _, name, text, _, base in starts]
++    # M1 is finished; release its idle candidate threads and native tables
++    # before adding child processes. The caller's later shutdown is harmless.
++    ex.shutdown(wait=True)
++    executor = ProcessPoolExecutor(max_workers=START_JOBS, mp_context=multiprocessing.get_context("spawn"))
++    futures, done = {}, [None] * len(jobs)
++    try:
++        for i, job in enumerate(jobs):
++            futures[executor.submit(start_worker, job)] = i
++            log(f"start {job['name']} queued; worker log {shown(FORMS / (job['name'] + '.log'))}")
++        for future in as_completed(futures):
++            i = futures[future]
++            done[i] = future.result()       # an assertion/failure aborts before pipeline returns or lands
++            log(f"start {jobs[i]['name']} worker finished ({done[i][1]['wall_s']:.0f} s)")
++    except BaseException:
++        for future in futures:
++            future.cancel()
++        if hasattr(executor, "terminate_workers"):
++            executor.terminate_workers()
++        else:
++            executor.shutdown(wait=True, cancel_futures=True)
++        raise
++    else:
++        executor.shutdown(wait=True)
++    yield from done
++
++
+ def make_starts(m0, m1, n1, pb, tree, tree_m1):
+     """The starts after M1 (2026-11-06), those of STARTS: fresh (M1's text),
+     tree (the tree's c.py, TREE) and seeds (every SEEDS/*.py; one whose text
+@@ -1513,10 +1601,9 @@ def pipeline(ming, pb, pbuild, ex, tree):
+     starts = sorted(((sc(t), n, t, r, f) for n, t, r, f in make_starts(m0, m1, len(r1["steps"]), pb, tree,
+                                                                       tree_m1)), key=lambda x: x[0])
+     log(f"  starts, best first: {', '.join(f'{n} {b / 8:.1f} B' for b, n, _, _, _ in starts)}; sweeps <= {SWEEPS}, "
+-        f"passes <= {PASSES}")
++        f"passes <= {PASSES}; start jobs {START_JOBS}, scorer workers per start {WORKERS}")
+     done, base_of = [], {}
+-    for b0, name, text, rep, base in starts:
+-        c, r = run_start(name, text, base, pb, sc, ex)
++    for (_, name, text, rep, base), (c, r) in zip(starts, run_starts(starts, pb, sc, ex)):
+         r["transfer"] = rep
+         done.append((c, r))
+         base_of[name] = base
+@@ -1536,7 +1623,10 @@ def pipeline(ming, pb, pbuild, ex, tree):
+                    m1=dict(r1, bytes=len(m1.encode()), sha256=sha(m1)),
+                    tree_m1=dict(steps=tsteps, bytes=len(tree_m1.encode()), sha256=sha(tree_m1),
+                                 inline_set_equals_fresh=same),
+-                   starts_table=table, kept_start=kept["start"], starts=[r for _, r in done]), \
++                   starts_table=table, kept_start=kept["start"], starts=[r for _, r in done],
++                   start_execution=dict(jobs=START_JOBS, workers_per_start=WORKERS,
++                                        method="spawn" if START_JOBS > 1 else "serial",
++                                        aggregation_order=[name for _, name, _, _, _ in starts])), \
+         base_of[kept["start"]], tree_m1
+ 
+ 
+@@ -1592,10 +1682,13 @@ def write_prov(rec, seeds_entry):
+                          (rec.get("m1_to_c") or {}).get("error"))]
+     decisions = [prov.decision("the kept start", "the start whose descent ends with the fewest full-evaluation "
+                                "bits under the primer", rec["output"]["start"]),
++                 prov.decision("start execution", "all prepared starts keep the same search and proof budgets; "
++                               "process scheduling preserves original aggregation order", rec["start_execution"]),
+                  prov.decision("the write", "when c_readable.py is the source make_c.json recorded, c.py is "
+                                "replaced only when the output's bits under the primer are below the tree's; "
+-                               "when the source changed (or there was no record), the output is written whatever "
+-                               "its size; equal texts write nothing (write_rule, 2026-11-09)", rec["verdict"])]
++                               "when a recorded source changed, the output is written whatever its size; "
++                               "without a record the same bits rule decides; equal texts write nothing "
++                               "(write_rule, 2026-11-09/10)", rec["verdict"])]
+     return prov.write(BUILD / "make_c.json", Path(__file__).resolve(), ins, checks, decisions)
+ 
+ 
+@@ -1639,7 +1732,10 @@ def main():
+     mt = make_typed()
+     r2_tree = len(mt.r2_payload(prev.encode(), pb, ORDERS))
+     assert r2_tree == pbuild["r2_payload_bytes"], ("r2_payload(c.py) != the chain's", r2_tree, pbuild)
+-    c, rp, kept_m1, tree_m1 = pipeline(ming, pb, pbuild, ex, prev)
++    try:
++        c, rp, kept_m1, tree_m1 = pipeline(ming, pb, pbuild, ex, prev)
++    finally:
++        ex.shutdown(wait=True)
+     rec.update(rp, primer=dict(rp["primer"], path=str(PRIMER.relative_to(ROOT))))
+     sc = Scorer(pb, ORDERS)
+     tb, ob = sc(prev), sc(c)
+@@ -1683,7 +1779,8 @@ def main():
+                            sha256=sha(readable), record=shown(RECORD)),
+                run_start=RUN, forms=shown(FORMS), log=shown(logpath),
+                starts_run=list(STARTS), seeds=shown(SEEDS),
+-               sweeps=SWEEPS, passes=PASSES, dry=DRY, workers=WORKERS, wall_s=round(time.time() - t0, 1))
++               sweeps=SWEEPS, passes=PASSES, dry=DRY, workers=WORKERS, start_jobs=START_JOBS,
++               wall_s=round(time.time() - t0, 1))
+     log(f"c.py {len(now.encode())} B, sha256 {sha(now)[:16]} ({verdict}); {time.time() - t0:.0f} s")
+     land(BUILD / "make_c.json", rec, out, c if written else None)   # the record first, then c.py
+     write_prov(rec, seeds_entry)                  # since 2026-11-08 (card 12): make_c.prov.json, additive
+diff --git a/bootstrap/stage1/test_joint.py b/bootstrap/stage1/test_joint.py
+index 88b7d7a0..dea71d33 100644
+--- a/bootstrap/stage1/test_joint.py
++++ b/bootstrap/stage1/test_joint.py
+@@ -112,8 +112,17 @@ def test_converged_state_reproduced(tmp_path, case) -> None:
+     assert prop['record']['exact_bits'] == rec['result']['exact_bits']
+     assert prop['record']['joint']['moves'] == []
+     assert prop['joint']['reader_candidate'] == 'reader unchanged'
+-    assert prop['record']['before_joint']['final_exact'] == frozen['record']['final_exact']
+-    assert len(prop['record']['joint_rounds']) == 1
++    old_record = frozen['record']
++    if 'joint' in old_record:
++        original_numbers = old_record['before_joint']
++        prior_rounds = old_record.get('joint_rounds', [old_record['joint']])
++    else:
++        original_numbers = {k: old_record.get(k) for k in ('final_exact', 'frozen_of_record_exact')}
++        prior_rounds = []
++    assert prop['record']['before_joint'] == original_numbers
++    assert prop['record']['joint'] == prop['joint']
++    assert prop['record']['joint_rounds'] == prior_rounds + [prop['joint']]
++    assert prop.get('history', []) == frozen.get('history', [])
+     # a landed proposal run again keeps the search's numbers and appends the round
+     again = dict(prop, record=dict(prop['record']))
+     (tmp_path / 'again').mkdir()
+@@ -121,7 +130,8 @@ def test_converged_state_reproduced(tmp_path, case) -> None:
+     J.write(case, str(tmp_path / 'again'), reader0, reader0, rec['letters'], again, start, start,
+             dict(rec, moves=[], permutation={}), {}, str(tmp_path / 'again.json'), inp=INP)
+     p2 = json.load(open(tmp_path / 'again.json'))['record']
+-    assert p2['before_joint'] == prop['record']['before_joint'] and len(p2['joint_rounds']) == 2
++    assert p2['before_joint'] == original_numbers
++    assert p2['joint_rounds'] == prop['record']['joint_rounds'] + [p2['joint']]
+     # the reader proposal: the reader of record, already landed
+     assert open(out / 'best_typed.py').read() == reader0
+     assert not (out / 'candidate_reader.py').exists()
+@@ -201,6 +211,46 @@ def test_land_refuses_other_inputs(tmp_path, monkeypatch) -> None:
+     assert 'other inputs' in json.load(open(tmp_path / 'out' / 'land.json'))['why']
+ 
+ 
++@pytest.mark.parametrize('proposal_case', ['upper', 'lower'])
++def test_reader_landing_uses_staged_proposal_case(tmp_path, monkeypatch, proposal_case) -> None:
++    """Identity lanes need CASE/build.json, not the staging parent directory."""
++    inp = scratch_inputs(tmp_path)
++    was = frozen_bytes(inp)
++    out = tmp_path / 'out'
++    before = {c: dict(typed_total=100, apy_chars=20) for c in J.LAND_CASES}
++    facts = dict(case=proposal_case, sha256='0' * 64, perm={'f': 'n', 'n': 'f'},
++                 prop=dict(joint=dict(moves=['fn'])), before=before, reader_moved=True,
++                 candidate=str(tmp_path / 'candidate_reader.py'))
++    monkeypatch.setattr(J, 'land_check', lambda *args: facts)
++
++    def stage(*args):
++        for c in J.LAND_CASES:
++            folder = out / 'land' / 'build' / c
++            folder.mkdir(parents=True)
++            (folder / 'build.json').write_text(json.dumps({'case': c}))
++        return dict(before, upper=dict(typed_total=99, apy_chars=20))
++
++    seen = []
++
++    def check_command(cmd, logf, what):
++        chain = cmd[cmd.index('--chain') + 1]
++        assert chain == str(out / 'land' / 'build' / proposal_case)
++        assert json.load(open(os.path.join(chain, 'build.json')))['case'] == proposal_case
++        assert '--write' in cmd and '--search' in cmd and '--winner' in cmd
++        seen.append(chain)
++        raise J.Refused('identity-check failure must still stop the landing')
++
++    monkeypatch.setattr(J, 'stage', stage)
++    monkeypatch.setattr(J, 'run_logged', check_command)
++    # An explicit proposal determines the case, not the separate CLI default.
++    cli_case = 'lower' if proposal_case == 'upper' else 'upper'
++    assert J.land(str(tmp_path / 'proposal.json'), cli_case, str(out), 2, inp,
++                  os.path.join(J.ROOT, 'r2reader')) == J.REFUSED
++    assert len(seen) == 1
++    assert frozen_bytes(inp) == was
++    assert 'identity-check failure' in json.load(open(out / 'land.json'))['why']
++
++
+ def test_land_decides_and_writes_history(tmp_path, monkeypatch) -> None:
+     now = {c: built(c) for c in J.LAND_CASES}
+     typed, chars = now['upper']['typed_total'], now['upper']['apy_chars']
+@@ -208,7 +258,7 @@ def test_land_decides_and_writes_history(tmp_path, monkeypatch) -> None:
+     path = crafted(tmp_path, inp)
+     # an earlier landing's history in the upper file, which the landing carries
+     up = json.load(open(inp.frozen_of('upper')))
+-    up['history'] = [dict(date='2026-11-01', by='earlier')]
++    up['history'] = list(up.get('history', [])) + [dict(date='2026-11-01', by='earlier')]
+     open(inp.frozen_of('upper'), 'w').write(json.dumps(up, indent=1) + '\n')
+     was = frozen_bytes(inp)
+     base = {c: J.totals(now[c]) for c in J.LAND_CASES}             # the as-built totals of now
+@@ -227,9 +277,10 @@ def test_land_decides_and_writes_history(tmp_path, monkeypatch) -> None:
+     landed = {c: json.load(open(inp.frozen_of(c))) for c in J.LAND_CASES}
+     assert landed['upper']['letters'] == prop['letters'] and M.stale(landed['upper']) is None
+     assert landed['lower']['letters'] == json.loads(was['lower'])['letters']      # the reader did not move
+-    assert [h['by'] for h in landed['upper']['history']] == ['earlier', 'stage1/joint.py --land']
+-    assert [h['by'] for h in landed['lower']['history']] == ['stage1/joint.py --land']
+     e = landed['upper']['history'][-1]
++    assert e['by'] == 'stage1/joint.py --land'
++    for c in J.LAND_CASES:
++        assert landed[c]['history'] == json.loads(was[c]).get('history', []) + [e]
+     assert e['proposal_sha256'] == sha and e['moves'] == ['kn'] and e['reader'] == 'unchanged'
+     assert e['before']['upper']['typed_total'] == typed and e['after']['upper']['apy_chars'] == chars - 1
+     assert e['inputs'] == M.spelling_inputs(inp) == landed['upper']['inputs'] == landed['lower']['inputs']

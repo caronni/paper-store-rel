@@ -21,11 +21,41 @@ CAUSE string or `None`, and every seat and retirement is one generic
 BIRTH and grow only when its birth fact is folded again (a re-placed
 window's new reach; for the residue rows `tiles.local` / `tiles.planek` /
 `tiles.swim`, since 2026-10-03, an evidence or colour row that newly
-covers a tile-lane they already ARMED — it extends the standing
+covers a tile at one ppc they already ARMED — it extends the standing
 bookmark and never creates one); every derived relation is the store's, and the
 store routes a change to the key its owner already holds — which is why
 `place` reads its own `place_stage` key and nothing of its children,
 and why `place_settled` left the vocabulary.
+
+Since 2026-11-21 the operator holds a row by hand: the diag pane's
+checkbox (DIAG-DESIGN §0, amended) sets `operator.PluginSwitch`, and
+the engine applies it at its loop top (`_Engine._schedule`). A row that
+is off keeps its seats PARKED beside the frontier — the entry is held
+aside unchanged and the worker keeps its `seat_seq`, so a wake at the
+same price stands, a wake at a new price seats anew and the parked
+entry goes stale — and nothing of its fires; a seat taken while the row
+is off parks too. A retirement drops the seat from `queued`; its parked
+entry stays behind, is skipped at the pop once the row is on again, and
+does not count for the all-on rule (lazy deletion, like the heap's).
+Each change of the applied set is one `PluginSwitched` event with its
+cause (`operator`, `all_on`); a run nobody clicks on emits none and is
+unchanged. The switch lives in the process: a resumed run starts with
+every row on.
+
+THE ALL-ON RULE is the strict reading (chosen 2026-11-21): when a fill
+leaves nothing in flight and a LIVE parked seat stands, every row flips
+on and the fill runs again, so the switch never ends a run. While
+any job is in flight the operator's set stands, free workers or not,
+because that job's merge may seat rows that are on. Flipping on whenever
+a slot idles was rejected: it would undo the knob as soon as the on
+rows run thin. The price is parallelism, not the run — while any job
+is in flight (an on row's, or a clicked-off row's that was running when
+it was clicked) the other slots can stay idle, and that lasts as long
+as merges keep seating on rows, not one job. The flip is a
+compare-and-swap
+on the revision the engine applied (`PluginSwitch.all_on`): a click
+that lands during the fill is applied first and judged again, never
+overwritten.
 
 The block below is GENERATED — reprint it with `python -m holo.receiver schedule
 [--format REF]` and paste it back; a golden test fails when the two
@@ -43,8 +73,8 @@ bookmark's fire ordinal so far, `last_cost` the price this worker was
 last pushed at. A row that wants its re-runs to grow more expensive
 prices them itself — the escalation door, opened by the 2026-08-29 night
 rulings. A row whose re-runs are not all the same KIND of work keeps its
-own ordinal in the store instead of pricing off `attempts` (the colour
-lane, below). A `*n` in the ladder is derived, not asserted: the table
+own ordinal in the store instead of pricing off `attempts` (the `color`
+row, below). A `*n` in the ladder is derived, not asserted: the table
 reads the row's own cost function and marks the declared price it
 multiplies by an ordinal — the engine's argument, or a local name the row
 binds from a read on its own store.
@@ -133,7 +163,7 @@ Debt rows carried in this build (rulings 2026-08-29):
   deleted the attempt digest; the version floor is the whole story).
   A revised placement refines again only when its certified reach
   strictly outgrows the adopted revision's basis (the gated lift).
-  Both refinement lanes then refuse `pose_already_stands` when the fit's
+  Both refinement rows then refuse `pose_already_stands` when the fit's
   answer is a geometry the window has already stood at — its accepted
   placement or any adopted revision (`RULINGS.md` D4, 2026-09-04): the
   chain may not oscillate, and no re-read is fired for one. What the
@@ -141,15 +171,15 @@ Debt rows carried in this build (rulings 2026-08-29):
   `measure/refine_chains/` — 2,788 windows have adopted twice, 272 three
   or more times, the longest chain is five, and the composed drift over
   a chain reaches 0.954 cells and 0.35°.
-- `refine.color` (the colour lane, v1's `color_refine` numerics
-  verbatim): labels = per-plane presence bits — furniture (word/dust)
-  contributes all three planes, certified cargo the planes its
+- `refine.color` (the colour refinement row, v1's `color_refine` numerics
+  verbatim): labels = per-plane presence bits — pilots (word/dust)
+  contributes all three planes, certified data cells the planes its
   certificates reconstruct; the fit is K's two-stage grid on a frozen
   per-plane affine calibration minted from the baseline pose; the gate
-  is held-out improvement plus the furniture non-regression (slack
+  is held-out improvement plus the pilot non-regression (slack
   1e-9). It subscribes per stream to the certified tiles in its reach
   and to its own pose; the two v1 crop-free pre-gates (no certified
-  cargo / certified-complete) refuse before any pixel read. An adopted
+  data cells / certified-complete) refuse before any pixel read. An adopted
   revision folds as a Placement with route `refine`, which re-fires
   the whole colour lane (color -> ColorEvidenceRow -> tiles.scan)
   through the ordinary declared reads — no bespoke wiring.
@@ -188,39 +218,68 @@ Debt rows carried in this build (rulings 2026-08-29):
   the zero-wrong audit is the only bar. On both sims it fires ZERO
   times — its price puts it last and by then the page is done, which is
   the designed behaviour; its yield case is the real-sheet residue.
-- `color` assembly vs re-fit: the lane does two different kinds of work
+- `color` assembly vs re-fit: the row does two different kinds of work
   and prices them apart. ASSEMBLY — first evidence for placed windows
-  the lane has never covered — always costs 15 + the rung premium,
+  the lane-page has never covered — always costs 15 + the level premium,
   however many times it happens, because it is first work and belongs
   ahead of cold placement, not behind it. It applies the STANDING head
   to the debt windows and fits nothing (so it publishes no context
   population and weighs no pooled head: both belong to the fit, and
-  every fit still does them). A RE-FIT — the lane settled, every placed
+  every fit still does them). GROWTH (2026-11-22, the owner's ruling on
+  `COLOUR-HEAD-2026-11-21.md`): an assembly wake refits the head over
+  the whole lane-page instead, at the same price, once the lane's placed
+  windows number twice the lane's fit basis, a store cell every fit sets
+  to the windows it covered (`color_lane_fit_windows`;
+  `color_region.growth_owed`, `GROWTH_FACTOR` 2). A head fitted on the
+  one or seven windows the first fire happened to catch is first work
+  still: the record of 2026-11-21 shows a one-window head certifying
+  almost nothing until the lane settles, which on a chained page comes
+  only when placement stalls. About log2 N growth fits a lane-page, their
+  total cpu about twice the last one's; a growth fit never raises the re-fit
+  ordinal (`ColorLaneFit.growth`: first work, and a log2 cadence cannot
+  thrash); a refused fit of either kind sets the basis too, and a
+  refused growth fit runs the assembly it displaced in the same job
+  (event reason `assembled_after_refused_growth`), so no window goes
+  unread and no further growth fit is owed before the next doubling.
+  THE FIT'S BINS (2026-11-22, the owner's ruling on
+  `measure/e049_colour_head_labels/`): a fit's context curves, their gates, the validation population, the pooled
+  candidate's gate and the published population are fitted on bins with every
+  neighbour provisional, the pilots' neighbours included, and its rows read with
+  exact bits where known, so certified cells as labels no longer cost the
+  remainder; every fit through finish_region_stack, the lane head's and the uplift
+  arms', fits so, the arms unmeasured then (measured 2026-11-24 on the uplift fixture: A3's no-certificate first pass lost 12 of 16 certificates, which the arm hands back; A4b's margin went from +143 to -53 cells of 65,536; the ledger of src/holo/receiver/tests/test_h3_uplift_existence.py). The fit reads the region once and counts the neighbours a second time: 7 to 17 % more on a settled refit of 200 to 300 windows, the three lanes' colour cpu 541 against 434 cpu-s on
+  page 7 (measure/e049_colour_head_qual, Q4 against Q1; the instrument's quarter was its
+  wrapper's double read).
+  A RE-FIT — the lane-page settled, every placed
   window covered, and evidence, certificates, plane fields or the
-  pooled head moved — pays 160 x the number of head fits the lane has
-  actually performed (160, 320, 480 …) plus the rung premium. The
+  pooled head moved — pays 160 x the number of head fits the lane-page has
+  actually performed, growth fits excepted (160, 320, 480 …), plus the level premium. The
   colour context head fits on every label the region owns — the
   40,000-label subsample is gone (ruling 2026-08-29 night; K's context
-  was never capped) — so a re-fit is a real and growing cost, and a lane
+  was never capped) — so a re-fit is a real and growing cost, and a lane-page
   woken again and again drifts behind cheaper work instead of thrashing
   at a flat price. The ordinal is a store cell the fold maintains, never
   the bookmark's fire count: assembly fires are fires, and pricing off
   `attempts` charged the escalation for fits that were never performed,
   which is what starved colour payload work until placement was
-  exhausted (defect fixed 2026-08-30). Nothing caps the lane: it may
+  exhausted (defect fixed 2026-08-30). Nothing caps the lane-page: it may
   re-fit as often as new evidence justifies, it simply queues later
-  each time.
+  each time. The growth tail (2026-11-22): on page 7 the fits beyond
+  about 64 windows cost 6 to 83 cpu-s each (before the two-pass fit of the same day, which adds 7 to 17 % to a settled refit and about 8 % to a growth fit) at a price of 15 to 19 and
+  measured nothing (the head saturated by 64 windows,
+  `COLOUR-HEAD-2026-11-21.md` §9); a cap on the growth
+  fits are open.
 - `color.pooled_ctx` (the first supplemental colour arm, branch
   `holo3-ctxmatrix`): one printed page seen by several captures is one
   channel seen several times, so the per-(state, plane) context matrix
-  is fitted ONCE from every capture's labels for that page at that rung
-  and offered to each lane as a candidate. Subject = (page, ppc); born
+  is fitted ONCE from every capture's labels for that page at that ppc
+  and offered to each lane-page as a candidate. Subject = (page, ppc); born
   only when a SECOND capture publishes a context population for the
-  same page and rung, so a single-capture run never has the row at all.
+  same page and ppc, so a single-capture run never has the row at all.
   Price 170 x its own fire ordinal — above the payload band, below
-  refinement. Each lane adopts the pooled head only if it beats that
-  lane's own head on that lane's own held-out labels under the standing
-  three-way gate (total strictly better, neither furniture leg worse),
+  refinement. Each lane-page adopts the pooled head only if it beats that
+  lane-page's own head on that lane-page's own held-out labels under the standing
+  three-way gate (total strictly better, neither pilot leg worse),
   so a pooled fit that does not help is a no-op, never a worse head;
   the pooled cell itself is a decision cell the store gatekeeps by
   `data.pooled_ctx_ordinal` (adopted > refused, then lanes, then rows,
@@ -235,7 +294,7 @@ Additive residue rows (the toolbox doctrine, docs/TOOLBOX-INVENTORY §1):
   windows that cover ONE failed tile, whatever the standing receiver
   fits region-wide, and re-reads that tile under the result at
   the heavy 150-iteration budget. Two arms, one row.
-  ITS SUBJECT IS THE TILE-LANE `(page, ty, tx, ppc)`, not the
+  ITS SUBJECT IS THE TILE AT ONE PPC `(page, ty, tx, ppc)`, not the
   tile-STREAM (2026-09-21): the fit is a property of the covering
   windows, so C, M and Y of one tile used to build the SAME head three
   times under three bookmarks — 78 % of sheet H's job CPU for 690
@@ -246,7 +305,7 @@ Additive residue rows (the toolbox doctrine, docs/TOOLBOX-INVENTORY §1):
   correction per REGION and applies it everywhere; this arm fits the
   same correction over the covering windows alone, on labels those
   windows can prove — the format's own word and filler bits plus the
-  cargo cells that certified NEIGHBOURING tiles re-encode (`refine`'s
+  data cells that certified NEIGHBOURING tiles re-encode (`refine`'s
   label provenance, verbatim).
   COLOUR ARM: colour has no separate context row. `color_region` fits
   the WHOLE head per lane and page in one job — QDA class model, the
@@ -271,21 +330,21 @@ Additive residue rows (the toolbox doctrine, docs/TOOLBOX-INVENTORY §1):
   radius: it is exactly the tiles the covering windows cover, read from
   the store's own evidence reach and colour-row cover (the window grid
   bounds that at ⌈(WINDOW_CELLS−1)/TILE_CELLS⌉ = 4 tiles). It
-  subscribes to the CHAIN HEAD's verdicts of its own tile — scan and
-  union, `local_ctx.READ_STAGES`, every stream of the tile-lane (since
-  2026-10-03; a retry150 failure arms it through the footing ledger but
+  subscribes to the SCAN AND UNION ROWS' verdicts of its own tile —
+  `local_ctx.READ_STAGES`, every stream of the tile at that ppc (since
+  2026-10-03; a retry150 failure arms it through the per-ppc failure ledger but
   wakes nothing — its own local150 never arms it) — to every
   certificate in that neighbourhood, and on colour to the three page fields and the
   covering windows' poses (`pose_affine`: the colour arm samples the
   raster through them): a new certified neighbour, a re-solved field or
   a pose revision re-fires it, and new evidence reaches it the way the
-  ladder intends — through the chain head's re-decode and the fresh
+  residue ladder intends — through the scan and union rows' re-decode and the fresh
   verdict that re-arms the rung. Before 2026-09-21 it read `tiles.scan`'s
   own evidence keys, which is the same thing said one rung too early.
   Price 220 = it pays a calibrate-class fit (15) and a payload attempt
   (20) on top of a pose the refinement rows at 200 may still move under
   it, so it queues behind all of them — on its FIRST fire. Every later
-  fire of the same tile-lane adds 220 (base + base x earlier fires, the
+  fire of the same tile at the same ppc adds 220 (base + base x earlier fires, the
   one convention of every residue row since 2026-10-18): the row was
   flat until then, and its re-fires — fires six and up at 1,236 cpu-s
   per certificate on e046, 2,092 on e042's sheet I, 38–45 % of those
@@ -304,7 +363,7 @@ Additive residue rows (the toolbox doctrine, docs/TOOLBOX-INVENTORY §1):
   carries those labels into the one fit that is still region-wide.
   Colour is the opposite case and the record says so: the per-window
   photometric map (§6.5, A3) measured +46 certificates on hp c3-cmy8
-  and +6/+7 as a supplemental lane, because colour's class model IS
+  and +6/+7 as a supplemental arm, because colour's class model IS
   region-wide and a window's own photometry is not the region's.
 
 `fields.collect` and `fields` are THE PAGE FIELD, always on for a
@@ -318,7 +377,7 @@ scrap are axes the evidence POOLS over.
 `fields.collect` (subject the capture-page, born by a placement and by a
 certificate, priced 180 x its own fire ordinal) measures: a tile
 certified in all three planes is correlated WHOLE against its own 4,096
-known cells, every other addressed tile gives the format's own furniture
+known cells, every other addressed tile gives the format's own pilots
 at even site parity to a per-tile correlation and its odd half to a
 blind held-out log-loss sweep, and each tile is measured once, at the
 finest decimation level with a placement over it. Every probe is
@@ -350,7 +409,7 @@ observation clock at solve time, so a solve over more evidence
 supersedes one over less.
 
 - `tiles.swim` (the per-plane local-affine rescue, price 240 plus 240
-  for every earlier fire of the tile-lane, COLOUR ONLY) is where that
+  for every earlier fire of the tile at that ppc, COLOUR ONLY) is where that
   field stops. Even speaking
   honest dots the field is a smoothed TRANSLATION statistic — one delta
   per tile, pooled by weighted median and smoothed over a two-tile
@@ -374,28 +433,28 @@ supersedes one over less.
   target the starting pose matches by construction, and the search
   would refuse to leave it.
   THE LABELS are the design. Every cell in the objective is proven
-  before the search starts — the format's own word and dust furniture,
-  whose three plane bits are a function of the address, plus the cargo
+  before the search starts — the format's own word and dust pilot sites,
+  whose three plane bits are a function of the address, plus the data cells
   of NEIGHBOURING tiles whose certificates re-encode through the
-  printed format. The target tile's own cargo, the bits the correction
-  will be judged by, takes no part. That is the difference from the
+  printed format. The target tile's own data cells, the bits the correction
+  will be judged by, take no part. That is the difference from the
   blind loop INDEPENDENT-PLANES section 2.12 measured: feeding the
   decoder's own decisions back reached 44% of the oracle at best, lost
   half of that on the second iteration and certified nothing; this
   objective has no fixed point to chase and the row searches once.
-  Furniture alone is enough, so the row works in a dead band where
+  The pilots alone are enough, so the row works in a dead band where
   nothing has ever certified — which is exactly why its eligibility
   carries NO certified-neighbour clause where `tiles.local` does:
   colour, an armed uncertified stream, covered by a placed colour window.
-  THE SUBJECT is the tile-LANE `(page, ty, tx, ppc)` since 2026-10-03,
-  as `tiles.local`'s has been since 2026-09-21: the search and the head
+  THE SUBJECT is the tile AT ONE PPC `(page, ty, tx, ppc)` since 2026-10-03,
+  as `tiles.local`'s has been since 2026-09-21: the search and the colour head
   read through it never touch a stream, so one fire builds them once and
   attempts every armed uncertified stream off that one cut (one verdict
   per stream), and the row retires only when every stream of the tile
   is certified. `tiles.planek` stays per stream — its search is.
   TRANSIENT and monotone, on the same law as `tiles.local` and
-  `tiles.uplift`: the affines are built in the job, reach the head
-  through the position-based `offsets_of` seam (handed the head's own
+  `tiles.uplift`: the affines are built in the job, reach the colour head
+  through the position-based `offsets_of` seam (handed the colour head's own
   rows, so an offset can never misalign), feed one attempt and are
   discarded; the row emits only `AttemptFact` and `Certificate`, a
   plane the search refuses is read at exactly the offsets the standing
@@ -460,9 +519,13 @@ supersedes one over less.
 
 ## The life of a decode, told through the table
 
-Ingest converts each scan into the resolution ladder and the survey
+Ingest converts each scan into the decimation ladder and the survey
 finds the printed regions — one worker each, price 10, fired once.
-Every (region x rung) then births its window grid, and each window gets
+A `--sawtooth` file, where one is given, is folded as its capture's
+step profile at the start of the run, before any job (no row, no price;
+the `steps` row of 2026-11-21 left the receiver on 2026-11-26,
+SAWTOOTH-SPLIT-2026-11-26, its detector now `./confetti.py sawtooth`).
+Every (region x resolution level) then births its window grid, and each window gets
 a `place` worker whose bookmark walks the placement ladder: consult the
 ring of already-placed neighbours (price 40), quarter the window if a
 refusal ARMED that (the subdivide rung, also 40 and behind an untried
@@ -472,20 +535,23 @@ this ladder of their own, never offered below the subdivision floor),
 decode address words in the centre then the rest of the window
 (60/80), widen the consult (120), cold-search the page by correlation
 (250/260), and with every rung spent quarter it LAZILY on the same
-subdivide rung. Coarse rungs pay
-+2 per rung less than fine ones, so the whole sheet places
+subdivide rung. Coarse levels pay
++2 per level less than fine ones, so the whole sheet places
 coarse-to-fine without any phase machinery. An accepted placement
-births the window's `calibrate` worker (15+rung): sample cells, fit the
+births the window's `calibrate` worker (15+level): sample cells, fit the
 score-to-probability map, hand evidence to the region `ctx` worker
 (the context detector, one per region). Each tile the evidence covers
-births `tiles.scan` (20+rung), which assembles its decoder input at
+births `tiles.scan` (20+level), which assembles its decoder input at
 fire time — cut this tile's cells from the covering windows' evidence,
-per-cell owner by held-out loss (Wave 2: `tiles.freeze` deleted);
+per-cell owner by held-out loss (Wave 2: `tiles.freeze` deleted); the
+records are taken at the pop and the cut is built in the job, off the
+engine thread, for the scan, union, retry and cond rows alike
+(2026-11-27);
 a second capture's evidence births
 `tiles.union`; a failed attempt births `tiles.retry` at the same
 price on K, cmy7 and cmy8 — retries are ordinary work, never gated by
 close readiness (the v2 gate law). On a cmy page alone the retry is
-priced 241+rung (stage
+priced 241+level (stage
 `retry_cmy`, the owner's price balance, 2026-10-18): on the e044 pages it
 spent 20-25 % of the run's CPU for 3-11 certificates while the first
 fires of `tiles.local` and `tiles.swim` minted at 1.2 and 6 cpu-s per
@@ -502,8 +568,8 @@ floors the conditional LLRs (the 2026-10-12 implementation review, F2). A
 VERDICT IS A FACT WITH A KEY (`attempt`, 2026-09-21),
 so the residue ladder is a subscription and not only a birth order:
 `tiles.retry` reads its own baseline verdict and nothing else, and
-`tiles.local`, `tiles.planek` and `tiles.swim` read the chain head's
-verdicts (scan and union; a retry150 failure arms all three and a
+`tiles.local`, `tiles.planek` and `tiles.swim` read the scan and union rows'
+verdicts (a retry150 failure arms all three and a
 local150 failure arms `tiles.swim` only, without waking them, 2026-10-03) plus the inputs they alone have. On a cmy page those three are
 cmy8's rows TRANSLATED, not new rows (2026-10-12, CMY-RECEIVER-PLAN A7):
 `tiles.planek` reads a label stream as the sum of its toners' isolated
@@ -546,10 +612,10 @@ admission gate (a v2 artefact, deleted by ruling — pure cost order).
 
 ## How this keeps the spirit of v1 (the receiver that closed everything)
 
-v1 ran phases: rung-major sweeps, then mop-up, then refinement, then
+v1 ran phases: level-major sweeps, then mop-up, then refinement, then
 supplemental passes, each seeing the settled state of the last. holo3
 reproduces each as an emergent property of prices and subscriptions:
-rung-major = the +2/rung price step; "refinement sees the maximal
+level-major = the +2/level price step; "refinement sees the maximal
 certificate frontier" = price 200 puts it after everything cheaper AND
 its per-tile subscriptions re-fire it as the frontier grows; the retry
 tail = ordinary priced work that naturally runs late.  (Mop-up was the
@@ -591,12 +657,12 @@ byte-identity claims stand; the numbers are the old renders'.)
 
 The colour refinement row, on the colour sim (--complete): 14 fires,
 2 adoptions; certificate set and payload byte-identical to the
-pre-lane baseline (279/279, every certificate re-checked against the
+pre-row baseline (279/279, every certificate re-checked against the
 emit ground truth through the projection — zero wrong), workers 1 == 8
 byte-identical; each adoption re-fired color ->
 tiles.scan through the declared reads alone. The sim's open tiles are
 evidence-limited, not pose-limited, so the adoptions add nothing
-there — the lane's yield case is the real-sheet misses. K sims never
+there — the row's yield case is the real-sheet misses. K sims never
 fire the row.
 
 The local-context row (`tiles.local`), 2026-08-30. NULL: on both clean
@@ -767,7 +833,7 @@ moves 45 -> 29 with every other row job for job); mixed calibrate
 136 -> 111, ctx 28 -> 27, and two union subjects that were born and
 never fired are no longer born; the colour sim is unmoved job for job
 (every window there still touches one of its 21 open tiles). Colour's
-evidence row is per-LANE, so window-granular done-ness cannot suppress
+evidence row is per-LANE-PAGE, so window-granular done-ness cannot suppress
 it — that is the gate's honest colour gap. At the endgame shape (48 of
 49 tiles certified, 49 placed + 40 parked windows) the gate costs
 0.7 us on the placed branch and 5.4 us on the pose-free one per pop,
@@ -775,6 +841,30 @@ against the 95.5 us ring consult it replaces: calibrate pops that fire
 49 -> 1, parked revisit pops that reach prepare 40 -> 0
 (`measure/donegeo_saturation.py`; the yield harness is
 `measure/donegeo_parity.py`).
+
+The gate's caches, since 2026-11-27 (MAIN-THREAD-2026-11-27 section
+4.3). The measurement above is of the gate of 2026-08-30. Until
+2026-11-27 the unplaced verdict read a map of the whole region,
+stamped with the region's poses and the run's certificate count, so
+any certificate discarded it and the next ask re-projected every
+placed window of the region at every level; the done grid was rebuilt
+from every certificate. Now the certificate that completes a tile
+makes the page's next grid, a new read-only array, and every other
+certificate leaves it. A placed window's probe, the tile each cell of
+its extent lands on, is made the first time a check consults it on a
+page with a done tile and kept until its pose changes; a certificate
+re-probes nothing. An asking window consults only the placed windows
+whose extents overlap it and keeps its answer. A true answer is kept
+until one of those poses changes. A false one is also re-judged when
+a new placement overlaps the window, when a tile under one of its open
+cells is done, or, where a pose it consulted lies on a page that had
+no done tile when it was judged, when that page gets its first. The
+placement fold re-judges only the suppressed windows overlapping the
+window that moved, which are the only ones a move can open. What holds
+the new form to the old one is test_h3_done_check.py: a frozen copy
+of the region map, over planted poses at two levels, in two regions
+and two captures, compared after every fold for every window's
+verdict and every re-opened key.
 
 The endgame feeder fix (2026-08-30): the live c2-cmy8 harvest at 95.6%
 certified measured the main thread at 99.6% CPU for 25+ minutes feeding
@@ -792,7 +882,9 @@ fold's affine change; the evidence fold's fit change), retire and
 eligible consult it through O(1) has_certificate lookups (23 us
 measured, was 19,700), the suppressed codes come off the standing
 done_grid cache, done_cells stamps itself from maintained per-region
-counters instead of walking every placement, and the sorted placement /
+counters instead of walking every placement (the grid's cache and that
+stamp both replaced 2026-11-27 by the gate's caches above), and the
+sorted placement /
 window / certificate-key / color-row views are cached against their
 append-only key sets. reach_tiles itself now uniques one numeric key
 instead of structured rows — output-identical, 0.40 ms. (2) The

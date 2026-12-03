@@ -1,4 +1,4 @@
-"""The fast static undefined-name guard over src/holo and measure/.
+"""The static undefined-name guard over src/holo (fast) and measure/ (slow).
 
 Gate E rewrite: this module was 16 v1-receiver state/session fast pins
 plus this pyflakes gate; the receiver pins went with `receive/`, and the
@@ -7,6 +7,7 @@ gate — which never needed a receiver, only a tree to walk — stays.
 from __future__ import annotations
 
 import ast
+import os
 import textwrap
 import time
 from pathlib import Path
@@ -197,6 +198,11 @@ def test_no_undefined_names_across_src_holo() -> None:
     assert not findings, findings
 
 
+@pytest.mark.skipif(
+    os.environ.get("HOLO_RUN_SLOW_TESTS") != "1",
+    reason="set HOLO_RUN_SLOW_TESTS=1 for the measure/ undefined-name sweep "
+           "(test diet 2026-11-24; the one measure/ undefined-name sweep "
+           "since the receiver twin retired the same day)")
 def test_no_undefined_names_across_measure_instruments() -> None:
     """The same guard over ``measure/`` — the measurement instruments.
 
@@ -208,7 +214,10 @@ def test_no_undefined_names_across_measure_instruments() -> None:
     and its entry points cost hours and multi-GB states — which is
     exactly the code the a4b landmine class hides in best: an undefined
     name on a branch nobody takes until the run is four hours old.  This
-    sweep is the only automatic check those files get.
+    sweep is the one automatic check those files get (its receiver twin in
+    test_h3_hygiene.py retired 2026-11-24 with the whole-lane review);
+    since the test diet of 2026-11-24 it is slow-gated, so measure/ is
+    swept in the default slow lane only, not at every commit.
 
     Kept separate from the ``src/holo`` sweep above (its own root, its
     own allowlist) so a finding names which tree it came from.

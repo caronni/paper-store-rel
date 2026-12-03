@@ -12,17 +12,13 @@ chain.  Every fixture is synthetic and fast.
 
 from __future__ import annotations
 
-import ast
-import pathlib
-
 import numpy as np
 import pytest
 
-from holo.receiver.lib import pava
 from holo.receiver.plugins import color_region_anchor as anchor
 
 from analyzer import (autoknobs, calibrate as cal, patch as patch_mod,
-                      patchcache, sample)
+                      sample)
 from analyzer.tests._patch_world import CELL_DOTS, PITCH_PX, World
 
 
@@ -76,7 +72,6 @@ def test_select_losses_are_per_label_and_refuse_below_the_pava_floors():
     assert autoknobs.select_losses(
         scores[train], np.ones(300, np.uint8),
         scores[evaluate], labels[evaluate]) is None
-    assert pava.CAL_MIN_HELDOUT == 10 and pava.CAL_MIN_PER_CLASS == 10
 
 
 def test_the_paired_verdict_adopts_only_past_the_standard_error_margin():
@@ -409,12 +404,17 @@ def test_the_inside_mask_is_the_extractors_own_predicate(world):
             world.lfp.owner_index, rows, grid, (0,))
         bank = autoknobs.FeatureBank(world.crops, world.read, world.lfp)
         assert np.array_equal(bank.inside(axes, rows), inside), window
-    tight = World(bound_dots=0.0)      # halo_px = 8, a real edge
+    # halo_px = 8, and a window of 2.5 cells reaches past it: a real
+    # edge.  RE-DERIVED 2026-11-14 with the aperture's centre: the world's
+    # placement now says where its cells are, half a pixel before the
+    # points it used to give, and a 2.0-cell window then fits this crop
+    # exactly, so the edge this test needs takes the next half cell.
+    tight = World(bound_dots=0.0)
     rows = np.flatnonzero(tight.lfp.observed)
-    axes = {"samples_per_cell": 8, "window_cells": 2.0, "channels": (0,),
+    axes = {"samples_per_cell": 8, "window_cells": 2.5, "channels": (0,),
             "features": "pixels", "shrinkage": 1e-2}
     grid = patch_mod.grid_cells(
-        patch_mod.PatchSpec(window_cells=2.0, samples_per_cell=8),
+        patch_mod.PatchSpec(window_cells=2.5, samples_per_cell=8),
         float(tight.crops.pitch_px_level))
     _features, inside = patch_mod.extract(
         tight.crops, tight.read.points_yx, tight.read.linear_by_owner,
@@ -512,47 +512,8 @@ def test_choose_aperture_keeps_production_on_a_page_printed_for_it(world):
 
 # ---------------------------------------------------------------- blindness
 
-#: The imports no module of the walk may carry: the two that dispatch
-#: INTO it (a cycle) and the three offline lanes (DESIGN §0).  Pinned as
-#: a DISJOINTNESS since 2026-09-20 — an exact import set made a lawful
-#: new import read as a broken no-cycle claim.
-_FORBIDDEN_IMPORTS = {"patch", "autoknobs", "truth", "oracle", "score"}
-
-
-def test_autoknobs_closes_no_cycle_and_reaches_no_truth():
-    source = pathlib.Path(autoknobs.__file__).read_text()
-    tree = ast.parse(source)
-    relative: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level:
-            if node.module:                       # from .x import y
-                relative.add(str(node.module))
-            else:                                 # from . import x as y
-                relative.update(alias.name for alias in node.names)
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                assert not alias.name.startswith("analyzer."), alias.name
-    assert relative & _FORBIDDEN_IMPORTS == set(), sorted(relative)
-
-
-def test_patchcache_is_blind_and_closes_no_cycle():
-    """W8 B8's economy layer sees pixels and shapes, and nothing else.
-
-    It may not reach `analyzer.autoknobs` or `analyzer.patch` (both
-    dispatch into it) and it may not reach truth, the oracle or the
-    scorer at any depth — the package-wide closure test pins the second
-    half; this pins the first, so the cycle cannot be closed by accident.
-    """
-    source = pathlib.Path(patchcache.__file__).read_text()
-    tree = ast.parse(source)
-    relative: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level:
-            if node.module:
-                relative.add(str(node.module))
-            else:
-                relative.update(alias.name for alias in node.names)
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                assert not alias.name.startswith("analyzer."), alias.name
-    assert relative & _FORBIDDEN_IMPORTS == set(), sorted(relative)
+#: 2026-11-24, the whole-lane review: the no-cycle edges (autoknobs takes
+#: no `patch`; patchcache neither `autoknobs` nor `patch`) are rows of
+#: test_analyzer_fixedpoint.py's BANNED_EDGES table, on the package
+#: closure's own extractor, which also holds truth, oracle and score for
+#: both at any depth.

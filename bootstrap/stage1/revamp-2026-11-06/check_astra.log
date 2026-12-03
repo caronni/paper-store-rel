@@ -1,0 +1,35 @@
+== sizes: bytes incl. internal LF / chars without LF / lines
+  current (413 B of record)                   413 B   400 chars  14 lines
+  nested, same model                          380 B   369 chars  12 lines
+  flat, same model                            372 B   362 chars  11 lines
+  astra compact (counted, no orders param)    371 B   361 chars  11 lines
+  current, tuned update                       413 B   400 chars  14 lines
+  nested, tuned update                        380 B   369 chars  12 lines
+  flat, tuned update                          372 B   362 chars  11 lines
+
+== harness self-check: the trace of the current d() encodes to the number of record (11577 bits, 39 data lines): OK
+
+== prediction traces against the current d() (same model expected for the untuned forms)
+  current (413 B of record)                  identical traces on 24/24 cases
+  nested, same model                         identical traces on 24/24 cases
+  flat, same model                           identical traces on 24/24 cases
+  astra compact (counted, no orders param)   identical traces on 24/24 cases
+  current, tuned update                      identical traces on  0/24 cases
+  nested, tuned update                       identical traces on  0/24 cases
+  flat, tuned update                         identical traces on  0/24 cases
+
+== the chain's three blocks of record through each zero-state form (orders as c.py passes them)
+  (the R2 payload decodes to the tail of: neither c.py; 15147 B)
+  current (413 B of record)                  reader True  0.3s | stage-4 d.py cold at (0, 1, 2, 3, 5, 8, 13, 16) True  1.4s | R2 c.py tail equal to the current form's True  1.9s
+  nested, same model                         reader True  0.3s | stage-4 d.py cold at (0, 1, 2, 3, 5, 8, 13, 16) True  1.7s | R2 c.py tail equal to the current form's True  2.7s
+  flat, same model                           reader True  0.3s | stage-4 d.py cold at (0, 1, 2, 3, 5, 8, 13, 16) True  1.7s | R2 c.py tail equal to the current form's True  2.7s
+  astra compact, counted call d(x,3918,a.py): reader True
+
+== typed total on today's base (a.py of record = 3,258; no re-search of names or spellings)
+  form                                         bits glyphs lines  a.py TOTAL  round trip
+  current (413 B of record)                   11577   2316    39   786  3258  True  (bound 68, slice 39:584)
+  nested, same model                          11619   2324    39   755  3235  True  (bound 66, slice 39:551)
+  flat, same model                            11670   2334    39   748  3238  True  (bound 65, slice 39:543)
+  current, tuned update                       11551   2311    39   786  3253  True  (bound 68, slice 39:584)
+  nested, tuned update                        11594   2319    39   755  3230  True  (bound 66, slice 39:551)
+  flat, tuned update                          11651   2331    39   748  3235  True  (bound 65, slice 39:543)

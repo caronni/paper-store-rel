@@ -12,11 +12,22 @@ from scipy import ndimage
 from holo.receiver import data
 from holo.receiver.format import keystream, pilots
 from holo.receiver.format.identity import build_site_geometry, resolve_format_ref
-from holo.receiver.lib import pava
+from holo.receiver.lib import aperture, page_map, pava
 from holo.receiver.lib.geometry import TILE_CELLS, site_parity
 from holo.receiver.lib.owners import freeze_page_owners
 from holo.receiver.plugins import calibrate, refine
 from holo.receiver.tests import _h3_support
+from holo.receiver.tests import _h3_fixture_geometry as geo
+# The synthetic K page (its placement, and its print a quarter cell off
+# it) has one spelling, in `_h3_page_map_refs`, which
+# `test_h3_page_map_doors` and `test_h3_one_pitch` read too (2026-11-24,
+# the whole-lane review: it was spelled here and copied there).
+from holo.receiver.tests._h3_page_map_refs import (
+    K_FIT_PAPER as FIT_PAPER, K_FIT_SHIFT_CELLS as FIT_SHIFT_CELLS,
+    K_FIT_TILE as FIT_TILE, K_FOSSIL,
+    K_RAW_PLANE_WIDTH_PX as RAW_PLANE_WIDTH_PX,
+    K_SAMPLE_AFFINE as SAMPLE_AFFINE, K_SAMPLE_PITCH_PX as SAMPLE_PITCH_PX,
+    k_placement as _placement, k_shifted_print as _shifted_print)
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
@@ -28,16 +39,12 @@ from holo.receiver.tests import _h3_support
 # `test_fit_window_calibration_is_a_boundary_at_the_declared_floors`,
 # `test_support_metrics_names_the_first_floor_it_fails`.
 
-K_FOSSIL = "L:c3-r0550@2240x1536"
-
 #: The K fossil carries no filler cells, so the filler arm of the
 #: reference field only runs on a row that has some — 20 per tile over a
 #: 49-tile page here.  From the v1 receiver's filler test, deleted with
 #: `src/holo/receive` at 284ae3e.
 FILLER_ROW = "c3-k-r0550-p120@7x7"
 
-SAMPLE_AFFINE = (7.0, 0.02, 60.0, -0.03, 7.05, 50.0)
-SAMPLE_PITCH_PX = 7.0
 RASTER_SHAPE_PX = (600, 600)
 RASTER_SEED = 2026
 
@@ -162,16 +169,6 @@ def test_filler_values_are_drawn_at_absolute_not_local_cell_addresses(
     assert not np.array_equal(next_page[extra_flat], local)
 
 
-def test_format_reference_values_move_with_the_tile_address(k_row, lookup):
-    here = calibrate.format_reference_values(
-        k_row, lookup, 0, _tile_cells(2, 3))
-    neighbour = calibrate.format_reference_values(
-        k_row, lookup, 0, _tile_cells(2, 4))
-    known = here >= 0
-    assert np.array_equal(known, neighbour >= 0)
-    assert not np.array_equal(here[known], neighbour[known])
-
-
 def test_payload_cell_mask_is_the_complement_of_the_site_set(k_row, lookup,
                                                               k_geometry):
     cells = _tile_cells(1, 1)
@@ -179,16 +176,6 @@ def test_payload_cell_mask_is_the_complement_of_the_site_set(k_row, lookup,
     assert int(mask.sum()) == (TILE_CELLS * TILE_CELLS - k_row.n_sites)
     values = calibrate.format_reference_values(k_row, lookup, 0, cells)
     assert np.array_equal(mask, values < 0)
-
-
-def _placement(rot_k: int, extent: tuple[int, int, int, int],
-               local: np.ndarray,
-               origin: tuple[int, int] = (128, 192)) -> data.Placement:
-    return data.Placement(
-        window_id=("cap", 0, 0, extent), capture_id="cap", level_index=0,
-        region_index=0, patch_ordinal=0, page=0, rot_k=rot_k,
-        page_origin_yx=origin, native_affine=SAMPLE_AFFINE,
-        pitch_px=SAMPLE_PITCH_PX, route="word", local_cells_yx=local)
 
 
 def test_window_page_cells_rotates_then_translates_then_clips(k_row):
@@ -235,24 +222,34 @@ def test_window_crop_bounds_include_the_aperture_halo(raster):
 
 def _naive_window_means(raster: np.ndarray, points: np.ndarray,
                         pitch_px: float) -> np.ndarray:
-    y0, x0, y1, x1 = calibrate._crop_bounds(points, RASTER_SHAPE_PX,
-                                            pitch_px)
+    size = calibrate._aperture_px(pitch_px)
+    y0, x0, y1, x1 = calibrate._crop_bounds(
+        aperture.lookup_yx(points, size), RASTER_SHAPE_PX, pitch_px)
     raw = calibrate.crop_luma((raster,), y0, y1, x0, x1)
-    filtered = ndimage.uniform_filter(
-        raw, size=calibrate._aperture_px(pitch_px), mode="nearest")
+    filtered = ndimage.uniform_filter(raw, size=size, mode="nearest")
     return calibrate.sample_points(
-        calibrate.WindowCrop(y0, x0, filtered, 0.0), points)
+        calibrate.WindowCrop(y0, x0, filtered, 0.0, size), points)
 
 
+#: The lattice path against the full filter at an odd and an even width:
+#: SAMPLE_PITCH_PX's 5 px, and 4 px at 6 px a cell, where the crop's
+#: samples lie half a pixel before the pixel centres (`lib/aperture`).
+#: ADDED 2026-11-14 with the aperture's centre (the even width).
+LATTICE_PITCHES_PX = (SAMPLE_PITCH_PX, 6.0)
+
+
+@pytest.mark.parametrize("pitch_px", LATTICE_PITCHES_PX)
 @pytest.mark.parametrize("n_cells", (1600, 64))
 def test_sampled_window_means_equals_the_full_filter_derivation(raster,
-                                                                 n_cells):
+                                                                 n_cells,
+                                                                 pitch_px):
+    assert [calibrate._aperture_px(p) for p in LATTICE_PITCHES_PX] == [5, 4]
     cells = _sample_cells()[:n_cells]
     points = calibrate.scan_points_yx(SAMPLE_AFFINE, Fraction(1), cells)
     optimized = calibrate.sampled_window_means(
-        (raster,), points, RASTER_SHAPE_PX, SAMPLE_PITCH_PX)
+        (raster,), points, RASTER_SHAPE_PX, pitch_px)
     assert np.array_equal(
-        optimized, _naive_window_means(raster, points, SAMPLE_PITCH_PX))
+        optimized, _naive_window_means(raster, points, pitch_px))
 
 
 def test_window_scores_are_ink_positive_around_the_median():
@@ -268,14 +265,35 @@ def test_window_scores_are_ink_positive_around_the_median():
 
 
 def test_points_inside_raster_is_a_closed_interval_test():
+    """`[0, n - 1]` on the lookup coordinates of the filtered raster.
+
+    At pitch 1.0 the read aperture is 1 px (odd), so a sample point is
+    its own lookup coordinate.  At pitch 2.9 it is 2 px (even), whose
+    filtered samples lie at `i - 1/2`: the domain of the sample points
+    is `[-1/2, n - 3/2]`, the half pixel spelled here and not taken from
+    `lib/aperture`.
+    """
+    odd, even = 1.0, 2.9
+    assert calibrate._aperture_px(odd) == 1
+    assert calibrate._aperture_px(even) == 2
     assert calibrate.points_inside_raster(
-        np.asarray([[0.0, 0.0], [99.0, 199.0]]), (100, 200)) is True
+        np.asarray([[0.0, 0.0], [99.0, 199.0]]), (100, 200), odd) is True
     assert calibrate.points_inside_raster(
-        np.asarray([[0.0, 0.0], [99.5, 199.0]]), (100, 200)) is False
+        np.asarray([[0.0, 0.0], [99.5, 199.0]]), (100, 200), odd) is False
     assert calibrate.points_inside_raster(
-        np.asarray([[-0.1, 0.0]]), (100, 200)) is False
+        np.asarray([[-0.1, 0.0]]), (100, 200), odd) is False
     assert calibrate.points_inside_raster(
-        np.zeros((0, 2)), (100, 200)) is True
+        np.zeros((0, 2)), (100, 200), odd) is True
+    assert calibrate.points_inside_raster(
+        np.asarray([[-0.5, -0.5], [98.5, 198.5]]), (100, 200), even) is True
+    assert calibrate.points_inside_raster(
+        np.asarray([[30.0, 30.0], [98.6, 30.0]]), (100, 200), even) is False
+    assert calibrate.points_inside_raster(
+        np.asarray([[30.0, 30.0], [30.0, 198.6]]), (100, 200), even) is False
+    assert calibrate.points_inside_raster(
+        np.asarray([[-0.6, 30.0]]), (100, 200), even) is False
+    assert calibrate.points_inside_raster(
+        np.asarray([[30.0, -0.6]]), (100, 200), even) is False
 
 
 def _calibration_case(n_search_per_class: int, n_heldout: int
@@ -334,14 +352,6 @@ def test_fit_window_calibration_marginal_llr_is_the_pava_calibration():
         fit.marginal_llr,
         np.asarray(pava.calibration_llr(scores, knots, probs), np.float32))
     assert float(np.mean((fit.marginal_llr > 0) == (labels > 0))) == 1.0
-
-
-def _synthetic_window(k_row, k_geometry, lookup, raster
-                      ) -> tuple[data.Placement, tuple[int, int]]:
-    shape = (40, 40)
-    local = np.stack(np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
-                                 indexing="ij"), axis=-1).reshape(-1, 2)
-    return _placement(0, (0, 0, 40, 40), local), shape
 
 
 def test_calibrate_window_refuses_a_window_that_leaves_the_raster(
@@ -718,15 +728,15 @@ def test_select_pose_sites_keeps_every_pilot_and_caps_the_cargo(
     assert np.array_equal(np.sort(labels.rows[train]), labels.rows[train])
 
 
-def test_pose_candidate_rotates_and_shifts_the_base_pose():
-    base = refine.LocalPose((10.0, 20.0), ((6.0, 0.0), (0.0, 6.0)),
-                            (0.0, 0.0), 6.0, 0.0)
-    same = refine.pose_candidate(base, 0.0, 0.0, 0.0)
+def test_a_moved_pose_rotates_and_shifts_the_base_pose():
+    base = page_map.Pose((10.0, 20.0), ((6.0, 0.0), (0.0, 6.0)),
+                         (0.0, 0.0), 0.0, terms=page_map.NO_TERMS)
+    same = base.moved(0.0, 0.0, 0.0)
     assert same.origin_yx == pytest.approx(base.origin_yx)
     assert np.allclose(same.matrix(), base.matrix())
-    shifted = refine.pose_candidate(base, 0.0, 0.5, -0.25)
+    shifted = base.moved(0.0, 0.5, -0.25)
     assert shifted.origin_yx == pytest.approx((13.0, 18.5))
-    turned = refine.pose_candidate(base, 0.1, 0.0, 0.0)
+    turned = base.moved(0.1, 0.0, 0.0)
     assert turned.angle_deg == pytest.approx(0.1, abs=1e-9)
     assert turned.pitch_px == pytest.approx(6.0, abs=1e-9)
 
@@ -945,44 +955,6 @@ def test_certified_fields_reprints_one_field_per_address(k_row, k_geometry):
     assert not np.array_equal(fields[(0, 1, 1)], fields[(0, 2, 3)])
 
 
-FIT_TILE = (0, 1, 1)
-FIT_SHIFT_CELLS = 0.25
-FIT_PAPER = 235.0
-FIT_INK = 60.0
-
-
-def _shifted_print(k_row, k_geometry, lookup, du_cells: float) -> tuple:
-    shape = (TILE_CELLS, TILE_CELLS)
-    local = np.stack(np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
-                                 indexing="ij"), axis=-1).reshape(-1, 2)
-    placement = _placement(0, (0, 0, TILE_CELLS, TILE_CELLS), local,
-                           origin=(TILE_CELLS, TILE_CELLS))
-    cells = calibrate.window_page_cells(placement, shape, k_row.cells_yx)
-    from holo.receiver.plugins import tiles
-
-    rng = np.random.default_rng(4242)
-    user = rng.integers(0, 2, size=k_row.streams[0].user_bits,
-                        dtype=np.uint8)
-    field = tiles.printed_cells_for(k_row, k_geometry, *FIT_TILE, user)
-    ink = field[cells[:, 0] % TILE_CELLS, cells[:, 1] % TILE_CELLS]
-    matrix = np.asarray(SAMPLE_AFFINE, np.float64).reshape(2, 3)
-    truth = matrix.copy()
-    truth[:, 2] += matrix[:, :2] @ np.asarray((du_cells, 0.0), np.float64)
-    points = (cells.astype(np.float64) + 0.5) @ truth[:, :2].T + truth[:, 2]
-    plane = np.full((int(np.ceil(points[:, 0].max())) + 20,
-                     int(np.ceil(points[:, 1].max())) + 20), FIT_PAPER,
-                    np.float32)
-    for point, dark in zip(np.rint(points).astype(np.int64), ink,
-                           strict=True):
-        if dark:
-            plane[point[0] - 1:point[0] + 2,
-                  point[1] - 1:point[1] + 2] = FIT_INK
-    evidence = calibrate.calibrate_window(
-        (plane,), placement, shape, k_row, lookup, SAMPLE_PITCH_PX,
-        Fraction(1))
-    return placement, evidence, plane, {FIT_TILE: field}
-
-
 def test_an_adopted_revision_publishes_the_reach_it_actually_fitted_from(
         k_row, k_geometry, lookup, monkeypatch):
     # the two-entry grid keeps the fit at millisecond cost; the real
@@ -995,7 +967,8 @@ def test_an_adopted_revision_publishes_the_reach_it_actually_fitted_from(
         k_row, k_geometry, lookup, FIT_SHIFT_CELLS)
     assert evidence.accepted is True
     revision = refine.refine_window(placement, evidence, plane, (0, 0),
-                                    FIT_PAPER, Fraction(1), printed)
+                                    FIT_PAPER, Fraction(1), printed,
+                                    aperture_px=RAW_PLANE_WIDTH_PX)
     assert revision.adopted is True
     assert revision.reason == refine.OUTCOME_ADOPTED
     assert revision.du_cells == FIT_SHIFT_CELLS
@@ -1022,12 +995,14 @@ def test_the_same_fit_is_adopted_once_and_refused_after_it_has_stood(
     placement, evidence, plane, printed = _shifted_print(
         k_row, k_geometry, lookup, FIT_SHIFT_CELLS)
     fresh = refine.refine_window(placement, evidence, plane, (0, 0),
-                                 FIT_PAPER, Fraction(1), printed)
+                                 FIT_PAPER, Fraction(1), printed,
+                                 aperture_px=RAW_PLANE_WIDTH_PX)
     assert fresh.adopted is True, "a genuinely new geometry is adopted"
     stood = replace(placement,
                     stood_affines=(refine.pose_key(fresh.affine),))
     guarded = refine.refine_window(stood, evidence, plane, (0, 0),
-                                   FIT_PAPER, Fraction(1), printed)
+                                   FIT_PAPER, Fraction(1), printed,
+                                   aperture_px=RAW_PLANE_WIDTH_PX)
     assert guarded.adopted is False
     assert guarded.reason == refine.OUTCOME_ALREADY_STOOD
     assert guarded.affine is None
@@ -1042,7 +1017,8 @@ def test_a_refusing_fit_publishes_no_basis_to_re_arm_against(k_row,
     placement, evidence, plane, _printed = _shifted_print(
         k_row, k_geometry, lookup, 0.0)
     revision = refine.refine_window(placement, evidence, plane, (0, 0),
-                                    FIT_PAPER, Fraction(1), {})
+                                    FIT_PAPER, Fraction(1), {},
+                                    aperture_px=RAW_PLANE_WIDTH_PX)
     assert revision.adopted is False
     assert revision.reason == "insufficient_payload_train"
     assert revision.basis == ()
@@ -1062,7 +1038,8 @@ def _ctx_gate_revision(k_row, k_geometry, lookup, monkeypatch,
         k_row, k_geometry, lookup, FIT_SHIFT_CELLS)
     return refine.refine_window(
         placement, replace(evidence, ctx_adopted=ctx_adopted), plane, (0, 0),
-        FIT_PAPER, Fraction(1), printed, None, ctx_offsets)
+        FIT_PAPER, Fraction(1), printed, None, ctx_offsets,
+        aperture_px=RAW_PLANE_WIDTH_PX)
 
 
 def test_a_window_with_no_adopted_context_scores_the_marginal_fit(
@@ -1093,8 +1070,8 @@ def test_an_adopted_context_moves_both_losses_the_gate_compares(
 
 def test_local_pose_matrix_and_segment_expose_the_same_linear_part():
     cells = _tile_cells(0, 0)
-    local_pose, local = refine.local_segment(SAMPLE_AFFINE, Fraction(1),
-                                             cells)
+    local_pose, local = refine.placement_segment(
+        geo.affine_alone(SAMPLE_AFFINE), Fraction(1), cells)
     assert np.array_equal(local, cells - cells.min(axis=0))
     matrix = np.asarray(SAMPLE_AFFINE, np.float64).reshape(2, 3)[:, :2]
     assert np.array_equal(local_pose.matrix(), matrix)
@@ -1110,7 +1087,6 @@ def test_replace_keeps_window_evidence_frozen():
     assert updated is not row
     assert updated.ctx_adopted is True
     assert row.ctx_adopted is False
-    assert data.WindowEvidence.__dataclass_params__.frozen
     with pytest.raises(dataclasses.FrozenInstanceError):
         row.ctx_adopted = True
     with pytest.raises(dataclasses.FrozenInstanceError):

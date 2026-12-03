@@ -222,12 +222,22 @@ def _generate_e029(tmp_path, *selector: str) -> tuple[dict, str]:
     return page, hashlib.sha256(manifest).hexdigest()
 
 
+# Printed-size emissions, slow-gated as the x1 goldens above (test diet
+# 2026-11-24: 2.76 s of the default lane for the pair).
+_E029_SLOW = pytest.mark.skipif(
+    os.environ.get("HOLO_RUN_SLOW_TESTS") != "1",
+    reason="set HOLO_RUN_SLOW_TESTS=1 for the printed-size e029 emissions",
+)
+
+
+@_E029_SLOW
 def test_e029_page_through_the_fossil_door(tmp_path) -> None:
     page, _ = _generate_e029(tmp_path, "--format", "L:c2-r0700@3392x2368")
     assert (page["ps_sha256"], page["gt_sha256"]) == \
         (E029_PS_SHA256, E029_GT_SHA256)
 
 
+@_E029_SLOW
 def test_e029_page_through_the_recipes_coding_door(tmp_path) -> None:
     page, manifest_sha = _generate_e029(
         tmp_path, "--coding", "c2-r0700", "--printer", "hp-m281-ink")

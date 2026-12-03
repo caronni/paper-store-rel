@@ -95,7 +95,7 @@ def _row_capture(model: DiagModel) -> str:
 def _row_frontier(model: DiagModel) -> str:
     stat = model.engine_stat
     if stat is None:
-        return "frontier unavailable before the first merge"
+        return "frontier unavailable before the scheduler's first turn"
     total = sum(count for _plugin, count in stat.queued)
     inner = " · ".join(f"{plugin} {count}"
                        for plugin, count in stat.queued) or "-"
@@ -567,11 +567,12 @@ def capture_selectors(model: DiagModel) -> tuple[int, ...]:
     return tuple(sorted(model.ordinals))
 
 
-#: Live pages ∪ the page-0 prior, clipped against possible
+#: Known pages ∪ the page-0 prior, clipped against possible
 #: (PAGE-DOMAIN §3): a viewer must never grow `row.max_pages` empty
-#: page links — 133 of them on a 53x37 sheet, 2621 at 10x10.
+#: page links — 133 of them on a 53x37 sheet, 2621 at 10x10.  Known is
+#: `DiagModel.known_pages`, a resume's replayed pages included.
 def page_selectors(model: DiagModel) -> tuple[int, ...]:
-    pages = {0, *model.poses}
+    pages = {0, *model.known_pages}
     if model.run is None:
         return tuple(sorted(pages))
     return tuple(sorted(p for p in pages if 0 <= p < model.run.pages))
@@ -697,4 +698,7 @@ def status(model: DiagModel) -> dict:
             "facts": [[name, count] for name, count in model.replayed.facts],
         }),
         "fold_errors": model.fold_errors,
+        # whether any capture has a `--sawtooth` file's event: the page
+        # shows pane A's full-lines switch only then
+        "sawtooth": bool(model.steps),
     }

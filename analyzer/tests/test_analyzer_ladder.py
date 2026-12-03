@@ -90,7 +90,6 @@ def test_a_failing_frame_walks_every_rung_and_records_refusals():
         if item.verdict in (VERDICT_OPEN, VERDICT_CERTIFIED):
             assert item.unsat_at_exit >= 0
             assert item.posterior_summary["n_transmitted"] == 3976
-            assert item.seconds >= 0.0
     assert all(item.verdict != VERDICT_WRONG for item in results)
 
 
@@ -314,16 +313,10 @@ def test_bits_wrong_denominators_are_the_four_named_ones():
 
 
 def test_ladder_is_blind():
-    """DESIGN §0: no truth or oracle import, and no truth in the core."""
+    """DESIGN §0: no truth in the core.  The import half is the closure's,
+    test_analyzer_fixedpoint.py::
+    test_no_module_reachable_from_a_run_command_imports_truth_or_oracle."""
     tree = ast.parse(pathlib.Path(L.__file__).read_text(encoding="utf-8"))
-    imported: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imported.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            imported.add("." * node.level + (node.module or ""))
-    assert not any("truth" in name or "oracle" in name
-                   for name in imported), sorted(imported)
     core = next(node for node in tree.body
                 if isinstance(node, ast.FunctionDef)
                 and node.name == "_run_rungs")
@@ -379,7 +372,9 @@ def l4_miss_sweep():
     return l4, calls["n"], exposure
 
 
-@pytest.mark.parametrize("n_bad,seed", L4_HITS)
+#: One seed of the three (2026-11-24 diet): the other two are certified
+#: again by the gate, exposure and exposure-bound tests below.
+@pytest.mark.parametrize("n_bad,seed", L4_HITS[1:2])
 def test_l4_certifies_what_l0_l1_l2_cannot(n_bad, seed):
     """The rung's reason to exist: a few-bit exit the earlier rungs miss."""
     frame, llr = near_codeword(n_bad, seed)

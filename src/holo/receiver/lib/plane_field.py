@@ -858,6 +858,15 @@ def evaluate(delta_dots_xy: np.ndarray, cells_yx: np.ndarray,
              tile_cells: int) -> np.ndarray:
     """Bilinear lookup at tile centres, clamped at the page edge.
 
+    `cells_yx` are page-cell INDICES, and each cell is read at its
+    centre.  Node t stands for tile t's cells and sits at the tile's
+    centre, page-cell edge coordinate `tile_cells * t + tile_cells / 2`,
+    so the tile grid is a level of the page's cells with a scale of
+    `tile_cells`, and the level rule puts cell index n at grid coordinate
+    `(n + 1/2) / tile_cells - 1/2` per axis.  Cells `tile_cells * t +
+    tile_cells/2 - 1` and `tile_cells * t + tile_cells/2` average to node
+    t, and cells 0 to `tile_cells/2 - 1` read node 0 (the clamp).
+
     PER CELL, never once per tile or window: the AltaLink's sinusoid
     reaches 0.28 dots per tile, up to 0.9 dots across one 200-cell
     window at its zero crossings.
@@ -867,9 +876,9 @@ def evaluate(delta_dots_xy: np.ndarray, cells_yx: np.ndarray,
     if not cells.shape[0]:
         return np.zeros((0, 2), np.float64)
     coordinates = np.stack(
-        (np.clip(cells[:, 0] / tile_cells - 0.5, 0.0,
+        (np.clip((cells[:, 0] + 0.5) / tile_cells - 0.5, 0.0,
                  delta.shape[0] - 1.0),
-         np.clip(cells[:, 1] / tile_cells - 0.5, 0.0,
+         np.clip((cells[:, 1] + 0.5) / tile_cells - 0.5, 0.0,
                  delta.shape[1] - 1.0)), axis=0)
     out = np.empty((cells.shape[0], 2), np.float64)
     for axis in (0, 1):

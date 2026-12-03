@@ -9,6 +9,7 @@ Written on every run, `--diag` or not (contract ruling 13-2,
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Sequence
@@ -68,6 +69,42 @@ def write_events_jsonl(path: Path, events: Sequence[object]) -> None:
             handle.write("\n")
 
 
+def _steps_axis(mark: object) -> dict:
+    return {"measured": bool(mark.measured), "reason": str(mark.reason),
+            "lines": len(mark.lines_yx), "joints": len(mark.joints),
+            "regions": [{"index": int(index), "measured": bool(measured),
+                         "reason": str(reason), "verdict": str(verdict),
+                         "device_px": _finite(device_px),
+                         "cell_px": _finite(cell_px)}
+                        for index, measured, reason, verdict, device_px,
+                        cell_px in mark.regions]}
+
+
+def _finite(value: object) -> float | None:
+    """A size as JSON: null where the file gives none (or a number that is
+    not finite), so the block stays strict JSON."""
+    if value is None:
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _steps_facts(event: object) -> dict | None:
+    """The sawtooth file's counts and its regions' words and sizes, never
+    its arrays: null where no sawtooth file's event came, as
+    `pitch_fallback` is null.  An event it cannot read costs its own
+    block, never the report."""
+    if event is None:
+        return None
+    try:
+        return {"measured": bool(event.measured),
+                "reason": str(event.reason), "k": int(event.k),
+                "rows": _steps_axis(event.rows),
+                "cols": _steps_axis(event.cols)}
+    except Exception as exc:
+        return {"unreadable": type(exc).__name__}
+
+
 def _capture_facts(model: DiagModel) -> list[dict]:
     facts = []
     for ordinal in capture_selectors(model):
@@ -116,6 +153,7 @@ def _capture_facts(model: DiagModel) -> list[dict]:
                 if cid == capture_id},
             "live_windows": sum(1 for key in model.windows
                                 if key[0] == capture_id),
+            "steps": _steps_facts(model.steps.get(capture_id)),
         })
     return facts
 

@@ -27,7 +27,7 @@ guarded `setpagedevice` trials can be refused, echoed, resampled, or change
 the rendering path. DISC-1's active 300/600/1200/2400 enumeration therefore
 does not belong on a characterization science page. The default v2 pair
 requests no `/HWResolution`; an optional request produces a new, explicitly
-different footing.
+different configuration.
 
 The audit also recovered diagnostics that the first clean rebuild had made
 too small or had omitted:
@@ -56,20 +56,20 @@ improving the discovery decision.
 The instrument makes two deliberately different measurement claims:
 
 1. **Discovery** measures one exact printer/path/request/media and
-   scanner/mode footing. It returns provisional viable authored-grid and cell
+   scanner/mode configuration. It returns provisional viable authored-grid and cell
    candidates, physical diagnostics, and explicit refusals.
 2. **Calibration** reprints a bounded shortlist with new copy seeds and
    position-balanced replicas. It estimates worst position within a copy and
    minima across declared print sessions.
 
 A **same-sheet scanner comparison protocol** is also possible: analyze the
-same physical sheet under separate scanner footings and compare the two
+same physical sheet under separate scanner configurations and compare the two
 reports' capture, geometry, quiet-zone, tone, and candidate results. There is
 no cross-scanner aggregation command or combined qualification verdict.
 
 One default-request B/W and color pair discovers the default render path. It
 does not enumerate hidden device modes. A non-default `/HWResolution` request
-is a separate bundle and evidence footing; accepted/read-back resolution is
+is a separate bundle and evidence basis; accepted/read-back resolution is
 never physical truth.
 
 Every result is supervised channel metrology. Known ground truth may be used
@@ -117,7 +117,7 @@ The report keeps three kinds of fact distinct:
 1. **Authored intent** is the current page identity and candidate registry.
 2. **Interpreter self-report** records what the PostScript path said before
    and after the guarded page request. It is provenance and an aggregation
-   footing, not proof of native DPI, printable extent, or usable symbols.
+   basis, not proof of native DPI, printable extent, or usable symbols.
 3. **Physical measurements from the scanned sheet** are authoritative for
    scale, addressability, usable cell size, geometry, tone, registration,
    scanner adequacy, and physical or payload-safe reach.
@@ -259,7 +259,7 @@ The color page contains:
 
 - same-page K and paper controls;
 - pure C/M/Y fields at matched physical pitches across authored grids;
-- stress K/C/M/Y controls on the 600-class footing;
+- stress K/C/M/Y controls on the 600-class authored grid;
 - exact CM4, triple-free CMY7, and CMY8 fields at stress and robust rungs on
   every authored grid;
 - a K/C/M/Y one-hot control and a matched alternate-overprint-path control;
@@ -375,7 +375,7 @@ density features. Reports retain confusion matrices, per-level error,
 empirical mutual information, class errors, sample counts, window
 overdispersion, worst-window error and confidence bound, geometry adequacy,
 and measured samples/cell. Native scan dtype and capture bytes are retained
-as footing; there is no capture-wide percentile normalization on the
+as the basis; there is no capture-wide percentile normalization on the
 numerical path.
 
 ### 7.4 DPI and scanner decisions
@@ -395,12 +395,12 @@ cannot certify C/M/Y addressability.
 The scanner-adequacy verdict separately requires the controlled quiet patch,
 c3/c2 transfer blocks, both g2 orientations, and the entropy block to be
 present and numerically healthy. This distinguishes an inadequate capture
-footing from a printer candidate that genuinely collapsed.
+from a printer candidate that genuinely collapsed.
 
 Terms are intentionally conservative:
 
 - `scaled`: physical scale differs materially from the authored grid;
-- `unmeasurable`: the scanner footing provides fewer than four measured
+- `unmeasurable`: the scan resolution provides fewer than four measured
   samples/cell for a graded result;
 - `collapsed`: held-out error is at least 20%;
 - `fragile`: 8–20%;
@@ -412,7 +412,7 @@ the cell (`samples_x × samples_y`), while both axis values remain in the
 report.
 
 The report names the highest useful authored grid on this exact request
-footing and the smallest tested usable cell at every grid. It does not call
+configuration and the smallest tested usable cell at every grid. It does not call
 that grid a manufacturer-native resolution.
 
 ### 7.5 Edge and capacity decisions
@@ -431,7 +431,7 @@ the gap index is not replicated evidence.
 
 An incomplete edge yields no rectangle. Capacity is reported only for the
 measured rectangle and only as raw and empirical-information density.
-Production furniture, coding, fountain recovery, and archive lifetime remain
+Production pilots, coding, fountain recovery, and archive lifetime remain
 outside this instrument.
 
 ## 7b. Margin/verdict amendments (2026-08-04, report schema v4)
@@ -504,7 +504,7 @@ The current automated battery covers:
 
 - deterministic plans and independent copy seeds;
 - overlap/page-bound/job-size refusal;
-- default-request and separately identified requested footings;
+- default-request and separately identified requested configurations;
 - Ghostscript B/W and color round trips;
 - manifestless HCAL-R1 identity under all rotations and mirrors;
 - wrong-manifest, missing-end, blank, malformed-input, and non-color-scan
@@ -523,7 +523,7 @@ must additionally cover:
 - smooth warp, discrete y-step, and greater-than-half-cell per-plane offsets;
 - validation-label noninterference;
 - leading-edge degradation and dead-reference edge refusal;
-- separately seeded copies across every claimed session/consumable footing.
+- separately seeded copies across every claimed session/consumable configuration.
 
 Synthetic success qualifies software plumbing, not printer physics. A device
 profile remains provisional until independently seeded sheets have been

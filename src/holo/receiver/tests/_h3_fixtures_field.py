@@ -4,9 +4,10 @@ Split out of ``conftest`` at the 1000-line seam (W6).  Every fixture
 here belongs to ``docs/PAGE-FIELD-DESIGN.md`` B1 and B7 — the clean
 colour emit with Y two dots out of register, the confetti platen that
 mixes all four quarter turns, and the four decodes
-``test_h3_e2e_field_frame`` compares — plus the two scheduling hold-out
-row sets the field arms are measured against, which the yield module's
-own fixtures in ``conftest`` also read.
+``test_h3_e2e_field_frame`` compares — plus the scheduling hold-out row
+set the unfielded arm drops (``FIELD_ROWS_HELD_OUT``), read here where
+it is declared since the yield fixtures that shared it retired
+2026-09-20.
 
 ``conftest`` imports these names, and an imported fixture function is a
 registered fixture: the names a test asks for are unchanged.
@@ -27,18 +28,19 @@ from holo.receiver.tests._h3_fixture_build import (
 )
 
 
-# `tiles.swim` is HELD OUT of the three field-yield decodes, and the
-# same row set is used in all three so the arms differ only in the dial
-# and the capture.  Its blind translation bound is one printed CELL —
-# 3.000 dots on this c3 page, which is exactly the peak the pair
-# injects — so with the field off the row undoes the whole stimulus by
-# itself (measured 2026-08-31: 300/300, seven certificates minted by the
-# row) and the field has nothing left to buy back.  Every OTHER rescue
-# row stays live and keeps working the page.  The ruling, the four
+# `tiles.swim` was HELD OUT of the three field-yield decodes, retired
+# 2026-09-20 with their module, and is held out of the unfielded frame
+# arm below as the first part of FIELD_ROWS_HELD_OUT.  The reason was the
+# yield pair's: the row's blind translation bound is one printed CELL —
+# 3.000 dots on that c3 page, exactly the peak the pair injected — so
+# with the field off the row undid the whole stimulus by itself
+# (measured 2026-08-31: 300/300, seven certificates minted by the row)
+# and the field had nothing left to buy back.  The ruling, the four
 # directions that were measured and failed instead, and the condition
 # that expires the hold-out are in the receiver's
-# docs/WIDENED-MATRIX-RETIREMENT-2026-09-20.md, which retired that
-# module and carries its ledger.
+# docs/WIDENED-MATRIX-RETIREMENT-2026-09-20.md, which carries that
+# module's ledger.  (REWORDED 2026-11-24: this comment described the
+# retired decodes as live.)
 FIELD_YIELD_HELD_OUT = ("tiles.swim",)
 
 #: The arm the dial's retirement took away, rebuilt as a scheduling
@@ -55,13 +57,12 @@ FIELD_ROWS_HELD_OUT = FIELD_YIELD_HELD_OUT + ("fields.collect", "fields")
 # rotations, and once with the field's own rows dropped.  Measured
 # 2026-09-08 at workers 8 under `--complete`: 41.9 + 43.7 + 36.9 + 38.5
 # = 161 s of decode, more than the whole slow lane's documented wall —
-# so the four sit in the widened matrix, whole, rather than one of them
-# in the lane and three out of it.  A sweeps run sets the slow flag too,
-# so it is the same lane as far as the gates go; what it buys is a lane
-# nobody runs by accident.  (The session tripwire that once turned that
-# overrun into a red run was retired 2026-09-20; the measured walls are
-# CLAUDE.md's.)  The reasoning is in test_h3_e2e_field_frame.py's
-# docstring.
+# so the four sit in the oracle sweeps lane (HOLO3_RUN_ORACLE_SWEEPS=1,
+# `skip_unless_oracle_sweeps` below), whole, rather than one of them in
+# the slow lane and three out of it; what it buys is a lane nobody runs
+# by accident.  The reasoning is in test_h3_e2e_field_frame.py's
+# docstring.  (REWORDED 2026-11-24: the session tripwire this comment
+# also named retired 2026-09-20.)
 #
 # WORKERS 8, where the frame module's siblings run serial: the four
 # compare CERTIFICATE SETS and page fields, and `--complete` harvests

@@ -1,0 +1,2 @@
+measure bootstrap/build/stage5/cm/dec_e_v1.py --group py --paths src/holo/receiver/ --bytes 1048576 --cfg 0 --primer
+measure bootstrap/build/stage5/cm/dec_e_v1.py --group py --paths src/holo/receiver/ --bytes 1048576 --cfg 0

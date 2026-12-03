@@ -6,7 +6,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Sequence
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from . import model as _model
 from . import panes as _panes
@@ -22,6 +22,14 @@ _PANE_NAMES = ("capture", "page", "payload", "pose", "field")
 #: connected browser to fetch them -- unwaited, nobody ever sees them.
 _FINISH_GRACE_S = 6.0
 _FINISH_STEP_S = 0.1
+#: The most a `POST /switch` body may declare: eighteen row names fit in
+#: a few hundred bytes, and a length beyond this (or below zero) is
+#: refused before the read, which would otherwise block on a short body.
+_SWITCH_BODY_CAP = 65536
+#: Pane A's view switch, a query parameter of its image request: `lines=1`
+#: draws the sawtooth file's full lines and joints (DIAG-DESIGN §3A).  A
+#: view option only: the run never sees it.
+_FULL_STEPS_PARAM = "lines"
 
 _PAGE_HTML = r"""<!doctype html>
 <html><head><meta charset="utf-8"><title>holo3 diag</title>
@@ -45,12 +53,17 @@ pre{margin:6px 0;line-height:1.5}
 #img-field{grid-column:3/5;display:none}
 table{border-collapse:collapse;font-size:12px;margin-bottom:4px}
 th,td{padding:1px 10px 1px 0;text-align:right;font-weight:normal}
-th:first-child,td:first-child{text-align:left}
+th:first-child,td:first-child{text-align:left;white-space:nowrap}
 .cpubar{height:3px;background:#7aa7d6}
 .track{display:inline-block;width:90px;height:8px;background:#e6e6e6;
     vertical-align:middle;margin-right:6px}
 .fill{height:8px;background:#7aa7d6}
 .fill.green{background:#1a7f37}
+input.sw{margin:0 6px 0 0;vertical-align:middle}
+/* pane A's switch beside the capture line's A: a default checkbox is
+   taller than a 13 px monospace line and would push that line apart */
+#full-lines{width:10px;height:10px;margin:0 1px;padding:0;
+    vertical-align:middle}
 #spark{border:1px solid #ddd;margin-top:8px;display:block}
 </style></head>
 <body>
@@ -60,8 +73,9 @@ th:first-child,td:first-child{text-align:left}
 <div id="now"></div>
 <div id="last"></div>
 <div id="activity"></div>
-<div class="sel" id="selcap"></div>
-<div class="sel" id="selpage"></div>
+<div class="sel">A<input type="checkbox" id="full-lines" style="display:none"
+title="the sawtooth file's full lines and joints">: <span id="selcap"></span></div>
+<div class="sel">pages: <span id="selpage"></span></div>
 <div id="grid">
 <img id="img-capture" alt="capture">
 <img id="img-page" alt="page">
@@ -74,7 +88,9 @@ th:first-child,td:first-child{text-align:left}
 word decoded here · C: number = decode attempts across all streams,
 shown while uncertified · FIELD: appears once a plane-field fit lands on
 the selected page (arrow = per-plane registration delta, exaggerated;
-black = blind spot, dark green = certified)</div>
+black = blind spot, dark green = certified) · SCHEDULER: checkbox = the
+row is scheduled; unticked, its seats wait (every row flips on when
+nothing else is left to schedule)</div>
 <canvas id="spark" width="640" height="48"></canvas>
 <script>
 var revision = -1;
@@ -86,9 +102,56 @@ var selCapture = null;
 var selPage = null;
 var lastStatus = null;
 var certHist = [];
+var switchRev = -1;
+var switchOff = [];
+var postBusy = false;
+var postNext = null;
+var selShown = {};
 function el(id) { return document.getElementById(id); }
+function noteSwitch(sw, answered) {
+    // A poll in flight across a click carries the state before it:
+    // while a post is out, only that post's answer moves the switch.
+    if (postBusy && !answered) { return; }
+    if (sw && typeof sw.rev === "number" && sw.rev >= switchRev) {
+        switchRev = sw.rev;
+        switchOff = sw.off || [];
+    }
+}
+function switchWanted(table, shown) {
+    var off = switchOff.filter(function (n) { return shown.indexOf(n) < 0; });
+    Array.prototype.forEach.call(
+        table.querySelectorAll("input.sw"),
+        function (input) { if (!input.checked) { off.push(input.value); } });
+    return off;
+}
+function postSwitch(off) {
+    // The boxes show the set as clicked at once; posts go out one at a
+    // time, the latest wanted set after the one in flight answers, so
+    // two quick clicks never race on the wire.
+    switchOff = off;
+    if (postBusy) { postNext = off; return; }
+    postBusy = true;
+    fetch("/switch", {method: "POST",
+                      headers: {"Content-Type": "application/json"},
+                      body: JSON.stringify({off: off})})
+        .then(function (response) { return response.json(); })
+        .then(function (sw) { noteSwitch(sw, true); })
+        .catch(function () {})
+        .then(function () {
+            postBusy = false;
+            if (postNext !== null) {
+                var next = postNext;
+                postNext = null;
+                postSwitch(next);
+            } else if (lastStatus) {
+                renderSched(lastStatus.scheduler);
+            }
+        });
+}
 function paneUrl(pane, sel) {
-    return "/pane/" + pane + "-" + sel + ".png?rev=" + revision;
+    var lines = (pane === "capture" && el("full-lines").checked)
+        ? "&lines=1" : "";
+    return "/pane/" + pane + "-" + sel + ".png?rev=" + revision + lines;
 }
 function swap(id, url) {
     var im = new Image();
@@ -120,10 +183,14 @@ function refreshField() {
     img.style.display = "block";
     swap("img-field", paneUrl("field", selPage));
 }
-function buildSel(target, label, entries, current, pick) {
+function buildSel(target, entries, current, pick) {
+    // A poll that changes neither the links nor the one on show leaves
+    // the line's DOM as it stands: no rebuild under the pointer.
+    var shown = JSON.stringify([entries, current]);
+    if (selShown[target] === shown) { return; }
+    selShown[target] = shown;
     var box = el(target);
     box.textContent = "";
-    box.appendChild(document.createTextNode(label + " "));
     entries.forEach(function (entry) {
         var link = document.createElement("a");
         link.textContent = entry.text;
@@ -147,12 +214,12 @@ function renderSelectors() {
     var caps = (lastStatus.captures || []).map(function (c) {
         return {text: c.ordinal + "." + c.sha12, value: c.ordinal};
     });
-    buildSel("selcap", "A:", caps, selCapture, pickCapture);
+    buildSel("selcap", caps, selCapture, pickCapture);
     var panes = lastStatus.panes || {};
     var pages = (panes.page || []).map(function (p) {
         return {text: String(p), value: p};
     });
-    buildSel("selpage", "pages:", pages, selPage, pickPage);
+    buildSel("selpage", pages, selPage, pickPage);
 }
 function renderSched(sched) {
     var box = el("sched");
@@ -170,9 +237,25 @@ function renderSched(sched) {
     sched.plugins.forEach(function (p) {
         if (p.cpu_s > maxCpu) { maxCpu = p.cpu_s; }
     });
+    var shown = [];
     sched.plugins.forEach(function (p) {
         var row = table.insertRow();
-        [p.plugin, p.queued, p.inflight, p.jobs,
+        var name = row.insertCell();
+        if (sched.switch) {
+            shown.push(p.plugin);
+            var box = document.createElement("input");
+            box.type = "checkbox";
+            box.className = "sw";
+            box.value = p.plugin;
+            box.checked = switchOff.indexOf(p.plugin) < 0;
+            box.title = "on: " + p.plugin + " is scheduled · off: its seats wait";
+            box.onchange = function () {
+                postSwitch(switchWanted(table, shown));
+            };
+            name.appendChild(box);
+        }
+        name.appendChild(document.createTextNode(p.plugin));
+        [p.queued, p.inflight, p.jobs,
          Number(p.cpu_s).toFixed(1), p.certificates]
             .forEach(function (value) {
                 row.insertCell().textContent = String(value);
@@ -190,7 +273,7 @@ function renderSched(sched) {
     if (!sched.available) {
         line.textContent =
             "attempts, stale skips, retired, wakes unavailable "
-            + "before the first merge";
+            + "before the scheduler's first turn";
         box.appendChild(line);
         return;
     }
@@ -342,6 +425,7 @@ function render(status) {
         ? ("now  " + status.now.join(" · "))
         : "now  idle — frontier empty";
     el("last").textContent = "last " + (status.last || "—");
+    el("full-lines").style.display = status.sawtooth ? "" : "none";
     var panes = status.panes || {};
     if (selCapture === null && (panes.capture || []).length) {
         selCapture = panes.capture[0];
@@ -350,6 +434,7 @@ function render(status) {
         selPage = panes.page[0];
     }
     renderSelectors();
+    noteSwitch(status.scheduler && status.scheduler.switch);
     renderSched(status.scheduler);
     renderClose(status.close);
     if (status.close) {
@@ -393,6 +478,7 @@ function tick() {
         if (failCount >= 3 && sawStatus) { stopped = true; }
     });
 }
+el("full-lines").onchange = refreshCapture;
 setInterval(tick, 1000);
 tick();
 </script>
@@ -404,13 +490,20 @@ _PAGE_BYTES = _PAGE_HTML.encode("utf-8")
 class FrameCache:
 
     def __init__(self, events: Sequence[object],
-                 board: object | None = None) -> None:
+                 board: object | None = None,
+                 switch: object | None = None) -> None:
         self._events = events
         self._board = board
+        #: operator.PluginSwitch, or None for a viewer with no engine
+        #: behind it (the tests): then the status carries no `switch`
+        #: block and the pane draws no checkbox.
+        self.switch = switch
         self._lock = threading.Lock()
         self._model = _model.empty()
         self._revision = -1
-        self._panes: dict[tuple[str, int, int], bytes] = {}
+        #: (pane, selector, the pane's revision or -1 when pinned, pane
+        #: A's full-lines switch) -> PNG.
+        self._panes: dict[tuple[str, int, int, bool], bytes] = {}
         self._pinned = False
         self.any_request = False
         self.last_status_revision = -1
@@ -428,27 +521,42 @@ class FrameCache:
                 self._model = _model.fold(self._model, self._events)
                 self._inject_board()
                 self._revision = self._model.cursor
-            return _readout.status(self._model)
+            payload = _readout.status(self._model)
+            if self.switch is not None:
+                payload["scheduler"]["switch"] = self.switch.status()
+            return payload
 
     # Panes never fold: they render from the model as of the last /status
     # poll, so no pane is ever a mid-fold state.  The key is the pane's OWN
     # revision, so a pane that did not move keeps its coherent older frame
     # instead of being served under a newer global number (DIAG-DESIGN §1).
-    def pane(self, pane: str, selector: int) -> bytes | None:
+    def pane(self, pane: str, selector: int,
+             full_steps: bool = False) -> bytes | None:
+        full_steps = bool(full_steps) and pane == "capture"
         with self._lock:
             if self._pinned:
-                png = self._panes.get((pane, selector, -1))
+                key = (pane, selector, -1, full_steps)
+                png = self._panes.get(key)
+                if png is None and full_steps:
+                    # pinning renders pane A switched off; the switched
+                    # frame is drawn from the same final model
+                    png = _panes.render_pane(self._model, pane, selector,
+                                             full_steps)
+                    if png is not None:
+                        self._panes[key] = png
                 if png is not None:
                     self.panes_after_pin.add((pane, selector))
                 return png
             pane_rev = self._model.pane_revs.get(pane, 0)
-            key = (pane, selector, pane_rev)
+            key = (pane, selector, pane_rev, full_steps)
             cached = self._panes.get(key)
             if cached is None:
-                cached = _panes.render_pane(self._model, pane, selector)
+                cached = _panes.render_pane(self._model, pane, selector,
+                                            full_steps)
                 if cached is not None:
                     for stale in [k for k in self._panes
-                                  if k[0] == pane and k[1] == selector]:
+                                  if k[:2] == (pane, selector)
+                                  and k[3] == full_steps]:
                         del self._panes[stale]
                     self._panes[key] = cached
             if cached is not None:
@@ -461,7 +569,7 @@ class FrameCache:
             self._inject_board()
             self._revision = self._model.cursor
             pinned = _panes.pin_panes(self._model)
-            self._panes = {(pane, selector, -1): png
+            self._panes = {(pane, selector, -1, False): png
                            for (pane, selector), png in pinned.items()}
             self._pinned = True
             return pinned
@@ -469,6 +577,10 @@ class FrameCache:
     @property
     def revision(self) -> int:
         return self._revision
+
+    @property
+    def pinned(self) -> bool:
+        return self._pinned
 
     def model(self) -> _model.DiagModel:
         with self._lock:
@@ -495,9 +607,54 @@ class _Handler(BaseHTTPRequestHandler):
             self._status()
             return
         if path.startswith("/pane/") and path.endswith(".png"):
-            self._pane(path[len("/pane/"):-len(".png")])
+            query = parse_qs(urlparse(self.path).query)
+            self._pane(path[len("/pane/"):-len(".png")],
+                       query.get(_FULL_STEPS_PARAM, [""])[-1] == "1")
             return
         self._respond(404, b'{"error": "not found"}')
+
+    # The one route that writes: the operator's row switch
+    # (operator.PluginSwitch).  The body is `{"off": [row, ...]}`, the
+    # WHOLE set the pane wants off; the answer is the switch's standing
+    # `{"rev", "off"}`, which /status carries as `scheduler.switch`.
+    def do_POST(self) -> None:
+        self.cache.any_request = True
+        path = urlparse(self.path).path
+        if path == "/switch":
+            self._switch()
+            return
+        self._respond(404, b'{"error": "not found"}')
+
+    def _switch(self) -> None:
+        switch = self.cache.switch
+        if switch is None:
+            self._respond(404, b"switch unavailable: no engine behind "
+                               b"this viewer", "text/plain")
+            return
+        # Pinned = the run has ended: nothing applies a click now, and a
+        # final frame must not show a row off that no engine held.
+        if self.cache.pinned:
+            self._respond(409, b"switch closed: the run has ended",
+                          "text/plain")
+            return
+        # One line on any failure, never a traceback (DIAG-DESIGN §0),
+        # and the body is read only within the declared cap.
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= length <= _SWITCH_BODY_CAP:
+                raise ValueError(f"Content-Length {length} outside "
+                                 f"0..{_SWITCH_BODY_CAP}")
+            body = json.loads(self.rfile.read(length) or b"")
+            off = body["off"]
+            if (not isinstance(off, list)
+                    or not all(isinstance(name, str) for name in off)):
+                raise ValueError("off must be a list of row names")
+            switch.set_off(off)
+        except Exception as exc:
+            self._respond(400, f"switch refused: {type(exc).__name__}: "
+                               f"{exc}".encode("utf-8"), "text/plain")
+            return
+        self._respond(200, json.dumps(switch.status()).encode("utf-8"))
 
     def _status(self) -> None:
         try:
@@ -509,7 +666,7 @@ class _Handler(BaseHTTPRequestHandler):
         if isinstance(revision, int):
             self.cache.last_status_revision = revision
 
-    def _pane(self, name: str) -> None:
+    def _pane(self, name: str, full_steps: bool = False) -> None:
         pane, dash, raw_selector = name.rpartition("-")
         if not dash or pane not in _PANE_NAMES:
             self._respond(
@@ -526,7 +683,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._respond(404, message.encode("utf-8"), "text/plain")
             return
         try:
-            png = self.cache.pane(pane, selector)
+            png = self.cache.pane(pane, selector, full_steps)
         except Exception as exc:
             message = f"pane failed: {type(exc).__name__}: {exc}"
             self._respond(500, message.encode("utf-8"), "text/plain")
@@ -606,9 +763,10 @@ class DiagServer:
 
 
 def serve(port: int, events: Sequence[object],
-          board: object | None = None) -> DiagServer | None:
+          board: object | None = None,
+          switch: object | None = None) -> DiagServer | None:
     try:
-        cache = FrameCache(events, board)
+        cache = FrameCache(events, board, switch)
         handler = type("_BoundHandler", (_Handler,), {"cache": cache})
         httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
         httpd.daemon_threads = True

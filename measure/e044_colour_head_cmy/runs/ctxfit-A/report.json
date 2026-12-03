@@ -1,0 +1,526 @@
+{
+  "capture_facts": [
+    {
+      "calibrate": {
+        "adopted": 3,
+        "refusals": {},
+        "seen": 3
+      },
+      "capture": "2fd8430b3798866214857c0001a2b33bd0e9b71034b2b4d8428bce0c7c3a711e",
+      "channels": 3,
+      "dpi": 2400.0,
+      "levels_ppc": [
+        "2",
+        "4",
+        "8"
+      ],
+      "live_windows": 68,
+      "ordinal": 0,
+      "pitch_fallback": null,
+      "placements": {
+        "0": 922
+      },
+      "regions": [
+        {
+          "origin_yx": [
+            0,
+            378
+          ],
+          "pitch_px": 8.0,
+          "region_index": 0,
+          "shape_cells": [
+            3436,
+            2374
+          ],
+          "step_px": 8,
+          "support_cells": 8048260
+        }
+      ],
+      "settled_causes": {
+        "consult_refused": 913,
+        "no_word_candidate_centre": 69,
+        "no_word_candidate_rest": 68,
+        "wide_refused": 68
+      },
+      "shape_yx": [
+        28064,
+        20416
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "ordinal": 0,
+      "sha12": "2fd8430b3798"
+    }
+  ],
+  "close": {
+    "blocks": [
+      {
+        "block": 0,
+        "groups": [
+          {
+            "group": 0,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2963,
+            "solved": true
+          },
+          {
+            "group": 1,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2965,
+            "solved": true
+          },
+          {
+            "group": 2,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2962,
+            "solved": true
+          },
+          {
+            "group": 3,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2967,
+            "solved": true
+          },
+          {
+            "group": 4,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2971,
+            "solved": true
+          },
+          {
+            "group": 5,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2957,
+            "solved": true
+          },
+          {
+            "group": 6,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2955,
+            "solved": true
+          },
+          {
+            "group": 7,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2964,
+            "solved": true
+          },
+          {
+            "group": 8,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2966,
+            "solved": true
+          },
+          {
+            "group": 9,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2964,
+            "solved": true
+          },
+          {
+            "group": 10,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2962,
+            "solved": true
+          },
+          {
+            "group": 11,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2963,
+            "solved": true
+          },
+          {
+            "group": 12,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2965,
+            "solved": true
+          },
+          {
+            "group": 13,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2960,
+            "solved": true
+          },
+          {
+            "group": 14,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2958,
+            "solved": true
+          },
+          {
+            "group": 15,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2962,
+            "solved": true
+          },
+          {
+            "group": 16,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2960,
+            "solved": true
+          },
+          {
+            "group": 17,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2963,
+            "solved": true
+          },
+          {
+            "group": 18,
+            "needed": 2950,
+            "rank": 2950,
+            "rows": 2963,
+            "solved": true
+          }
+        ],
+        "groups_open": 0,
+        "have": 3141,
+        "n_groups": 19,
+        "needed": 2950,
+        "rank": 2950,
+        "short": 0,
+        "solved": true,
+        "stream_id": null
+      }
+    ],
+    "certified": 3141,
+    "consulted": true,
+    "counting": false,
+    "k_total": 2950,
+    "metadata_n_unique": 3141,
+    "metadata_rank": 24,
+    "status": "verified",
+    "symbols_used": 3141,
+    "verified": {
+      "n_bytes": 1123545,
+      "sha16": "8682fe0a85cdb83e"
+    }
+  },
+  "contradictions": 0,
+  "fold_errors": 0,
+  "ladder_isolation": null,
+  "last": "tiles.local \u00b7 (0, 11, 1, 8) \u00b7 +0 certs \u00b7 0.8s",
+  "now": [
+    "refine.color \u00b7 window 0.0 (640, 160, 840, 360) \u00b7 refine"
+  ],
+  "pages": [
+    0
+  ],
+  "pane_revs": {
+    "capture": 46766,
+    "field": 3147,
+    "page": 1862,
+    "payload": 41028,
+    "pose": 923
+  },
+  "panes": {
+    "capture": [
+      0
+    ],
+    "field": [
+      0
+    ],
+    "page": [
+      0
+    ],
+    "payload": [
+      0
+    ],
+    "pose": [
+      0
+    ]
+  },
+  "plane_certs": [
+    [
+      "hi",
+      1452
+    ],
+    [
+      "lo",
+      1689
+    ]
+  ],
+  "plane_fields": [
+    {
+      "block_tiles_yx": [
+        3,
+        2
+      ],
+      "converged": true,
+      "page": 0,
+      "passes": 18,
+      "planes": [
+        {
+          "held": true,
+          "known": true,
+          "median_delta_dots": 0.0,
+          "median_uncertainty_dots": 0.0,
+          "n_captures": 1,
+          "n_observations": 1960,
+          "plane": 0,
+          "plane_name": "C",
+          "support_tiles": 1960
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 0.9981012440550959,
+          "median_uncertainty_dots": 2.343416545562457,
+          "n_captures": 1,
+          "n_observations": 948,
+          "plane": 1,
+          "plane_name": "M",
+          "support_tiles": 948
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 1.3619555280226132,
+          "median_uncertainty_dots": 2.286139833456634,
+          "n_captures": 1,
+          "n_observations": 1854,
+          "plane": 2,
+          "plane_name": "Y",
+          "support_tiles": 1854
+        }
+      ],
+      "residual_by_capture_plane": [
+        {
+          "capture": "2fd8430b3798866214857c0001a2b33bd0e9b71034b2b4d8428bce0c7c3a711e",
+          "capture_label": "0",
+          "energy": 133.54711111765712,
+          "expected": 216.1221251258247,
+          "n_observations": 1960,
+          "plane": 0,
+          "plane_name": "C"
+        },
+        {
+          "capture": "2fd8430b3798866214857c0001a2b33bd0e9b71034b2b4d8428bce0c7c3a711e",
+          "capture_label": "0",
+          "energy": 55.642364358139076,
+          "expected": 103.56330939293048,
+          "n_observations": 948,
+          "plane": 1,
+          "plane_name": "M"
+        },
+        {
+          "capture": "2fd8430b3798866214857c0001a2b33bd0e9b71034b2b4d8428bce0c7c3a711e",
+          "capture_label": "0",
+          "energy": 156.98722192603196,
+          "expected": 198.93926840602927,
+          "n_observations": 1854,
+          "plane": 2,
+          "plane_name": "Y"
+        }
+      ],
+      "revision": 1242,
+      "tiles_yx": [
+        53,
+        37
+      ]
+    }
+  ],
+  "replayed": null,
+  "revision": 144094,
+  "rows": [
+    "format   c2-cmy-r0775x0700@53x37 \u00b7 53x37 tiles \u00b7 1 possible \u00b7 streams hi,lo \u00b7 PROVISIONAL",
+    "capture  1 ingested \u00b7 2fd8430b3798\u2026 \u00b7 regions 1 \u00b7 support 8048260 cells \u00b7 calibrated 3/3",
+    "frontier queued 15379 [color 3 \u00b7 fields.collect 1 \u00b7 place 68 \u00b7 refine.color 28 \u00b7 tiles.cond 8 \u00b7 tiles.local 1291 \u00b7 tiles.planek 2120 \u00b7 tiles.retry 10461 \u00b7 tiles.swim 1399] \u00b7 in flight 1 \u00b7 workers 18",
+    "work     jobs 30855 \u00b7 cpu 5115.9s \u00b7 certs by plugin [color:0 \u00b7 fields:0 \u00b7 fields.collect:0 \u00b7 place:0 \u00b7 refine.color:0 \u00b7 survey:0 \u00b7 tiles.cond:58 \u00b7 tiles.local:2889 \u00b7 tiles.scan:194]",
+    "tiles    UNKNOWN 0 \u00b7 ADDRESSED 0 \u00b7 FLOOR 0 \u00b7 ATTEMPTED 781 \u00b7 CERTIFIED 3141 [hi 1452 \u00b7 lo 1689]",
+    "close    VERIFIED sha 8682fe0a85cdb83e\u2026 \u00b7 K 3141/2950 \u00b7 metadata rank 24/24 \u00b7 equations 3141/48 \u00b7 blocks 1/1",
+    "fields   page 0 \u2014 C 0 (gauge) M 1.00\u00b12.34 Y 1.36\u00b12.29 dots, support 71% \u00b7 rev 1242 \u00b7 passes 18 \u00b7 worst Y 0.79x"
+  ],
+  "run_done": {
+    "certified": 3141,
+    "n_bytes": 1123545,
+    "payload_sha256": "8682fe0a85cdb83ec39e035c27399b2c7a7533c9a304a743cba958553c9a2133",
+    "status": "verified"
+  },
+  "scheduler": {
+    "attempts_hist": [
+      [
+        "1",
+        5227
+      ],
+      [
+        "2",
+        2236
+      ],
+      [
+        "3-5",
+        3249
+      ],
+      [
+        "6-10",
+        794
+      ],
+      [
+        ">10",
+        255
+      ]
+    ],
+    "available": true,
+    "churn": "color: 2.58 cpu-s/fire at price 24 \u00b7 21.7 fires/subject; fields: 5.59 cpu-s/fire at price 40 \u00b7 2.0 fires/subject; fields.collect: 19 cpu-s/fire at price 180 \u00b7 2.0 fires/subject; refine.color: 0.181 cpu-s/fire at price 200 \u00b7 8.4 fires/subject; survey: 8.27 cpu-s/fire at price 10 \u00b7 1.0 fires/subject",
+    "consult_cpu_s": 2.889,
+    "plugins": [
+      {
+        "certificates": 0,
+        "cpu_s": 167.975,
+        "inflight": 0,
+        "jobs": 65,
+        "plugin": "color",
+        "poses": 0,
+        "queued": 3,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 11.188,
+        "inflight": 0,
+        "jobs": 2,
+        "plugin": "fields",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 38.054,
+        "inflight": 0,
+        "jobs": 2,
+        "plugin": "fields.collect",
+        "poses": 0,
+        "queued": 1,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 151.277,
+        "inflight": 0,
+        "jobs": 2040,
+        "plugin": "place",
+        "poses": 922,
+        "queued": 68,
+        "words": 17
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 1375.068,
+        "inflight": 1,
+        "jobs": 7613,
+        "plugin": "refine.color",
+        "poses": 907,
+        "queued": 28,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 8.267,
+        "inflight": 0,
+        "jobs": 1,
+        "plugin": "survey",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 58,
+        "cpu_s": 163.696,
+        "inflight": 0,
+        "jobs": 1632,
+        "plugin": "tiles.cond",
+        "poses": 0,
+        "queued": 8,
+        "words": 0
+      },
+      {
+        "certificates": 2889,
+        "cpu_s": 1877.117,
+        "inflight": 0,
+        "jobs": 2732,
+        "plugin": "tiles.local",
+        "poses": 0,
+        "queued": 1291,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.planek",
+        "poses": 0,
+        "queued": 2120,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.retry",
+        "poses": 0,
+        "queued": 10461,
+        "words": 0
+      },
+      {
+        "certificates": 194,
+        "cpu_s": 1323.22,
+        "inflight": 0,
+        "jobs": 16768,
+        "plugin": "tiles.scan",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.swim",
+        "poses": 0,
+        "queued": 1399,
+        "words": 0
+      }
+    ],
+    "retire_causes": [
+      [
+        "certified",
+        19530
+      ],
+      [
+        "placed",
+        922
+      ],
+      [
+        "reach_exhausted",
+        200
+      ]
+    ],
+    "retired": 20652,
+    "stale_skips": 2613,
+    "wakes": 994072
+  }
+}

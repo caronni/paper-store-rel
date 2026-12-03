@@ -4,6 +4,10 @@ r2reader/count_reader.py (the typed subset, lines <= 72), the ladder's
 convention (diet/w4_ladder.size: primer loader/a.py), and the typed total under
 stage 1's primer (r2reader/changeset/size_stage1.py unchanged, its scratch in
 build/format-round/sizes/stage1/).  -> build/format-round/sizes/sizes.json
+Since 2026-11-09 size_stage1.py is in the attic (broken since the Inputs
+object of 2026-11-08; ARCHIVE-INDEX-2026-11-09.md, its text in git at
+67c4b0a2): the stage-1 step fails (stage1_rc not 0, its stderr printed)
+and the other columns are measured as before.
 """
 import os
 import subprocess

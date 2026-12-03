@@ -703,8 +703,8 @@ inversion. All three need Crinkler or the hardware instruction to run.
 |---|---|
 | `crk_dec.py` | the transliterated decompressor, 4k + 1k, pure Python, no imports (ALTERED VERSION) |
 | `crk_enc.py` | the transliterated compressor: coders, estimator, ApproximateModels4k/OptimizeWeights, OptimizeHashsize, 1k search (ALTERED VERSION) |
-| `fam.py` | the Crinkler family for Python and its cm2 hybrids: per-mask predictions, Crinkler's search over any candidate list, the exact coder |
-| `build_typed.py` | typed loaders through make_typed's fixed point, audit and a.py proof |
+| `fam.py` | the Crinkler family for Python and its cm2 hybrids: per-mask predictions, Crinkler's search over any candidate list, the exact coder (ALTERED VERSION: its `search` and `optimize_weights` transliterate Compressor.cpp's ApproximateModels4k and OptimizeWeights, as its header says; the predictor and the coder are cm2's own) |
+| `build_typed.py` | typed loaders through make_typed's fixed point, audit and a.py proof (cut from the tree in the thinning of 2026-10-23; at tag bootstrap-pre-thinning-2026-10-23) |
 | `r2.py` | the R2 currency (and `--retune`) |
 | `dec_crkpy.py`, `enc_crkpy.py` | Crinkler's model optimised for Python as an archival codec (ALTERED VERSION) |
 | `bench_arch.py` | the archive currency on T1 prefixes |
@@ -762,7 +762,10 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-The files `crk_dec.py`, `crk_enc.py`, `dec_crkpy.py` and `enc_crkpy.py`
-are altered versions in the sense of clause 2. `fam.py` and
-`build_typed.py` carry Crinkler's search and model ideas re-expressed for
-cm2's typed rung.
+The files `crk_dec.py`, `crk_enc.py`, `dec_crkpy.py`, `enc_crkpy.py` and
+`fam.py` (its `search` and `optimize_weights`) are altered versions in the
+sense of clause 2; `fam.py`'s predictor and coder are cm2's own, and
+`build_typed.py` (cut on 2026-10-23, at tag bootstrap-pre-thinning-2026-10-23)
+carried Crinkler's search and model ideas re-expressed for cm2's typed rung.
+The chain's decoder d() carries no Crinkler code; its acknowledgement is in
+stage1/README.md and its history in GENESIS.md (2026-11-06).

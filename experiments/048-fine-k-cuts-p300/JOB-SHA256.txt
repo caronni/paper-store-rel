@@ -1,0 +1,11 @@
+# e048 (generated 2026-10-30, worktree claude/shredder-experiment-kcmy-28cac9 at b3077a34): payloads and jobs, byte-identical regeneration by generate_set.py --verify
+# A = c2-k-r0547-p300@20x20 k 3 (PRINTED, cut, decoded); B = c2-cmy-r0547-p300@20x20 k 4 and C = c2-cmy8-r0547-p300@20x20 k 5 (generated, NOT printed);
+# D = c2-cmy-r0547-p200@20x20 k 6 (generated 16:37 at b3077a34, PRINTED, cut, decoded)
+217b081f375104e2b91a740311f336ca593f35b1450ab61f5bfb831db2001e4a  counting-A-c2-43825.bin
+04076562451595b3880b292dd32057507465d630c2f08317010e42b49e74a364  counting-B-c2-91500.bin
+e99d4c781a5d5dd2a23d57362894fd8576e607d909d25f9f8c53654baab85cb1  counting-C-c2-138698.bin
+e39a48a8a9e61c15ffc1ec3b33e5a7c033ac91b50a69866185914c3fe74dd2db  E048-A-page000.ps
+b32c7ede152808673283c7e2cb62fb99b050a7db29984683151b0eaa09cb9a35  E048-B-page000.ps
+71866b52cbdbc7d14b098d14dc504303e9f27b10668e48e302244ff08e87e43d  E048-C-page000.ps
+2fa329b24e1c71be137d4f373e2c1b486ea1d08c4e3001393e2bd68f318409a7  counting-D-c2-96300.bin
+f34f9a3f78890e50fe660296850a05a377c81a1a3f9551d4b5b377b027b6510c  E048-D-page000.ps

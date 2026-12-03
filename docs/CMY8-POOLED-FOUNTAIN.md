@@ -190,7 +190,7 @@ integrity-fatal).
 
 ### 2.5 What does not change
 
-p120 furniture and dust, BCH words/counters/placement, detection and
+p120 pilots and dust, BCH words/counters/placement, detection and
 registration, per-(tile, stream) LDPC certification and certificates,
 evidence/done-geometry, slot permutation, CMY7 (one joint stream), all K
 rows, everything `-v0`. The pooling is entirely an outer-code mapping:

@@ -1,0 +1,103 @@
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  7%]
+.................F...................................................... [  9%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+.....................................................................sss [ 23%]
+....ssss.....s................s...........ss.........s.................. [ 25%]
+........................................................................ [ 28%]
+..............................ss........................................ [ 30%]
+........................................................................ [ 32%]
+.....x.................................................................. [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+..s..................................................................... [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+....................................................................F... [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+....................................................ssssss.s..s.s....... [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 77%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 86%]
+........................................................................ [ 88%]
+........................................................................ [ 91%]
+..........s..............s.............................................. [ 93%]
+........................................................................ [ 95%]
+....................................................................ssss [ 98%]
+sss.....................................s.............                   [100%]
+=================================== FAILURES ===================================
+_____ test_holo3_test_basenames_are_unique_against_every_tracked_repo_file _____
+[gw1] darwin -- Python 3.15.2 env/bin/python
+
+    def test_holo3_test_basenames_are_unique_against_every_tracked_repo_file():
+        rows = _tracked_python_files()
+        tracked = collections.Counter(Path(row).name for row in rows)
+        here = _tracked_here(rows)
+        checks = _h3_support.Checks("h3 prefix guarantees repo-wide uniqueness")
+        for path in _h3_support.source_files(TESTS_DIR):
+            if path.name in ALLOWED_FILENAMES:
+                continue
+            checks.equal(
+                f"{path.name} is carried by this directory alone",
+                tracked[path.name], 1 if path.name in here else 0)
+>       assert here, "the committed suite must be tracked for this gate to bite"
+E       AssertionError: the committed suite must be tracked for this gate to bite
+E       assert set()
+
+src/holo/receiver/tests/test_h3_conventions.py:174: AssertionError
+______ test_every_import_in_the_by_path_instrument_drivers_still_resolves ______
+[gw7] darwin -- Python 3.15.2 env/bin/python
+
+    def test_every_import_in_the_by_path_instrument_drivers_still_resolves():
+        checks = _h3_support.Checks("instrument rot")
+        files = _measure_files()
+        assert files, "no instrument drivers found under measure/"
+        for path in files:
+            missing = sorted(
+                f"line {lineno}: {'.' * level}{module}"
+                for module, level, lineno in _imported_modules(path)
+                if not _resolves(module, level, path))
+            checks.equal(
+                f"{path.relative_to(WORKTREE_ROOT)} imports all resolve",
+                tuple(missing), ())
+>       checks.assert_clean()
+
+src/holo/receiver/tests/test_h3_hygiene.py:482: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <holo.receiver.tests._h3_support.Checks object at 0x21890341990>
+
+    def assert_clean(self) -> None:
+        if not self.failures:
+            return
+        lines = [f"{self.label}: {len(self.failures)} of {self.n_total} "
+                 f"checks failed"]
+        lines.extend(f"  - {failure}" for failure in self.failures)
+>       raise AssertionError("\n".join(lines))
+E       AssertionError: instrument rot: 1 of 348 checks failed
+E         - measure/evidence_regen/clean_decode_e018b.py imports all resolve: expected (), got ('line 42: gen_e018b',)
+
+src/holo/receiver/tests/_h3_support.py:136: AssertionError
+=========================== short test summary info ============================
+FAILED src/holo/receiver/tests/test_h3_conventions.py::test_holo3_test_basenames_are_unique_against_every_tracked_repo_file
+FAILED src/holo/receiver/tests/test_h3_hygiene.py::test_every_import_in_the_by_path_instrument_drivers_still_resolves
+2 failed, 3041 passed, 34 skipped, 1 xfailed in 271.56s (0:04:31)

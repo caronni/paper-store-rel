@@ -582,6 +582,7 @@ def resolve_format_ref(ref: str) -> FormatRow:
                 f"{pilots.COUNTER_BITS}-bit counter space")
         return _make_row(row_id, row_id, seed, family, pitch, rungs, sites,
                          tiles_yx, pooled)
+    ref = ref.lower()        # a printed margin may spell the id in capitals (2026-11-02); fossils stay byte-exact
     if "@" not in ref:
         raise ValueError(
             f"format id {ref!r} needs a tile matrix: coding@TYxTX")

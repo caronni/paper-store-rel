@@ -1,0 +1,61 @@
+{
+ "case": "lower",
+ "edits": [
+  "byte-shift",
+  "key-order",
+  "head-KAP",
+  "out-is-num",
+  "enum-paren",
+  "slot-cmp",
+  "yc-tuple",
+  "init-perm-1203",
+  "alpha-perm-021"
+ ],
+ "letters": {
+  "Dec": "d",
+  "State": "a",
+  "Primer": "c",
+  "Orders": "i",
+  "Len": "p",
+  "Hist": "q",
+  "Table": "m",
+  "Pos": "r",
+  "Bit": "t",
+  "Pairs": "z",
+  "Order": "y",
+  "Weights": "k",
+  "Pair": "b",
+  "Index": "k",
+  "Yc": "y",
+  "Y": "x",
+  "Sum": "y",
+  "Slot": "h",
+  "PairU": "s",
+  "Prog": "c",
+  "Num": "i",
+  "Alpha": "z",
+  "Line": "n",
+  "Check": "f",
+  "Seed": "t",
+  "Text": "b",
+  "Byte": "x",
+  "Shift": "i",
+  "Td": "t",
+  "Typed": "s",
+  "Ok": "m",
+  "Glyph": "r",
+  "Out": "y"
+ },
+ "source": "git show d4848ba0:bootstrap/stage1/frozen_lower.json",
+ "record": {
+  "final_exact": 2738,
+  "search_tuple": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   6
+  ]
+ }
+}

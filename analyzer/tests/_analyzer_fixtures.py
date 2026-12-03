@@ -73,13 +73,17 @@ class Emitted:
 
 
 def det_bytes(tag: bytes, n_bytes: int) -> bytes:
-    """A sha256 chain — the receiver sims' payload rule."""
-    out = b""
+    """A sha256 chain — the receiver sims' payload rule.
+
+    The digests are joined once (2026-11-24: `out += chain` was quadratic,
+    about 1.2 s at F2's 1,798,761 bytes; the bytes are unchanged).
+    """
+    digests: list[bytes] = []
     chain = tag
-    while len(out) < n_bytes:
+    for _ in range(-(-n_bytes // hashlib.sha256().digest_size)):
         chain = hashlib.sha256(chain).digest()
-        out += chain
-    return out[:n_bytes]
+        digests.append(chain)
+    return b"".join(digests)[:n_bytes]
 
 
 def _work_dir() -> Path:
@@ -208,12 +212,16 @@ def fossil_i_inputs() -> Any:
 # 10x10 cmy8 emit with Y two dots out of register along a one-cycle
 # sinusoid down the page — and S1 its `--complete` decode, read back as
 # a run dir.  S1 is the SAME decode, label and argv as the receiver's
-# `decode_color_shifted`, so both lanes share one content-keyed cache
-# entry (`_h3_fixture_build.cached_decode`); it decodes cold once per
-# production tree, and a warm read is a few seconds.  S2 are run dirs
-# derived from S1 in a per-process temp dir — symlinks to S1's files
-# with one file rewritten — and are never cached.  Nothing here writes
-# into the cache dir: `load_run` maps the rasters read-only.
+# `decode_color_shifted`, so it reads the same content-keyed cache entry
+# (`_h3_fixture_build.cached_decode`).  That fixture is gated by
+# `skip_unless_oracle_sweeps` (_h3_fixtures_field.py), so the entry is
+# shared only on a HOLO3_RUN_ORACLE_SWEEPS run; in the default slow lane
+# the analyzer pays the cold decode alone, once per production tree
+# (2026-11-24: 48 s inside a parity run, 98 s alone at -n 0 under load),
+# and a warm read is a few seconds.  S2 are run dirs derived from S1 in
+# a per-process temp dir — symlinks to S1's files with one file
+# rewritten — and are never cached.  Nothing here writes into the cache
+# dir: `load_run` maps the rasters read-only.
 
 SLOW_ENV = "HOLO_RUN_SLOW_TESTS"
 

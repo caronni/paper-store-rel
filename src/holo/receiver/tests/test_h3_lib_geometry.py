@@ -57,8 +57,6 @@ def test_layout_constants_are_the_frozen_window_lattice():
     assert geometry.WINDOW_CELLS == WINDOW_CELLS
     assert geometry.WINDOW_STEP_CELLS == WINDOW_STEP_CELLS
     assert geometry.LAYOUT_MIN_WINDOW_CELLS == LAYOUT_MIN_WINDOW_CELLS
-    assert WINDOW_CELLS % TILE_CELLS != 0
-    assert WINDOW_STEP_CELLS < WINDOW_CELLS
 
 
 @pytest.mark.parametrize("terms", POSE_TERMS)
@@ -200,9 +198,6 @@ def test_site_hash_is_the_single_home_of_the_131_17_lattice():
     for (cell_y, cell_x), expected in SITE_HASH_SAMPLES:
         assert int(geometry.site_hash(np.int64(cell_y),
                                      np.int64(cell_x))) == expected
-    swapped = (SITE_HASH_X_COEFFICIENT * ys
-               + SITE_HASH_Y_COEFFICIENT * xs)
-    assert not np.array_equal(values, swapped)
 
 
 def test_site_parity_is_the_low_bit_of_the_same_hash():

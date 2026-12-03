@@ -3,7 +3,7 @@
 **Date** 2026-08-16 · **Tree under measurement** `<checkout>`
 (pinned worktree, `d23c756`, unmodified) · **Fixture** gen-clean
 `scratch/holo2-demo/e028-genclean-c2-r0700.tiff` @1200 dpi ·
-**Machine** Apple M1 Max, 10 cores (8P + 2E), CPython **3.14.6 with the GIL
+**Machine** 1, 10 cores (8P + 2E), CPython **3.14.6 with the GIL
 ENABLED** (`sys._is_gil_enabled() → True`, `Py_GIL_DISABLED` unset),
 numpy 2.5.0, `sys.getswitchinterval()` 5 ms.
 

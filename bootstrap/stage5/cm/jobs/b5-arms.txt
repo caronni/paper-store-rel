@@ -1,0 +1,2 @@
+screen bootstrap/build/stage5/cm/dec_e_v4.py --group md --bytes 262144 --cfg 321
+screen bootstrap/build/stage5/cm/dec_e_v4.py --group text --bytes 262144 --cfg 65

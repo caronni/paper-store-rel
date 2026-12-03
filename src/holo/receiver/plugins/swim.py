@@ -88,7 +88,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Sequence
+from typing import Mapping, Sequence
 
 import numpy as np
 from scipy import ndimage
@@ -108,7 +108,7 @@ from ..descriptor import (
     Subject,
 )
 from ..format.identity import Family, FormatRow, SiteGeometry
-from ..lib import local_affine, page_map
+from ..lib import aperture, local_affine, page_map
 from . import color_region, fields_collect, local_ctx, tiles
 from . import color_region_anchor as anchor
 from .color_sites import cell_dots_of
@@ -254,10 +254,14 @@ class WindowFit:
 
 @dataclass(frozen=True)
 class SwimPlan:
-    """Everything one lane's swim needs, read from the store once."""
+    """Everything one lane's swim needs, read from the store once.
+
+    `windows` as the prepare captured them (`color_region.placed_window`);
+    `swim_components` maps them (2026-11-27).
+    """
 
     lane: LaneKey
-    windows: tuple[color_region.RegionWindow, ...]
+    windows: tuple[color_region.WindowSource, ...]
     ordinals: tuple[tuple[int, WindowId, int], ...]
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster]
     plane_fields: tuple
@@ -282,7 +286,7 @@ def _hint_offsets(plane_fields: tuple,
         for entry in evaluated)
 
 
-def _sample_candidates(crop: tuple[int, int, np.ndarray],
+def _sample_candidates(crop: fields_collect.FilteredCrop,
                        scan_points_yx: np.ndarray,
                        page_linear: np.ndarray, cell_dots: int, plane: int,
                        offsets_dots_xy: np.ndarray) -> np.ndarray:
@@ -292,15 +296,18 @@ def _sample_candidates(crop: tuple[int, int, np.ndarray],
     reaches pixels through `lib/page_map` — which is exactly what
     `anchor.features_at` does when it reads a window, so what the search
     scores is what the head will read.  The K candidates are stacked
-    into one sampling call rather than moved one at a time.
+    into one sampling call rather than moved one at a time.  The moved
+    sample points become the crop's lookup coordinates, at the width the
+    crop was filtered at (`lib/aperture`), as `features_at` makes them.
     """
-    y0, x0, filtered = crop
+    y0, x0, filtered, width = crop
     offsets = np.asarray(offsets_dots_xy, np.float64)
     points = np.stack(tuple(
         page_map.raster_points(scan_points_yx, page_linear, candidate,
                                cell_dots)
         for candidate in offsets), axis=0)
-    flat = points.reshape(-1, 2) - np.asarray((y0, x0), np.float64)
+    flat = aperture.lookup_yx(points.reshape(-1, 2), width) - np.asarray(
+        (y0, x0), np.float64)
     sampled = ndimage.map_coordinates(
         filtered[..., plane], flat.T, order=1, mode="nearest",
         output=np.float64)
@@ -337,7 +344,7 @@ class WindowSites:
 
 def window_sites(row: FormatRow, geometry: SiteGeometry,
                  window: color_region.RegionWindow,
-                 certificates: dict,
+                 certificates: Mapping,
                  memo: dict[tuple[int, int, int],
                             color_region.Projection | None] | None = None,
                  ) -> WindowSites | None:
@@ -365,7 +372,7 @@ def window_sites(row: FormatRow, geometry: SiteGeometry,
 
 
 def fit_window(row: FormatRow, geometry: SiteGeometry,
-               window: color_region.RegionWindow, certificates: dict,
+               window: color_region.RegionWindow, certificates: Mapping,
                planes: anchor.Planes, pitch_px: float, divisor: float,
                plane_fields: tuple) -> WindowFit | None:
     """Search one window's three planes, on the cells it can prove."""
@@ -511,20 +518,26 @@ def offsets_builder(fits: dict[int, WindowFit],
 
 
 def swim_components(row: FormatRow, geometry: SiteGeometry,
-                    plan: SwimPlan, certificates: dict, page: int, ty: int,
+                    plan: SwimPlan, certificates: Mapping, page: int, ty: int,
                     tx: int) -> tuple[list[tiles.TileCut], list[WindowFit]]:
     """Fit every covering window, then read the tile through the result."""
-    ordered = tuple(sorted(plan.windows,
+    windows = color_region.windows_of(plan.windows)
+    ordered = tuple(sorted(windows,
                            key=lambda window: window.patch_ordinal))
     plane_arrays: anchor.Planes = (plan.planes[0].open(),
                                    plan.planes[1].open(),
                                    plan.planes[2].open())
     pitch_px = float(np.median([window.pitch_px for window in ordered]))
     halo = anchor.window_halo(pitch_px)
+    # The divisor probe cuts the read's own crops (`fields_collect.
+    # window_crop` at this pitch), so it takes their lookup coordinates.
+    width = aperture.width_px(pitch_px)
     divisor = anchor.native_divisor(tuple(
         anchor.crop_maximum(
             plane_arrays,
-            anchor.window_points(window.shape_yx_cells, window.affine),
+            aperture.lookup_yx(
+                anchor.window_points(window.shape_yx_cells, window.pose),
+                width),
             halo)
         for window in ordered))
     fits: dict[int, WindowFit] = {}
@@ -553,14 +566,14 @@ def swim_components(row: FormatRow, geometry: SiteGeometry,
         return [], reports
     arity = tiles.evidence_arity(row)
     cut = local_ctx.local_color_cut(
-        local_ctx.ColorLanePlan(plan.lane, plan.windows, plan.ordinals,
+        local_ctx.ColorLanePlan(plan.lane, windows, plan.ordinals,
                                 plan.planes, plan.plane_fields),
         rows_by_ordinal, geometry, arity, row.cells_yx, page, ty, tx)
     return ([] if cut is None else [cut]), reports
 
 
 def swim_job(row: FormatRow, geometry: SiteGeometry,
-             plans: tuple[SwimPlan, ...], certificates: dict, page: int,
+             plans: tuple[SwimPlan, ...], certificates: Mapping, page: int,
              ty: int, tx: int, stream_ids: Sequence[str],
              generations: local_ctx.Generations | None = None,
              ) -> JobResult:
@@ -605,7 +618,7 @@ def _lane_plans(store: object, page: int, ty: int, tx: int,
     plans: list[SwimPlan] = []
     for lane in store.cover_lanes(page, ty, tx, ppc):
         ordinals: list[tuple[int, WindowId, int]] = []
-        windows: list[color_region.RegionWindow] = []
+        windows: list[color_region.PlacedWindow] = []
         for row_key in local_ctx.covering_color_rows(store, page, ty, tx,
                                                      lane):
             patch_ordinal = int(row_key[3])
@@ -614,7 +627,7 @@ def _lane_plans(store: object, page: int, ty: int, tx: int,
             if store.placement(wid) is None or window is None:
                 continue
             ordinals.append((patch_ordinal, wid, int(window.region_index)))
-            windows.append(color_region.region_window(store, wid))
+            windows.append(color_region.placed_window(store, wid))
         if windows:
             plans.append(SwimPlan(
                 lane=lane, windows=tuple(windows), ordinals=tuple(ordinals),

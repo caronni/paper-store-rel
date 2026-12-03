@@ -49,7 +49,7 @@ def _opt(name, default):
 A32 = '0123456789abcdefghjkmnpqrstvwxyz'
 N2 = int(_opt('--n2', 13854))
 if '--reader' in sys.argv:                  # another reader: --reader PATH --n2 N (no 'e' variant)
-    import make_typed as _mt
+    import make_typed_v3 as _mt   # loader's; named make_typed.py until 2026-11-08
     import zlib as _z
     READER = {'big': _mt.reader_text(_opt('--reader', None), N2,
                                      _z.crc32(open(_opt('--bundle', ''), 'rb').read()))}

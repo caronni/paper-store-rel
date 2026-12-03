@@ -1,49 +1,32 @@
-# R2-FORMAT v1 — the coarse rung (2026-10-20; v0 of 2026-10-18 superseded, changes listed at the end; printed 2026-10-20, the pre-amendment page)
+# R2-FORMAT v2 — the coarse rung (2026-11-06; v1 of 2026-10-20 superseded)
 
-History: v1, 2026-10-20. The v1 page as built before the night's amendment
-was printed and closed on paper the same evening, from four phone photos,
-each close from three of them (1 + 2 + 3 and 1 + 2 + 4; PAPER-2026-10-20.md;
-the print of record, 3450f87f). v1, amended 2026-10-20 night: copies across
-pages — the slot geometry of the copies unchanged, copy k of a chunk on its
-own page (section "Placement of the copies"); printed 2026-10-23 and
-2026-10-26 (the v2 and v3 prints), read by b.py from 300 dpi grey scans
-both times (bootstrap/PAPER-2026-10-26.md). Amended
-2026-10-22, the reader only (rulings 34, 45, 46, 47, 49, 52, 53, 54 and 56
-of RECORD-2026-10-20.md): the stage names b.py and c.py, the CRC-gated walk,
-the tie rules, the frame check on the block centre, P5-only input with the
-Plate's one-liner for the loupe grid, the prompt and the progress line; the
-Decoding section describes the reader as it stands, and the former behaviour
-is listed under "Changes of 2026-10-22" at the end. The page, the printed
-format, is unchanged by it.
+History: v1 (2026-10-20, amended 2026-10-20 night for copies across pages,
+and 2026-10-22 for the reader) carried 26-byte chunks under a CRC-32 bound
+to a 68-bit header in the bullseye blocks, every chunk three times by a
+designed placement; it was printed 2026-10-20, 2026-10-23 and 2026-10-26
+and read from phone photos and scans (PAPER-2026-10-20.md,
+PAPER-2026-10-26.md). Its text, the placement guarantees and the page-loss
+table are in git history (bootstrap/R2-FORMAT.md at 1eff1768 and earlier).
+v2 (2026-11-06) keeps v1's page geometry, timing lattice and bullseye rings
+and replaces everything carried in the blocks: every data slot holds a
+distinct residue block, the header is gone and the bullseye edges are
+white. The measurements behind it are in
+bootstrap/STAGE2-REVAMP-2026-11-05.md and build/stage2-revamp/ (gitignored;
+the numbers are in bootstrap/r2/LANDING-2026-11-06.md) (check/ for the prime, residue/ and headerless/ for the code and the guard, cuts/ for
+the reader, landA/ for this text's round trip).
 
-2026-10-23, late: The candidate print of record v3
-(bootstrap/CONVERGENCE-2026-10-23b.md, ruling 67; ruling 60's convergence re-run on
-the repaired c.py): a.py is 28 lines, 798 characters, and types 3,289
-characters in the uppercase print (3,289 lowercase) with 39 data lines;
-b.py is 4,487 B (a[39:591] + the reader's 3,935 B); c.py is 24,176 B (sha
-b4f7de22…, CRC-32 3810813523), coded under b.py at a.py's default tuple
-(0,1,2,3,4,6) into 10,133 B (lowercase 10,130) = 2 R2 pages with 475 B
-spare (478), 390 chunks (204 + 186); make_c.py scores c.py under the chain
-b.py and, the chain and the pipeline forming a two-cycle, keeps the member
-whose chain prints smaller (its rule (d'), ruling 67 of 2026-10-26); bootstrap/rebuild_v2.py
-regenerates the sheets byte for byte (print-2026-10-23.pdf 4989446c…). The
-page format is unchanged.
+The page the hand-typed reader decodes: the carrier of stage 3, which b.py
+reads from scans or phone photos and which yields c.py. Companion to
+docs/BOOTSTRAP-DESIGN.md (Stage 3) and bootstrap/TYPED-STREAM.md. Every number
+here is a design choice unless labelled MEASURED.
 
-The page the hand-typed reader decodes: the carrier of stage 3 (ruling 34),
-which b.py reads from phone photos and which yields c.py. Companion to
-docs/BOOTSTRAP-DESIGN.md (R2), bootstrap/TYPED-STREAM.md and
-loader/README.md. Every number here is a
-design choice unless labelled MEASURED. The rulings behind v1 are in
-RECORD-2026-10-20.md.
+What v2 is for: a finder photographs the pages in pieces and feeds every
+frame to the reader. Each frame is posed from the bullseyes it contains,
+every block carries its own offset and check, and the reader pools blocks
+across frames and pages until any N of them give the payload back. Nothing
+on a page needs to be in one frame, and no block is needed in particular.
 
-What v1 is for: a finder photographs the page in pieces — one frame per
-corner, one of the middle, closer frames of damaged parts — and feeds every
-frame to the reader. Each frame is posed from the bullseyes it contains, every
-block carries its own address and check, and the reader pools blocks across
-frames and pages until the data is complete. Nothing on the page needs to be
-in one frame.
-
-## Geometry
+## Geometry (unchanged from v1)
 - Engine grid 600 dpi. Module = 12 × 12 engine dots = 0.508 mm, 50 modules per
   inch. Ink = 1.
 - Usable area 182 × 277 mm (A4, 10 mm margins, 18 mm gutter on the bound
@@ -51,26 +34,31 @@ in one frame.
   W = 17·BW + 1, H = 17·BH + 1), 181.9 × 259.6 mm, centred in the usable area.
 - Module (c, r): column c in [0, W), row r in [0, H); its printed rectangle is
   dots [x0 + 12c, x0 + 12c + 12) × [y0 + 12r, y0 + 12r + 12).
-- The bound edge is the left edge of every page (the 18 mm gutter); the
-  grid's origin is x0 = 426, y0 = 441 dots (the 358 × 511 grid centred in
-  the usable area). The page bitmap carries nothing but the grid; the
+- In the page bitmap gen.py writes, the bound edge is the left edge of
+  every page (the 18 mm gutter); the grid's origin is x0 = 426, y0 = 441
+  dots (the 358 × 511 grid centred in the usable area). On paper, since
+  the sheet review of 2026-11-06, page 2 is the back of page 1 printed
+  duplex, so its bound edge is the right one: the print sets page 2's
+  bitmap moved 188 dots left (x0 = 238, the 18 mm gutter at the right;
+  stage1/print_sheets.py r2_sheet). The page bitmap carries nothing but the grid; the
   leaf's overt header (volume, rung, leaf n of m), in type below the grid,
   is drawn by the leaf composer for the person sorting leaves. No reader
   reads it.
 
-## Timing lattice
+## Timing lattice (unchanged from v1)
 - Every row r with r % 17 == 0 and every column c with c % 17 == 0 is a timing
   module with value (r + c) % 2 — alternating along every timing line,
   consistent at the crossings. The lines bound the blocks and are the
   reader's local clock and local black/white reference.
 
-## Blocks
+## Blocks (unchanged from v1)
 - Block (bi, bj), bi in [0, 30), bj in [0, 21), occupies rows 17·bi + 1 ..
   17·bi + 16 and columns 17·bj + 1 .. 17·bj + 16 (16 × 16 = 256 modules).
 - In a data block the bits are read row-major, MSB first: byte k = modules
   8k .. 8k+7 of the block's raster order.
 - Fifteen blocks are bullseye blocks (next section); the other 615 are data
-  slots.
+  slots. Slot s is the s-th non-bullseye block in block raster order (bi,
+  then bj).
 
 ## Bullseye blocks
 - At (bi, bj) in {2, 14, 26} × {2, 8, 14} and {8, 20} × {5, 11, 17}: five rows
@@ -85,326 +73,231 @@ in one frame.
   - q ≤ 42: a ring module. Ring d = the integer nearest √q; ink iff d is even.
     So ink iff q ∈ {0, 4, 5, 13, 16, 17, 18, 20, 32, 34, 36, 37, 40, 41}.
   - 43 ≤ q ≤ 56: white (ring 7, the quiet ring).
-  - q ≥ 57: a header module (79 of them: the four corners of the block and its
-    row 0 and column 0).
+  - q ≥ 57: an edge module (79 of them: the four corners of the block, its
+    row 0 and column 0). Every edge module is WHITE (v2: there is no
+    header; in v1 these modules carried it).
   The rings are circles of one-module pitch: along the centre row and the
   centre column the signature is thirteen one-module runs, ink at dx = 0,
-  ±2, ±4, ±6 and white at ±1, ±3, ±5, framed by one white module at
-  dx = ±7 (dx = −8 is a header bit; dx = +8 is the timing line, ink at the
-  six bullseyes with bi + bj odd). The centre sits
-  at page module (17·bj + 9, 17·bi + 9); the timing lines around the block
-  are 9 modules left of and above the centre, 8 modules right of and below it.
-- The header, 68 bits, in the header modules in block raster order — plain
-  row-major: row 0 left to right (16 modules), then the header modules of row
-  1 left to right, and so on — MSB first. The last 11 header modules are all
-  of row 15: a bullseye block's bottom row is white.
-    bits 0-15    length of the data in bytes, big-endian
-    bits 16-47   CRC-32 of the data, big-endian
-    bits 48-67   check: CRC-32 of the six bytes above, modulo 2^20
-  The same header is printed in every bullseye block of every page of one
-  payload. The check also tells a reader the page's orientation: no header
-  reads identically in two orientations (proved over GF(2) for every turn
-  and bullseye parity), and a header read in a wrong turn passes the check
-  with a DIFFERENT header for about one payload in 2^20 per turn and parity
-  class — permanently for that payload, since a 180° or 270° read takes
-  its length field from the timing line. The GENERATOR therefore refuses a
-  payload whose header passes in any wrong turn (the caller pads a byte),
-  and refuses length 0 and payloads over 65,535 bytes; a reader that takes
-  the turn from the timing
-  frames (9 modules left of and above a centre, 8 right of and below) and
-  reads the header only in that turn is immune regardless.
+  ±2, ±4, ±6 and white at ±1, ±3, ±5, framed by white at dx = ±7 and
+  dx = −8 (dx = +8 is the timing line, ink at the six bullseyes with
+  bi + bj odd). The centre sits at page module (17·bj + 9, 17·bi + 9); the
+  timing lines around the block are 9 modules left of and above the
+  centre, 8 modules right of and below it, so the timing frames alone tell
+  a reader the page's quarter turn.
+- MEASURED (build/stage2-revamp/headerless/RESULTS.md section 8): with the
+  edges white the finder found 759 of the 1,045 true bullseyes of the
+  acceptance runs (sets, edge and one-bullseye captures) against 749 with
+  the 48-bit header of the V6 round (headerless/ section 8, V6P5), with
+  no false seed.
 
 ## Data blocks (32 bytes)
-    bytes 0-1   chunk index i, big-endian, counted over the whole payload
-    bytes 2-27  chunk i of the data: bytes 26i .. 26i+25, the last chunk
-                zero-padded
-    bytes 28-31 CRC-32 over the six header bytes (length, data CRC-32,
-                as in the bullseye blocks) followed by bytes 0-27, big-endian:
-                a block validates only against its own payload (ruled
-                2026-10-20 night after the refuter showed frames of two
-                payloads of equal length mixing)
-- N = ceil(length / 26) chunks. There is no header chunk, no magic word and
-  no page number: the header is in the bullseye blocks, the chunk index is
-  global, and the data's CRC-32 says when the payload is complete.
-- A slot that carries no chunk is white (no index, no CRC).
+    bytes 0-1   offset c, big-endian
+    bytes 2-27  P mod (2^208 − c), big-endian (26 bytes)
+    bytes 28-31 check bytes: the 32 bytes, as one big-endian integer, are
+                divisible by the prime p = 4294965721
+- P is the payload as one big-endian integer. The format carries P, not
+  its byte string: leading zero bytes are not represented (the chain's
+  cm2 container is minimal-length and never starts with one).
+- The check bytes are C = −(B · 2^32) mod p, B = bytes 0-27 as an integer.
+  The check covers the block alone and binds it to nothing (no payload
+  field, no page field).
+- The prime, MEASURED (build/stage2-revamp/check/RESULTS.md): p = 2^32 −
+  1575, ord_p(2) = 1,073,741,430. A bit flip changes the block's integer by
+  plus or minus 2^i; under that signed model p has minimum distance 6: no
+  pattern of 5 or fewer flipped modules is undetected (exhaustive to 4,
+  meet in the middle at 5; headerless/ re-measured that no nonzero 256-bit
+  multiple of p has weight 5 or less), about 71 undetected six-module sets
+  per block against CRC-32's 97, every burst of 31 bits or fewer detected,
+  no false accept with 2 or 3 errors in 200,000 Monte Carlo blocks of the
+  repair loop each. Of the 69 primes descending from 2^32 − 5, fourteen reach
+  distance 6 and none reaches 7; p has the fewest six-module misses. The
+  prime first proposed, 2^32 − 5 = 2^32 − 2^2 − 1, fails: every set
+  {k, k+2, k+32} is a multiple of it, so its distance is 3 and a block
+  with two wrong modules was mis-accepted through the one-module repair
+  about once in 200.
+- No slot is white: all 615 slots of each page carry a block.
 
-## Placement of the copies
-- Groups and pages. Chunk j has page-local index i = j mod 204 in group
-  g = j // 204; N chunks make P = ceil(N / 204) groups and P pages (the
-  last group 204 or fewer). Each chunk is printed three times, copy k in
-  row band k = block rows 10k .. 10k + 9 (204, 207 and 204 data slots).
-  Copy k of group g goes to page
+## The offsets
+- The offsets are the values c in 1..65535 for which 2^208 − c has no prime
+  factor below 65,536, in increasing order. 3,334 exist; the first is 33,
+  the 1,230th 24,575. The format uses the first 1,230: page 1 carries the
+  first 615 in slot (raster) order, page 2 the next 615 (slot s of page q
+  carries offset number 615·q + s; page 1 33 .. 12,267, page 2 12,365 ..
+  24,575).
+- Why they are coprime: a common prime factor of 2^208 − c and 2^208 − c'
+  divides their difference c' − c, which is below 65,536, and no prime
+  below 65,536 divides either modulus. So the 1,230 moduli are pairwise
+  coprime (verify_grid.py also checks every pair by gcd), and each exceeds
+  2^207.9998.
+- The sieve: for every prime p below 65,536 the c with c ≡ 2^208 (mod p)
+  are struck; verify_grid.py re-derives the list by gcd with the product of
+  those primes.
 
-      (g + k·d) mod P,   d = max(1, (P + 1) // 3)
+## The count rule and the margin
+- The reader rebuilds P by the Chinese remainder theorem from the blocks it
+  holds and accepts the result g when g < j >> 128, j the product of their
+  moduli: a 128-bit margin. Any N distinct blocks suffice, from anywhere on
+  either page, with
 
-  (d = round(P / 3) for P = 2 .. 13; d = 1 for P = 1). So band k of page q
-  holds the copies k of group (q − k·d) mod P: one group per band, every
-  slot used at most once. P = 1 is the single page as it was (the same
-  bitmap, byte for byte). P = 2: the home page g holds copies 0 and 2 (the
-  design's farthest-apart pair, at least 19 block rows), the other page
-  copy 1. P ≥ 3: the three copies on three different pages (P = 3: g, g+1,
-  g+2; P = 7: g, g+2, g+4; P = 13: g, g+4, g+8). The page and the slot of
-  every copy follow from its index and N; nothing is random.
-- The slot of copy k of index i in its band is a fixed design, the same for
-  every group and every page (a shorter group's copies are a subset of a
-  full group's):
-  - Copy 0 of index i goes to band-0 data slot i in block raster order,
-    block (r0, c).
-  - Copy 1 goes to band 1, column PI1[c]; copy 2 to band 2, column PI2[c].
-    Each sits at the free (non-bullseye) row of the same RANK in its column
-    as r0 has in band 0's column c, ranks counted top down.
-  - Column sizes: bands 0 and 2 have 9 free rows in columns 2, 5, 8, 11, 14
-    and 17; band 1 has 9 in columns 2, 8 and 14; every other column has 10.
-    PI1 never maps a 10-row column onto a 9-row one. In band 2 four columns
-    change size: columns 12 and 20 (10 rows) map onto 9-row columns and drop
-    band-0 rank SKIP[c] (column 12 drops rank 9, column 20 drops rank 0;
-    later ranks move up one); the dropped chunk's copy 2 goes to
-    OVERFLOW[c]; columns 5 and 14 (9 rows) map onto 10-row columns and leave
-    rank 9 (row 29) unreached — exactly the two OVERFLOW blocks.
+      N = ceil((bits(P) + 128) / 208)
 
-        PI1      = 11 13 15 16 20 10 12  1 14 17 18 19  0  6  8  9  3  2  4  7  5
-        PI2      =  6  7  8  9 15  0  1 16  2  3  4  5 17 18 19 20 10 11 12 13 14
-        SKIP     = {5: 9, 12: 9, 14: 9, 20: 0}
-        OVERFLOW = {12: (29, 19), 20: (29, 0)}
+  (exactly the least N for which every N-set passes, except for a P just
+  below a power of two, its top ~185 bits all one, where the worst sets —
+  the largest offsets — need one block more; the generator records the
+  exact worst-case count as blocks_needed. Such a P carries the ones
+  window below and is refused by the structured gate, so on every printed
+  page blocks_needed equals the formula; reviewed 2026-11-06).
+- With fewer blocks the reconstruction is P mod j, a value without
+  structure, and passes the guard with probability about 2^−128 per test,
+  except in the structured case the generator refuses (next section).
+- MEASURED (landA/, 2026-11-06 morning, on step A's payload: 5,613 B,
+  44,900 bits, N = 217): random sets of 217 blocks give P, sets of 216
+  never pass (20 of 20 each, the reader's leave-one-out included). The
+  print's payload (5,587 / 5,586 B) has N = 216, the formula and the
+  exact count equal.
 
-- Fourth copies. The slots of page q left empty, pooled in page raster
-  order, carry fourth copies of group f(q) = (q + s) mod P, s the smallest
-  s ≥ 1 with s ≢ −d and s ≢ −2d (mod P): a group with no copy on page q,
-  so its fourth copy lies on a fourth page (such an s exists for P ≥ 4; it
-  is 1, except 2 at P = 5). For P ≤ 3 f(q) = q, the group whose copy 0 is
-  on page q. Its chunks in index order, once each, as many as fit; the
-  rest are white. A full group leaves 3 empty slots per page (band 1's
-  unreached ones), a short last group the rest of its bands on its three
-  pages. A payload may be as short as one chunk; an empty one is refused.
-- Guarantees of the slot geometry (MEASURED exactly on the design, every
-  group size): one copy per band; block columns pairwise at least 5 apart;
-  copies 0 and 2 at least 19 block rows apart; the narrowest straight
-  strip, at any angle, that touches the interiors of all three copies of a
-  chunk is at least 91 modules = 46.2 mm (minimum 46.30 mm; median 72 mm);
-  the smallest disc touching all three has radius at least 79.9 mm; no
-  line through two copies passes within 7.36 columns (140/19) of the
-  third. Copy k of index i sits at the same slot on whichever page carries
-  it, so the overlay of all the pages is the single-page design and these
-  numbers hold for damage at the same place on every sheet (a fold, a
-  stain or a hole through the stack; every placed copy checked at its
-  design slot for every P up to 13, and the overlay measured directly at
-  P = 3 and 13: the same minima). So a straight fold or
-  scratch at any angle, or a straight strip under 46.3 mm, takes at most
-  two copies of a chunk (a line through two copies takes two: the
-  guarantee is that one survives); a disc under 159.8 mm across at most
-  two, under 77.9 mm at most one; a vertical band under 35.1 mm or a
-  horizontal band under 69.6 mm at most one; a torn corner needs legs over
-  about 210 × 211 mm, an edge strip over 104.9 mm deep, and no quarter
-  frame holds all three. Damage on one sheet only, for P ≥ 3, takes at
-  most one placed copy of any chunk, whatever its shape (at P = 3 a
-  page's fourth copies are of the group whose copy 0 it carries, so a
-  sheet may hold two copies of those chunks; for P ≥ 4 a fourth copy is
-  on a fourth page). NOT covered: a bent tear
-  through the stack (194.5 mm suffice to take index 188); the left or
-  right half of EVERY page lost along the vertical centre line (9 or 10
-  indices of every group lose all three copies — the design's indices
-  whose copies sit in columns 5/10/0 or 15/9/20; a design that puts a copy
-  on each side of the centre line reaches only 8.74 mm of straight strip,
-  the owner's ruling); two independent damages; three lost pages of the
-  form {g, g+d, g+2d} mod P (below). The guarantees are measured on the
-  16 × 16 interiors; counting each block's timing frame the strip minimum
-  is 44.9 mm.
-- Page loss (MEASURED exactly: every subset of lost pages, 2^P of them,
-  for P = 1 .. 13 at the fullest and the shortest payload of P pages —
-  the fullest at P = 13 being 2,521 chunks, 65,535 B — and at 557
-  chunks; r2/placement_stats.py --page-loss). A
-  subset is fatal when some chunk has all three placed copies on lost
-  pages. For P ≥ 2 any one page may be lost, for P ≥ 3 any two; for
-  P ≥ 3 the fatal three-page subsets are exactly {g, g+d, g+2d} mod P,
-  every fatal subset contains one, and one sheet carries at most one
-  placed copy of a chunk.
+## The gates (what the generator refuses)
+- P = 0 (an empty payload or zero bytes only): exit 4. The spec prints no
+  page without data.
+- N > 300: exit 5. The reason: half a sheet must close alone; the top half
+  of a page holds 306 whole blocks, the bottom half 309 (the left half,
+  block columns 0-9, holds 292 and the right, 11-20, 293). The largest
+  payload is 62,272 bits = 7,784 B.
+- The structured case: exit 3. N − 1 blocks would pass the reader's guard
+  and give a wrong P. Every modulus is X − c with X = 2^208 and c < 2^15,
+  so for j the product of N − 1 of them, X^(N−1) ≡ S·X^(N−2) (mod j) up to
+  terms 2^160 times smaller, S the sum of their offsets (below 2^23). With
+  P = H·X^(N−1) + L, L < X^(N−1) and H at most 80 bits by the count rule,
+  P mod j is about L + H·S·X^(N−2), below the guard only when the 128 bits
+  of P just below bit 208·(N − 1) are all zero; or, when that sum reaches
+  j, (H + 1)·S·X^(N−2) − (X^(N−1) − L), below the guard only when the 104
+  bits just below bit 208·(N − 1) are all one. Both are properties of P,
+  whichever blocks are held, so the generator refuses both shapes. A cm2
+  stream hits either about once in 2^104. MEASURED: under the 64-bit guard
+  of the first form, 22 of 120 structured payloads wrote a wrong result
+  from N − 1 blocks in every session (headerless/RESULTS.md section 5);
+  under the 128-bit guard, payloads of the zero shape and of the one shape
+  (200 ones below a 20-bit H) pass with N − 1 blocks 4 of 4 at N = 2, 183,
+  217 and 300 when the gate is bypassed (r2/test_gen_v1.py; landA/
+  probe_ones.py). The caller changes the payload and retries: build.py's
+  contract on status 3 (append a newline to the bundle, compress again)
+  is v1's orientation refusal's, unchanged.
+- No other limit: no length field, no orientation refusal, two pages
+  always.
 
-        P   d   copies of group g on   fatal subsets of 1 / 2 / 3 pages   two adjacent pages in a fatal 3-set
-        1   1   g g g                  1 / 0 / 0                          -
-        2   1   g g+1 g                0 / 1 / 0                          -
-        3   1   g g+1 g+2              0 / 0 / 1                          yes (it is every page)
-        4   1   g g+1 g+2              0 / 0 / 4  (every 3-set)           yes
-        5   2   g g+2 g+4              0 / 0 / 5                          yes ({0, 1, 3} = {g, g+2, g+4} at g = 1)
-        6   2   g g+2 g+4              0 / 0 / 2                          no
-        7   2   g g+2 g+4              0 / 0 / 7                          no
-        8   3   g g+3 g+6              0 / 0 / 8                          no
-        9   3   g g+3 g+6              0 / 0 / 3                          no
-       10   3   g g+3 g+6              0 / 0 / 10                         no
-       11   4   g g+4 g+8              0 / 0 / 11                         no
-       12   4   g g+4 g+8              0 / 0 / 4                          no
-       13   4   g g+4 g+8              0 / 0 / 13 (of 286 3-sets)         no
+## Capacity
+- Two pages, 1,230 blocks, any N of them: up to 7,784 B (the count gate).
+  The chain's payload since the round of 2026-12-01
+  (bootstrap/stage3/c.py `8a35bc6a…` coded under b.py `950eaf99…`, upper /
+  lower; build/sheets/stage1/<case>/pages.json): 5,464 / 5,464 B (43,708
+  bits), 211 / 211 blocks, 17 % of the 1,230, 2,320 / 2,320 B spare of the
+  7,784. From 2026-11-08 until then (c.py `721b184e…`, from 2026-11-10
+  `d0a6f4af…`, under the b.py of 2026-11-08; commits bb365c87 and
+  0a25e463): 5,467 / 5,466 B, 211 / 211 blocks, 2,317 / 2,318 B spare.
+  Until 2026-11-08, the print of 2026-11-07 (build/sheets-c2/MANIFEST.txt):
+  5,470 / 5,472 B, 211 / 212 blocks, 17 % of the 1,230, 2,314 / 2,312 B
+  spare of the 7,784. Until 2026-11-07, the print of 2026-11-06 (the stage-2
+  revamp's build, not printed): 5,587 / 5,586 B, 216 blocks, 18 %, 2,197 /
+  2,198 B spare.
 
-  Counting the fourth copies as well, no new fatal subset appears; with
-  full groups the table is the same (3 fourth copies a page), with a short
-  last group some of the 3-sets need a fourth page (P = 4 with one chunk
-  in the last group: only all four pages are fatal).
-- History: the first v1 draft (2026-10-20, morning) put copy k in column
-  third (i + k) mod 3 — one third of the chunks then had all three copies on
-  the page's main diagonal and a diagonal scratch took one chunk whole in
-  simulation; the second (afternoon) was a seeded shuffle repaired to a
-  straight-line constraint, minimum strip 6 mm; the design above is the
-  optimum of its family (two band-2 crossings; 46.30 mm; any higher bound is
-  infeasible), found by bootstrap/r2/design_placement.py. Until the
-  amendment of 2026-10-20 night page p carried chunks 204p .. 204p + 203,
-  all three copies of each on that page (a lost page lost its 204 chunks);
-  now the copies of a chunk go to different pages at the same slots. A
-  reader never needs the placement: every block says which chunk it is.
-- Capacity: 204 chunks = 5,304 bytes per page; a 65,535-byte payload (the
-  2-byte length) is 13 pages.
-- Multi-page guarantees: pages in any order; duplicate frames and pages are
-  harmless; N follows from the length, and the pages that carry a missing
-  chunk j from j and N (copy k of group j // 204 on page
-  (j // 204 + k·d) mod P) — a reader never needs it, it pools by index;
-  a wrong result needs a CRC-32 collision on the assembled data. A
-  destroyed page costs each chunk at most one placed copy for P ≥ 3: any
-  one page may be lost (P ≥ 2), any two (P ≥ 3), three only if they are
-  not {g, g+d, g+2d} mod P (table above); for P = 2 or 3 each page alone
-  holds a copy of every chunk. Not guaranteed: payload identity is 48 bits
-  (length + CRC-32), two payloads of equal length can share it only by a
-  CRC collision; a block's CRC is bound to its payload's header, so blocks
-  of another payload never validate.
+## Decoding (what a reader does)
+The steps are b.py's: r2reader/reader_lite_v1.py as committed, its typed
+region 114 lines in the chain build of 2026-12-01 and in the tree before
+it (count_reader.py; build/extreme/logs/2497-converge.log and
+baseline-converge.log, "lines=114 chars=3029"; 112 in the stage-1 round of
+2026-11-06), generated from
+reader_template.TEMPLATE by
+gen_reader_lite.py (reader_long_v1.py the same program in long form). Its
+measured ancestor is build/stage2-revamp/cuts/readers/reader_C7.py (V8
+with the white test out, measured with the guard at 64 bits); step B of
+the landing of 2026-11-06 made it b.py's source with the guard at 128,
+and the minification since moved the text, not the steps.
+1. Binarise the frame to find bullseyes, with one threshold, the sum of
+   the darkest and the brightest of a 1-in-97 subsample of its pixels
+   (every 97th byte) shifted right by one; a darker pixel is ink.
+2. Find bullseyes: thirteen alternating one-module runs along a row (the
+   comb), confirmed along the column through the middle and by the ring
+   pattern (the ring check: of the 177 points of the block with q < 57,
+   the rings and the quiet ring, more than 132 must match on the binarised
+   frame, about 75 %). One pitch per bullseye; a candidate within 6
+   modules of a found one is skipped; a centre nearer than 8 modules to
+   the frame's edge is skipped.
+3. Pose: one rotation and quarter turn for the whole frame, the vote of the
+   68 timing modules around all its bullseye blocks against the alternating
+   pattern over the four turns and the rotations −640/4096 to +640/4096
+   (sine) in steps of 64, about 0.9° to ±9°, the smallest rotation winning
+   a tie; the timing frame lies 9 modules out on the left and top of a
+   centre and 8 on the right and bottom, so it tells the turn. Each
+   bullseye becomes a seed.
+4. Walk: breadth first from every seed, as in v1: a block is placed at a
+   placed neighbour's centre plus that neighbour's step, its centre refined
+   against its 68 timing modules, its steps re-measured from the placed
+   neighbours; a seed is not read, and a place already visited (the seeds
+   first) is not visited again; the walk passes a block that passes its
+   check; a block that fails is a wall it goes round; a block within 10
+   modules of the frame's edge is not read.
+5. Read: each module sampled at its centre (bilinear) and sharpened by half
+   its 4-neighbour Laplacian, the threshold midway between the 9th darkest
+   and 9th brightest of the 68 timing modules; accept the block iff its 32
+   bytes are divisible by p, the plain read first, then each single-module
+   flip of the 256 (257 tries). There is no white test: a white slot no
+   longer exists, and an all-white read is 0, which the walk passes and the
+   store ignores.
+6. Store by modulus: the offset gives the key 2^208 − c; the residue is
+   kept under it, the last read winning; duplicate frames and pages are
+   harmless.
+7. Reconstruct, after every frame: one sum over the held moduli x,
+   r = Σ (j/x)·g_x·((j/x)^−1 mod x), j their product, the inverse by
+   pow(j//x, −1, x); for m = j, then m = j/x with each block x left out
+   (the leave-one-out), the reader takes r mod m at the first m with
+   r mod m < m >> 128 (the guard), so one wrong block among N + 1 is
+   healed. Then it decodes r mod m with the loader's decoder d() (primer:
+   its own bytes, the file b.py), writes c.py = b.py[:S2] followed by the
+   decoded block, and stops.
+- Input: file names one per line at the prompt 'file: ', an empty line or
+  the end of input stops; a PGM, P5 only (the loupe grid through the Plate's one-liner, as
+  in v1). One progress line per frame: the seeds found, '@', the blocks
+  held (e.g. '15@ 613'); no total, since nothing on the page states N. A
+  file that cannot be read prints 'cannot read'.
+- MEASURED (build/stage2-revamp/landA/RESULTS.md, 2026-11-06 morning, on
+  step A's payload, 5,613 B, N = 217): the pages
+  of the chain's payload, rendered as the chain renders them (flatbed 300
+  dpi, nominal 2 samples a module at blur 0.30 and 0.45 module, 1.5
+  samples at 0.30), read by the measured reader as the finder runs it:
+  each page alone, each half of each page alone, and the two top-left
+  quarters pooled write c.py byte for byte; a quarter alone holds 123
+  blocks and writes nothing.
 
-## CRC-32
-- The one check function of the page (blocks, header, data), the one the
-  Plate explains: r = ffffffff; for each byte b: r = r XOR b, then eight
-  times: r = (r >> 1) XOR edb88320 if r is odd, else r >> 1; the CRC is
-  r XOR ffffffff. Stored high byte first. The header's 20-bit check is the
-  CRC modulo 2^20. (The typed loader's line check is a different, shorter
-  function, the Horner of TYPED-STREAM.md: the loader is typed verbatim and
-  never re-implemented, so it needs no explanation; ruled 2026-10-20.)
+## What v2 gives up
+- No binding of blocks to a print. A block of another payload passes its
+  check. One foreign block in a session is weeded out by the leave-one-out;
+  two or more stall it, with no write, until their slots are read again
+  from the right print (the store keeps the last read of a slot) or the
+  session is started again (MEASURED, headerless/ section 4). So the
+  sheets must be labelled and one print fed per session.
+- No total in the progress line: the finder sees the blocks held, not how
+  many are needed.
+- No placement guarantees against damage at the same place on every sheet:
+  they are replaced by the count rule, which needs no particular block.
 
-## Decoding (what a reader does; the steps are the TYPED reader's)
-What the format guarantees a reader: every bullseye block carries the header;
-every data block carries its global chunk index under a CRC-32 bound to that
-header; the timing lattice is a local clock and a local black/white
-reference; a frame need not show the whole page, nor be upright, nor read
-every block — the payload is meant to close from a SET of frames, pooled,
-and the finder photographs again where a frame falls short (ruling 15 of
-2026-10-20). The steps below are what the typed reader b.py does
-(r2reader/reader_lite_v1.py as amended 2026-10-22; the print of record's
-reader differs as listed under "Changes of 2026-10-22"); the readable
-reference r2reader/reader.py does
-more (per-tile thresholds, a lattice snap and least-squares pose, header
-Chase, refit walks, Chase repair). The measured record is
-r2reader/diet/LADDER-2026-10-20.md and the refuter's panel 21 in
-REVIEW-2026-10-20.md.
-1. Binarise the frame to find bullseyes, with one threshold midway between
-   the darkest and the brightest of a 1-in-97 subsample of its pixels. It
-   serves only the search, and it must not follow the paper: the page of a
-   short payload is nine-tenths white, and a mean or a low percentile there
-   sits next to the paper level and turns the blurred white rings to ink. A
-   bullseye a blurred or unevenly lit frame does not show is simply not a
-   seed: the others, or the next frame, cover its part. The typed reader's
-   floor, as measured on the 10-20 diet reader (ruling 15): a whole page at
-   2 samples per module reads at σ 0.45 module of blur; at 1.5 samples per
-   module it needs σ ≤ 0.4 (at 1.5 and σ 0.45 it finds 2 of 15 bullseyes and
-   reads nothing; the readable reader reads that frame). Closer frames have
-   less blur in module units.
-2. Find bullseyes: thirteen alternating one-module runs along a row (seven
-   ink, six white — the centre dot must survive as a run of its own),
-   framed by at least a quarter module of white, the inner runs on the
-   grid set by the outer ink runs' centres (12 modules apart) within
-   0.3 module, confirmed by the same comb along the column through the
-   middle (within one module of the row) and by the ring pattern (75 % of
-   the ring modules). One pitch per bullseye, the mean of the row and
-   column combs; a candidate within 6 modules of a found bullseye is
-   skipped; the whole block must lie in the frame.
-3. Pose: ONE rotation and quarter turn for the whole frame — those at which
-   the 68 timing modules around all its bullseye blocks (rows −9 and +8
-   from the centre, 18 modules each; columns −9 and +8, 16 each) agree best
-   with the alternating pattern, searched over the four turns and rotations
-   in steps of about 1° to ±9° (so a frame tilted beyond about 10° reads
-   nothing: hold the camera square to the page); a tie in the score goes
-   to the smallest rotation. The timing frame lies
-   9 modules out on the left and top of a centre and 8 on the right and
-   bottom, so the timing frames alone tell the turn (margin 1.65–2.4× over
-   the wrong turns at 2 % perspective; it inverts at 4 %, outside the
-   targets). Each bullseye becomes a seed: its comb centre, unrefined, and
-   the comb's pitch along both axes turned by that rotation; its timing
-   phase from the sign of its correlation. Measured against the truth over
-   520 seeds in 59 frames: worst axis angle 2.7°, worst length 5 %. No
-   lattice-vector snap, no least squares, no homography (the 10-20 ladder:
-   following a single clock line out from a bullseye fails at σ 0.3–0.45,
-   since the one-module alternation keeps a third of the contrast of the
-   data rows beside it).
-4. Header: until a header is known, read the 68 header bits around each
-   seed, at the seed as placed (the comb centre with the frame's rotation
-   and turn, not refined), in a plain read with no flips, until one passes
-   its 20-bit check; it gives the length and the CRC-32 of the data. The
-   header is needed before any block is accepted: every block's CRC-32
-   covers it. The FIRST header to pass is the payload's for the rest of the
-   session (the header is the same on every page of a payload); later
-   frames are checked against it without reading their own, so a frame of
-   another payload accepts nothing (measured: 0 blocks). A frame without a
-   readable header reads if an earlier frame gave the header; while no
-   header is known a frame is not walked and reads nothing (shoot it again,
-   or another frame first; on the measured near-white page (the stand-in's
-   last page before the amendment of 2026-10-20 night, 45 chunks — a
-   1-page payload of 45 chunks lays out the same), three of six partial
-   frames give no header alone — 3 or 4 of the 68 bits wrong at the
-   unrefined seed — and read once another frame has given it). A false
-   first header, about 1 in 2^20 per failing read, stalls the session until
-   it is started again.
-5. Walk: breadth first from every seed at once, every seed walked. A
-   block is placed at a placed neighbour's centre plus that neighbour's
-   17-module step, refined against its 68 timing modules (a 3×3 search at
-   ½, ¼, ⅛ and 1/16 module; a score tie goes to the candidate nearest the
-   current estimate, never to the largest offset), and its own two steps
-   are re-measured to those of its neighbours nearer the seed that the
-   walk passed through, so the walk follows perspective and shear (up to
-   3.7° between the axes at 2 % perspective). The walk passes through a
-   bullseye, a block whose CRC checks and a white slot; a block whose CRC
-   fails is a wall it goes round. A block whose centre lies within 10
-   modules of the frame's edge is not read and ends the walk there; a
-   block whose predicted centre falls in a 5-module cell of the frame
-   already reached is skipped (which also bounds the walk: the cells are
-   finite, the reader cannot hang).
-6. Read: each module is sampled at its centre and sharpened by half its
-   4-neighbour Laplacian; the block's threshold lies midway between the 9th
-   darkest and the 9th brightest of its 68 timing modules; a block with
-   three or fewer ink modules is skipped as white. The reader pads the
-   frame with one image's worth of mid-grey (128) after its last row, so
-   no sample leaves the frame's buffer: a sample left or right of the
-   frame reads the adjacent row, one below or above it (wrapping) reads
-   the grey, and the grey moves neither the darkest nor the brightest of
-   step 1's subsample, so the threshold is unchanged on any frame that
-   holds both ink and paper (ruling 59, 2026-10-23; until then every
-   sample was clamped to the frame). Accept a data block iff the CRC-32 over the payload's six header bytes
-   followed by the block's bytes 0–27 equals its bytes 28–31: the plain read
-   first, then each single-module flip over all 256 modules (the block
-   code's minimum distance is 6, so a read with four or fewer wrong
-   modules can never be mis-accepted; a false accept needs five or more
-   and then 257·2⁻³² per read — 0 in 1.69 million trials measured). Pool
-   chunks by index across blocks, frames and pages, the last value per
-   index winning (a false accept is healed by any later read of that
-   chunk).
-7. Done when chunks 0 .. N−1 are present and the data's CRC-32 equals the
-   header's; decode the data with the loader's decoder (primer: the
-   reader's own bytes, the file b.py), check the result's CRC-32 against
-   the baked constant B2, and write the next stage, c.py (the stage names
-   of ruling 34). A changed reader file (other line ends, an extra
-   newline) or pages compressed for another reader end in AssertionError
-   and no file; pages of
-   another payload add nothing (step 4).
-- Input: file names one per line on standard input at the prompt
-  'file: ', an empty line stops. A PGM, P5 (the text P5, width, height,
-  255, one byte per pixel; the reader takes width and height from the
-  first bytes and the last width × height bytes as the image), and nothing
-  else. The loupe path: the module grid typed as text, H lines of W
-  characters 0/1, goes through the Plate's one-liner
-  (r2reader/grid_to_pgm.py; since 2026-10-23 it takes no arguments: it
-  reads grid.txt and writes grid.pgm in the working directory), which
-  writes it as a P5 PGM at 1 pixel per
-  module, 0 for ink ('1'), 255 for white, with a 6-module white border on
-  every side (short lines padded white; a character sorting below '1' is
-  white, any other ink); the reader reads that file as any other capture.
-  A file that cannot be read prints 'cannot read' and is skipped. One
-  progress line per frame, after the prompt line that names it: the
-  bullseyes found, '@' as the target mark, then the chunks held / the
-  header's chunk count ('?' before a header is read), e.g. '9@ 500/557';
-  no name, no blocks count, no done flag, the exit with c.py written being
-  the done signal.
-  Several inputs, in any order, pages mixed.
+## Limits
+- 3,334 offsets exist below 65,536, about five pages of 615; the format
+  fixes two pages and the first 1,230. A longer format would take the next
+  offsets in the same order; it is not specified here.
+- The count gate holds a payload to 7,784 B so that half a sheet closes
+  alone.
+
+## Multi-page guarantees
+- Pages in any order, frames in any order, duplicates harmless: the reader
+  pools by offset.
+- Any N blocks of the 1,230 give P; each page alone holds 615; each top or
+  bottom half of a page (306 / 309 whole blocks) closes alone for every
+  payload the gates admit; a left or right half (292 / 293) closes when
+  N ≤ 292 / 293 (the chain's payload: N = 211 / 211 since 2026-11-08,
+  211 / 212 from 2026-11-07, 216 until then).
+- A wrong result needs a false pass of the 128-bit guard (about 2^−128 per
+  test, one test per held block and frame at most); wrong blocks otherwise
+  stop the write instead of changing it (one is healed, two stall).
 
 ## What the camera simulator must reproduce (qualification only)
 - Whole pages at 1.5 and 2.0 samples per module; partial frames (quarters and
@@ -414,64 +307,21 @@ REVIEW-2026-10-20.md.
   noise σ = 10/255; a 300-dpi flatbed case without perspective. Damage:
   blacked or torn bullseyes, blots, scratches, a missing corner.
   These are the targets a reader is measured against, not promises printed on
-  the page: the page says to photograph closer and more than once. The typed
-  reader's measured floor (10-20): a whole page needs 2 samples per module at
-  σ 0.45, or 1.5 at σ 0.4; tilt within 10°; perspective within 2 %.
+  the page: the page says to photograph closer and more than once.
 
-## Changes from v0 (2026-10-18)
-- Bullseyes: four square-ring bullseyes in the corner blocks → fifteen
-  circular-ring bullseyes staggered through the body; the page corners are
-  data; "the reader needs any 2 of 4" withdrawn (one in the frame suffices).
-- Header: the chunk-0 header (magic R2v0, 4-byte length, CRC, 14 zeros) →
-  48 bits plus a 20-bit check in the header modules of every bullseye block;
-  length 2 bytes; no magic word.
-- Chunk index global over the pages; the last chunk is the last; no 0xFFFF
-  slots — empty slots are white.
-- Copies: reversed / ×7 permutations → three row bands with a fixed
-  designed column map (46 mm straight-strip guarantee), fourth copies in
-  the leftover slots; amended 2026-10-20 night: copy k of group g on page
-  (g + k·d) mod P, the slots unchanged, fourth copies of a group with no
-  copy on that page.
-- Decoding: pose from the page outline (extreme ink corners) → pose from the
-  bullseyes in the frame; partial frames; orientation from the timing frames, the header read in that turn.
-- Capacity 5,382 → 5,304 B per page; the P2 input amendment of 2026-10-19 is
-  folded in (P5 or 0/1 text; since 2026-10-22, ruling 49, P5 only, the 0/1
-  text through the Plate's one-liner).
-
-## Changes of 2026-10-22 (the reader; the page unchanged)
-The rulings of RECORD-2026-10-20.md, applied to r2reader/reader_lite_v1.py
-in place and measured in r2reader/changeset/RESULTS-2026-10-22.md. Nothing
-on the page moved: the generator, the bitmaps and every number above are
-v1's as amended 2026-10-20 night. The print of record's reader is
-the text before these changes (scratch/typed/r.py's region; r2reader/
-NOTES.md). What it did instead:
-- File names (ruling 34, the stages named by the program each one
-  yields): it read its primer from r.py and wrote the decoded content as
-  b.py; now b.py and c.py.
-- The walk's gate (ruling 45; ruling 52 kept it after the comparison of
-  RESULTS §11–§15): a block was walked through when its timing modules
-  alternated at 60 % of their contrast, and a seed whose own timing frame
-  failed that test was not walked; now a bullseye, a CRC-checked block or
-  a white slot passes, and every seed is walked.
-- The frame check (ruling 45): a block was not read when its lattice, one
-  module beyond its timing lines, left the frame (the corner check); now
-  its centre within 10 modules of the frame's edge.
-- The tie rules (ruling 47, the axes line's fix0): among exactly tied
-  scores the refinement took the largest offset and the pose search the
-  largest rotation step; now the candidate nearest the current estimate
-  and the smallest rotation.
-- The input (ruling 49): it also read the 0/1 text grid itself, each
-  module drawn as 3 × 3 pixels inside a 4-module white border, any other
-  character mid-grey; now P5 only, the grid through the Plate's one-liner.
-- The prompt (ruling 46): 'R2 frame (PGM or grid, empty line stops): ';
-  now 'file: '.
-- The progress line (ruling 56 as amended): 'NAME: N bullseyes, B blocks
-  accepted, chunks H / T' with done or more; between the composite
-  (RESULTS §17) and ruling 56, ruling 54's 'NAME: N bullseyes, B blocks,
-  chunks H / T more'; now '9@ 500/557'.
-- Without a change in reads (ruling 45's mechanical bundle; rulings 53 and
-  54's composite): the quarter turn folded into the pose, the ring list as
-  the parity of the rounded radius, the refinement scored through the
-  frame score and moving the pose in place, the byte-order defaults of
-  Python 3.11 (so the reader needs 3.11 or later, ruling 53). The reads
-  are the same call for call on 129 captures (RESULTS §17, §18).
+## Changes from v1 (2026-11-06)
+- Data blocks: 2-byte chunk index + 26-byte chunk + CRC-32 bound to the
+  header → 2-byte offset + 26-byte residue of P modulo 2^208 − c + 4 check
+  bytes making the block divisible by 4294965721.
+- Header: 68 bits (length, data CRC-32, 20-bit check) in the 79 edge modules
+  of every bullseye block → none; the edge modules are white; no orientation
+  refusal, no length field, no 65,535-byte limit.
+- Copies: three placed copies by the designed placement plus fourth copies
+  across P pages → none; every slot a distinct block; two pages always.
+- White slots → none.
+- Done rule: every chunk present and the data's CRC-32 equal to the
+  header's → any N blocks, the reconstruction under the 128-bit guard.
+- The generator's gates: the structured case (exit 3), P = 0 (exit 4),
+  N > 300 (exit 5).
+- The CRC-32 is no longer on the page; c.py carries its own (stage 3,
+  2026-11-05).

@@ -1,5 +1,7 @@
 # Yield over CPU per row, by fire ordinal — the recent cmy / cmy8 / confetti runs (2026-10-18)
 
+2026-11-22: the colour lane now also refits at each doubling of its placed windows (the growth rule, src/holo/receiver/docs/COLOUR-HEAD-2026-11-21.md §5.1); the cadence measured below is the one before it.
+
 The owner's question: given the recent K, cmy and cmy8 decodes, do we
 know which rows should be priced how, in what order and with what
 escalation, to maximise yield over time? This note is the measurement

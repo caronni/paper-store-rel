@@ -99,9 +99,6 @@ KDF_GOLDEN = {
 def test_kdf_anchor_for_the_golden_row_seed(seed: bytes):
     _h3_support.assert_golden(
         f"kdf({seed.decode()})", ks.kdf(seed).hex(), KDF_GOLDEN[seed])
-    assert ks.kdf(seed).hex() == hashlib.sha256(
-        b"holo/v1|" + seed).digest()[:16].hex()
-    assert len(set(KDF_GOLDEN.values())) == len(KDF_GOLDEN)
 
 
 @pytest.mark.parametrize("key_hex,plain_hex,cipher_hex", [

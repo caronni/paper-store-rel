@@ -8,26 +8,24 @@ from holo.receiver.format.identity import resolve_format_ref
 from holo.receiver.lib import geometry
 from holo.receiver.plugins import place, pose, words
 from holo.receiver.tests import _h3_support
+# The planted lattice, its rasteriser and the CMY R window have one
+# spelling, in the helpers (2026-11-24, the whole-lane review: they were
+# spelled here and copied there).
+from holo.receiver.tests._h3_page_map_refs import (CMY_R_LEVELS, CMY_ROW,
+                                                   CMY_STATES_SEED)
+from holo.receiver.tests._h3_place_stimuli import (
+    K_ROW_REF as TINY_ROW, LATTICE_ANGLE_DEG, LATTICE_BITS_SEED,
+    LATTICE_ORIGIN_YX, LATTICE_PITCH_PX, LATTICE_SHAPE_PX, WINDOW_CELLS_YX,
+    WINDOW_ORIGIN_YX, lattice_jacobian, render_lattice, render_states)
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
 # `test_pose_tolerance_row_is_frozen`.
 
-LATTICE_PITCH_PX = 7.83
-LATTICE_ANGLE_DEG = 0.4
-LATTICE_ORIGIN_YX = (12.3, 9.7)
-LATTICE_SHAPE_PX = (900, 900)
-LATTICE_BITS_SEED = 20260829
-LATTICE_NOISE_SEED = 7
-WINDOW_ORIGIN_YX = (40, 52)
-WINDOW_CELLS_YX = (80, 80)
-
 PITCH_RECOVERY_TOL_PX = 0.02
 ANGLE_RECOVERY_TOL_DEG = 0.05
 ORIGIN_RECOVERY_TOL_PX = 1.0
-
-TINY_ROW = "c3-k-r0550@2x2"
 
 
 def test_pose_tolerance_row_is_frozen():
@@ -49,26 +47,18 @@ def test_pose_tolerance_row_is_frozen():
          pose.AUDIT_POST_BAR), (15, 0.35, 0.20, 0.25))
 
 
+# A wide and a tall shape: the translation depends on the shape, so a
+# translation right only for wide shapes passes on (9, 13) alone.  With
+# lib_geometry's round trip of rotated_points this holds the inverse law
+# the retired test_rotation_affine_composed_with_its_inverse_is_the_identity
+# held (whole-lane review 2026-11-24).
+@pytest.mark.parametrize("shape", ((9, 13), (13, 9)), ids=("wide", "tall"))
 @pytest.mark.parametrize("rot_k", (0, 1, 2, 3))
-def test_rotation_affine_composed_with_its_inverse_is_the_identity(rot_k):
-    shape = (37, 53)
-    rotated_shape = shape if rot_k % 2 == 0 else shape[::-1]
-    rotation, translation = pose.rotation_affine(rot_k, shape)
-    inverse_rotation, inverse_translation = pose.rotation_affine(
-        (4 - rot_k) % 4, rotated_shape)
+def test_rotation_affine_agrees_with_the_lib_rotated_points(
+        rot_k: int, shape: tuple[int, int]) -> None:
     points = np.stack(np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
                                   indexing="ij"), axis=-1).reshape(-1, 2)
-    forward = points @ rotation.T + translation
-    back = forward @ inverse_rotation.T + inverse_translation
-    assert np.array_equal(back, points.astype(np.float64))
-
-
-@pytest.mark.parametrize("rot_k", (0, 1, 2, 3))
-def test_rotation_affine_agrees_with_the_lib_rotated_points(rot_k):
-    shape = (9, 13)
-    points = np.stack(np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
-                                  indexing="ij"), axis=-1).reshape(-1, 2)
-    rotation, translation = pose.rotation_affine(rot_k, shape)
+    rotation, translation = geometry.rotation_affine(rot_k, shape)
     through_pose = points @ rotation.T + translation
     through_lib = geometry.rotated_points(points, shape, rot_k)
     assert np.array_equal(through_pose, through_lib.astype(np.float64))
@@ -77,8 +67,8 @@ def test_rotation_affine_agrees_with_the_lib_rotated_points(rot_k):
 def test_rotation_affine_wraps_rot_k_modulo_four():
     shape = (9, 13)
     for rot_k in range(4):
-        base = pose.rotation_affine(rot_k, shape)
-        wrapped = pose.rotation_affine(rot_k + 4, shape)
+        base = geometry.rotation_affine(rot_k, shape)
+        wrapped = geometry.rotation_affine(rot_k + 4, shape)
         assert np.array_equal(base[0], wrapped[0])
         assert np.array_equal(base[1], wrapped[1])
 
@@ -147,48 +137,11 @@ def _lattice_bits(shape_cells: tuple[int, int]) -> np.ndarray:
     return (rng.random(shape_cells) < 0.5).astype(np.uint8)
 
 
-def _jacobian(pitch_px: float, angle_deg: float) -> np.ndarray:
-    angle = np.deg2rad(angle_deg)
-    return pitch_px * np.asarray(
-        [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
-
-
-def _render_lattice(bits: np.ndarray, jacobian: np.ndarray,
-                    origin_yx: tuple[float, float],
-                    shape_px: tuple[int, int], paper: float = 235.0,
-                    ink: float = 80.0, noise: float = 3.0) -> np.ndarray:
-    return _render_states(bits, np.asarray((paper, ink)), jacobian,
-                          origin_yx, shape_px, paper, noise)
-
-
-def _render_states(states: np.ndarray, levels: np.ndarray,
-                   jacobian: np.ndarray, origin_yx: tuple[float, float],
-                   shape_px: tuple[int, int], paper: float,
-                   noise: float = 3.0) -> np.ndarray:
-    inverse = np.linalg.inv(jacobian)
-    ys, xs = np.meshgrid(np.arange(shape_px[0], dtype=np.float64),
-                         np.arange(shape_px[1], dtype=np.float64),
-                         indexing="ij")
-    py = ys - origin_yx[0]
-    px = xs - origin_yx[1]
-    cell_y = np.floor(inverse[0, 0] * py + inverse[0, 1] * px).astype(
-        np.int64)
-    cell_x = np.floor(inverse[1, 0] * py + inverse[1, 1] * px).astype(
-        np.int64)
-    inside = ((cell_y >= 0) & (cell_y < states.shape[0])
-              & (cell_x >= 0) & (cell_x < states.shape[1]))
-    image = np.full(shape_px, paper, np.float64)
-    image[inside] = levels[states[cell_y[inside], cell_x[inside]]]
-    rng = np.random.default_rng(LATTICE_NOISE_SEED)
-    image = image + rng.normal(0.0, noise, shape_px)
-    return np.clip(np.rint(image), 0, 255).astype(np.uint8)
-
-
 @pytest.fixture(scope="module")
 def planted_lattice() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     bits = _lattice_bits((140, 140))
-    jacobian = _jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
-    image = _render_lattice(bits, jacobian, LATTICE_ORIGIN_YX,
+    jacobian = lattice_jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
+    image = render_lattice(bits, jacobian, LATTICE_ORIGIN_YX,
                             LATTICE_SHAPE_PX)
     return bits, jacobian, image
 
@@ -230,14 +183,14 @@ def test_window_pixels_refuses_a_window_with_no_support():
 
 
 def test_jacobian_from_reciprocal_inverts_the_reciprocal_basis():
-    jacobian = _jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
+    jacobian = lattice_jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
     reciprocal = np.linalg.inv(jacobian)
     recovered = pose.jacobian_from_reciprocal(reciprocal)
     assert np.allclose(recovered, jacobian, rtol=0.0, atol=1e-12)
 
 
 def test_pose_metrics_reads_pitch_angle_and_orthogonality_off_a_jacobian():
-    jacobian = _jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
+    jacobian = lattice_jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
     pitch_y, pitch_x, angle, orthogonal = pose.pose_metrics(jacobian)
     assert pitch_y == pytest.approx(LATTICE_PITCH_PX, abs=1e-12)
     assert pitch_x == pytest.approx(LATTICE_PITCH_PX, abs=1e-12)
@@ -300,21 +253,15 @@ def test_fit_window_pose_recovers_the_planted_pose(planted_lattice,
     assert fit.segment.shape_yx_cells == WINDOW_CELLS_YX
 
 
-#: The R plane of a cmy page (R7, R24): C dark, W, Y and M light, at R of
-#: e043c sheet 3's bars (`_h3_sims_cmy.e043c_sheet3_bars`), indexed by
-#: presence id W 0, C 1, M 2, Y 4.
-CMY_ROW = "c3-cmy-r0850@10x10"
-CMY_R_LEVELS = (231.0, 51.0, 217.0, 0.0, 230.0)
-CMY_STATES_SEED = 20261012
 
 
 def test_fit_phase_locks_the_true_phase_on_a_seeded_r_window():
     row = resolve_format_ref(CMY_ROW)
     rng = np.random.default_rng(CMY_STATES_SEED)
     states = rng.choice(np.asarray(row.state_ids), size=(140, 140))
-    jacobian = _jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
+    jacobian = lattice_jacobian(LATTICE_PITCH_PX, LATTICE_ANGLE_DEG)
     paper = CMY_R_LEVELS[0]
-    image = _render_states(states, np.asarray(CMY_R_LEVELS), jacobian,
+    image = render_states(states, np.asarray(CMY_R_LEVELS), jacobian,
                            LATTICE_ORIGIN_YX, LATTICE_SHAPE_PX, paper)
     pixels = pose.window_pixels(
         np.asarray(image, np.float32), np.ones(image.shape, bool),
@@ -335,7 +282,7 @@ def test_fit_phase_locks_the_true_phase_on_a_seeded_r_window():
     segment = pose.PoseSegment(
         pose.Pose((float(origin[0]), float(origin[1])),
                   tuple(map(tuple, jacobian.tolist())), phase_yx,
-                  LATTICE_PITCH_PX, LATTICE_ANGLE_DEG),
+                  LATTICE_ANGLE_DEG, terms=pose.page_map.NO_TERMS),
         WINDOW_CELLS_YX, 0, 0.0, (LATTICE_PITCH_PX, LATTICE_PITCH_PX), 0.0)
     sample = pose.sample_segment(pixels, segment)
     assert sample is not None
@@ -530,7 +477,7 @@ def test_audit_segment_keeps_a_clean_fragment_whole(reference_field):
     sample = pose.SegmentSample(
         pose.PoseSegment(
             pose.Pose((0.0, 0.0), ((6.0, 0.0), (0.0, 6.0)), (0.5, 0.5),
-                      6.0, 0.0),
+                      0.0, terms=pose.page_map.NO_TERMS),
             (size, size), int(mask.sum()), 0.0, (6.0, 6.0), 0.0),
         np.zeros((size, size), np.float32), mask, bits, evidence, 0.0)
     good, refused, kept, residual = pose.audit_segment(
@@ -552,7 +499,7 @@ def test_audit_segment_refuses_a_fragment_that_straddles_a_wrong_address(
     sample = pose.SegmentSample(
         pose.PoseSegment(
             pose.Pose((0.0, 0.0), ((6.0, 0.0), (0.0, 6.0)), (0.5, 0.5),
-                      6.0, 0.0),
+                      0.0, terms=pose.page_map.NO_TERMS),
             (size, size), int(mask.sum()), 0.0, (6.0, 6.0), 0.0),
         np.zeros((size, size), np.float32), mask, scrambled, evidence, 0.0)
     _good, refused, _kept, residual = pose.audit_segment(
@@ -601,7 +548,7 @@ def test_refine_patch_pose_refuses_a_fragment_below_the_site_floor(
     sample = pose.SegmentSample(
         pose.PoseSegment(
             pose.Pose((50.0, 60.0), ((6.0, 0.0), (0.0, 6.0)), (0.5, 0.5),
-                      6.0, 0.0),
+                      0.0, terms=pose.page_map.NO_TERMS),
             (size, size), int(mask.sum()), 0.0, (6.0, 6.0), 0.0),
         np.zeros((size, size), np.float32), mask,
         np.zeros((size, size), np.uint8),

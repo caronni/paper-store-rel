@@ -1,0 +1,18 @@
+== orders with ~ and no parameter, & key (no %), against the mask variant
+V21 nested, orders: ~ + no parameter (& key)         d() 360 chars 12 lines | a.py 746 | glyphs 1887 on 32 | TOTAL 2761 (-33) | rt True
+V22 flat walrus, orders: ~ + no parameter (& key)    d() 350 chars 10 lines | a.py 736 | glyphs 1897 on 32 | TOTAL 2761 (-33) | rt True
+V14 nested + masks M+1 (&): ~ + no parameter         d() 392 chars 12 lines | a.py 778 | glyphs 1858 on 31 | TOTAL 2760 (-34) | rt True
+
+== the text of V21
+def d(y,r):
+ m,s,u,i=len(r),0,{},0
+ while y:
+  for x in range(8):
+   z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in(0,1,2,3,4,6)]
+   g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
+   if m>i:h=r[i]>>7-x&1
+   else:a=sum(g);n=y%a;h=n>=g[0];y=y//a*g[h]+n-g[0]*h
+   for c in z:c[h]+=1;c[~h]=min(c[~h]//4+2,c[~h])
+   s+=s+h
+  i+=1
+ return s.to_bytes(i)[m:]

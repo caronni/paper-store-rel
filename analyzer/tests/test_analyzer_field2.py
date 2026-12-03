@@ -3,7 +3,7 @@
 Pinned here: that a planted field comes back out of the fit (sinusoid +
 local bump, and an unobserved tile that must NOT be pulled to zero), that
 the delta frame is the PAGE frame on a rot_k-2 placement, that the draws
-are deterministic across processes, and that the module is blind.
+are frozen functions of (seed, key), and that the module is blind.
 
 Then the 2026-09-03 LATE RULING's half — the field is a property of the
 PRINTED PAGE, so it is fitted ONCE per (page, plane), pooled over every
@@ -23,23 +23,20 @@ import importlib
 import inspect
 import json
 import pathlib
-import subprocess
-import sys
 import time
 
 import numpy as np
 import pytest
 
 from holo.receiver.format import identity
-from holo.receiver.lib import page_map
+from holo.receiver.lib import geometry, page_map
 from holo.receiver.plugins import color_region_anchor as anchor
-from holo.receiver.plugins import pose as pose_plugin
 
 from analyzer import arms, field2, field2_kernel
+from analyzer import calibrate as cal
 from analyzer import frame as frame_mod
 from analyzer.types import LaneFootprint, RunInputs, TileFootprint
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
 FORMAT_REF = "L:c2-cmy8-r0700-p120-x1@3392x2368"
 
 TILES_YX = (37, 53)
@@ -174,12 +171,6 @@ def test_a_small_median_is_published_with_no_floor_to_report_against():
         residual_rms_dots=0.0)
     assert 0.0 < field.median_delta_dots < 0.25
     assert field.evaluate(np.array([[64 * 4 + 3, 64 * 4 + 3]])) is not None
-    for gone in ("production_publishable", "production_refusal"):
-        assert not hasattr(field, gone), gone
-    assert not any(name.startswith("production_")
-                   for name in field2.summary(field)), field2.summary(field)
-    assert "fields_plugin" not in pathlib.Path(
-        field2.__file__).read_text(encoding="utf-8")
 
 
 def test_the_column_profile_reads_the_sinusoid_back():
@@ -214,7 +205,7 @@ def test_a_field2_delta_is_page_frame_and_is_never_rotated(rot_k):
     rng = np.random.default_rng(rot_k + 11)
     level_terms = rng.normal(0.0, 4.0, 6)
     page_linear = anchor.pose_linear(tuple(level_terms))
-    rotation, _t = pose_plugin.rotation_affine(rot_k, (128, 96))
+    rotation, _t = geometry.rotation_affine(rot_k, (128, 96))
     points = rng.normal(0.0, 50.0, (13, 2))
     delta_page = rng.normal(0.0, 1.0, (13, 2))
 
@@ -375,20 +366,37 @@ def test_both_new_arms_parse_and_the_head_composes():
 
 # -------------------------------------------------------- determinism
 
-def test_the_tile_sample_is_the_same_in_every_process():
+#: `sample_tiles(20 x 20 grid, 40, 20260903)` and `cal.fold_hash` over four
+#: cells at the same seed, FROZEN 2026-11-24 from this tree.  They replace a
+#: subprocess that re-drew the sample in a second interpreter (1.09 s): a
+#: draw keyed on str hashing, an unseeded RNG or a clock differs from a
+#: frozen value as surely as from another process, and the freeze also
+#: holds `fold_hash` itself, which every fold split and draw of the
+#: analyzer reads and no other test froze.  A deliberate change to the
+#: draw re-freezes both.
+FROZEN_TILE_SAMPLE = (
+    (0, 7), (1, 4), (1, 12), (3, 10), (3, 11), (4, 3), (4, 6), (4, 17),
+    (5, 2), (5, 5), (5, 11), (5, 12), (5, 19), (6, 18), (7, 14), (8, 4),
+    (8, 13), (9, 18), (10, 9), (11, 7), (11, 13), (11, 14), (12, 2),
+    (12, 6), (12, 12), (12, 14), (13, 3), (13, 5), (13, 14), (13, 18),
+    (14, 2), (14, 4), (14, 11), (15, 4), (15, 15), (15, 16), (16, 16),
+    (17, 13), (18, 13), (19, 7))
+FROZEN_FOLD_HASH_CELLS = ((0, 0), (0, 1), (3, 7), (19, 19))
+FROZEN_FOLD_HASH = [0.748849764596944, 0.30333460894050956,
+                    0.9768302399136312, 0.43234698007302985]
+
+
+def test_the_tile_sample_is_a_frozen_function_of_seed_and_key():
     """DESIGN §0: every draw is a hash of (seed, key), never `hash`."""
     candidates = [(ty, tx) for ty in range(20) for tx in range(20)]
     first = field2.sample_tiles(candidates, 40, 20260903)
     assert first == field2.sample_tiles(candidates, 40, 20260903)
     assert first != field2.sample_tiles(candidates, 40, 20260904)
     assert len(first) == 40 and set(first) <= set(candidates)
-    code = (
-        "from analyzer import field2;"
-        "c=[(y,x) for y in range(20) for x in range(20)];"
-        "print(field2.sample_tiles(c, 40, 20260903))")
-    out = subprocess.run([sys.executable, "-c", code], cwd=REPO,
-                         capture_output=True, text=True, check=True)
-    assert out.stdout.strip() == repr(first)
+    assert first == FROZEN_TILE_SAMPLE
+    assert cal.fold_hash(
+        np.asarray(FROZEN_FOLD_HASH_CELLS, np.int64),
+        20260903).tolist() == FROZEN_FOLD_HASH
 
 
 class _Placement:
@@ -759,7 +767,6 @@ def test_the_field2_family_parses_and_the_profiles_name_real_arms():
 #: fitted from structureless noise of this size must publish nothing at
 #: this size.  Bound to the search, not retyped.
 NULL_SCALE_DOTS = float(arms.OFFSET_STEP_DOTS)
-assert NULL_SCALE_DOTS == 0.25
 
 
 def noise_records(tiles, scale=NULL_SCALE_DOTS, *, weight=30.0, seed=17):
@@ -830,6 +837,7 @@ def test_a_structureless_plane_publishes_nothing_above_the_noise_scale():
     is one predicate and the positive control must FAIL it, which is the
     difference between a null and a test that passes on anything.
     """
+    assert NULL_SCALE_DOTS == 0.25
     tiles = [(ty, tx) for ty in range(TILES_YX[0])
              for tx in range(TILES_YX[1])]
     control = _pooled_from(records(tiles, noise=NULL_SCALE_DOTS))

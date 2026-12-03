@@ -292,7 +292,8 @@ def read_windows(planes, poses: list[Pose], row, geometry, frame: Fraction,
                                    cell_dots)
         points = calibrate.scan_points_yx(pose.native_affine, frame,
                                           page_cells, offsets)
-        if not calibrate.points_inside_raster(points, raster_shape):
+        if not calibrate.points_inside_raster(points, raster_shape,
+                                              pitch_px):
             continue
         values = sample_channels(planes, points, raster_shape, pitch_px)
         bits, known, furniture_known = window_truth(

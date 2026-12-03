@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from typing import Mapping
 
 import numpy as np
 
@@ -100,7 +101,9 @@ PRICES: tuple[tuple[str, int], ...] = ((STAGE_A3, A3_COST),
 
 @dataclass(frozen=True)
 class LaneWindow:
-    window: color_region.RegionWindow
+    #: as the prepare captured it (`color_region.placed_window`); the job
+    #: maps it (2026-11-27)
+    window: color_region.WindowSource
     extent: tuple[int, int, int, int]
     region_index: int
 
@@ -113,7 +116,7 @@ class UpliftPlan:
     level_index: int
     lane_windows: tuple[LaneWindow, ...]
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster]
-    certificates: dict
+    certificates: Mapping
     targets: tuple[tuple[int, int, tuple[str, ...]], ...]
     plane_fields: tuple
 
@@ -237,10 +240,11 @@ def uplift_job(row: FormatRow, geometry: SiteGeometry,
     """
     started = time.thread_time()
     stage = STAGE_OF_ARM[plan.arm]
-    windows = tuple(entry.window for entry in plan.lane_windows)
+    windows = color_region.windows_of(
+        tuple(entry.window for entry in plan.lane_windows))
     order_of = {
-        int(entry.window.patch_ordinal): (entry.extent, entry.region_index)
-        for entry in plan.lane_windows}
+        int(window.patch_ordinal): (entry.extent, entry.region_index)
+        for window, entry in zip(windows, plan.lane_windows, strict=True)}
     inputs = color_region.build_region_inputs(
         row, geometry, windows, (), plan.planes, plan.certificates,
         plan.capture_id, plan.level_index,
@@ -288,7 +292,7 @@ def prepare_uplift(store: object, subject: Subject,
     if not targets:
         return None
     lane_windows = tuple(
-        LaneWindow(color_region.region_window(store, wid), wid[3],
+        LaneWindow(color_region.placed_window(store, wid), wid[3],
                    int(store.window(wid).region_index))
         for wid in wids)
     plan = UpliftPlan(
@@ -334,7 +338,7 @@ def _uplift_reads(store: object, subject: Subject) -> tuple[FactKey, ...]:
 
 def _uplift_eligible(store: object, subject: Subject) -> bool:
     capture_id, level_index, page, _arm = subject
-    if not store.lane_page_windows(capture_id, level_index, page):
+    if not store.lane_page_window_count(capture_id, level_index, page):
         return False
     return not bool(store.done_grid(page).all())
 

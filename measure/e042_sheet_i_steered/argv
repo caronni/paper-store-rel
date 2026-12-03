@@ -1,0 +1,1 @@
+./confetti3.py decode scratch/e042-canon-i-6.10-2400-a.tiff scratch/e042-canon-i-6.10-2400-b.tiff scratch/e042-canon-i-6.10-2400-c.tiff scratch/e042-canon-i-6.10-2400-d.tiff --dpi 2400 --dpi 2400 --dpi 2400 --dpi 2400 --format c2-cmy8-r0850@53x37 --max-pages 1 --workers 18 --diag 8023 --run-dir scratch/switch-e042-sheetI-run --out scratch/switch-e042-sheetI-payload.bin

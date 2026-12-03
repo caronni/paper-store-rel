@@ -4,24 +4,24 @@ import numpy as np
 from scipy import ndimage
 
 from ..data import WindowRows
-from ..lib import page_map
+from ..lib import aperture, page_map
+from ..lib.aperture import APERTURE_CELLS
+from ..lib.page_map import Pose
 
-#: The sampling box aperture, in cells, carried verbatim from v1's
-#: payload sampler.  plugins/pose.py and plugins/calibrate.py declare
-#: the same number independently -- it is one channel fact and the
-#: three must move together.  09-detect-calibrate-k.md:52.
-APERTURE_CELLS: float = 0.7
+# The aperture's width in cells is `lib/aperture.APERTURE_CELLS`, the
+# one declaration, imported above by name for the importers of
+# `color_region_anchor.APERTURE_CELLS` (the analyzer among them).
 
 Planes = tuple[np.ndarray, np.ndarray, np.ndarray]
+#: Six terms of a native affine, as the analyzer and the instruments
+#: under measure/ hold them; a colour window carries its `Pose`.
 Affine = tuple[float, float, float, float, float, float]
 
 
-def pose_points(affine: Affine, local_yx: np.ndarray) -> np.ndarray:
-    cells = np.asarray(local_yx, np.float64)
-    return cells @ pose_linear(affine).T + np.asarray(
-        (affine[2], affine[5]), np.float64)
-
-
+#: The 2 x 2 of six affine terms.  No reader in the receiver calls it: a
+#: window's 2 x 2 is `RegionWindow.pose.matrix()`.  It stays for the
+#: analyzer (`analyzer/sample.py`) and instruments under measure/, which
+#: hold the terms of a native affine, not a window's pose.
 def pose_linear(affine: Affine) -> np.ndarray:
     a, b, _c, d, e, _f = affine
     return np.asarray(((a, b), (d, e)), np.float64)
@@ -36,15 +36,24 @@ def points_halo(pitch_px: float) -> int:
 
 
 def window_points(shape_yx_cells: tuple[int, int],
-                  affine: Affine) -> np.ndarray:
+                  pose: Pose) -> np.ndarray:
+    """The pixels of the four corners of the window's crop: its local
+    cells two cells beyond each edge, cell to pixel through the mapping."""
     height, width = shape_yx_cells
     local = np.asarray(
         ((-2, -2), (-2, width + 2),
          (height + 2, -2), (height + 2, width + 2)),
         np.float64)
-    return pose_points(affine, local)
+    return page_map.to_pixels(pose, local)
 
 
+#: THE PRIMITIVES BELOW TAKE LOOKUP COORDINATES, not sample points:
+#: `native_crop`, `crop_maximum`, `sample_rgb`, `sample_plane` and
+#: `crop_features` are the filtered crop's own index arithmetic, and a
+#: reader hands them `aperture.lookup_yx(points, width)` of its sample
+#: points at the width it filters at (`lib/aperture`), and tests those
+#: against the raster.  `features_at` makes its own from the scan points
+#: it is given.
 def native_crop(planes: Planes, points_yx: np.ndarray,
                 halo: int) -> tuple[int, int, np.ndarray]:
     points = np.asarray(points_yx, np.float64)
@@ -71,11 +80,11 @@ def native_divisor(maxima: tuple[float, ...]) -> float:
 
 def filtered_rgb(raw: np.ndarray, pitch_px: float,
                  divisor: float) -> np.ndarray:
-    aperture = max(1, int(round(APERTURE_CELLS * pitch_px)))
+    width = aperture.width_px(pitch_px)
     filtered = np.empty(raw.shape, np.float32)
     for channel in range(3):
         ndimage.uniform_filter(
-            raw[..., channel], size=aperture,
+            raw[..., channel], size=width,
             output=filtered[..., channel], mode="nearest")
     if divisor != 1.0:
         filtered /= np.float32(divisor)
@@ -133,15 +142,28 @@ def features_at(
     PAGE axes, row for row with `rows`; a plane with `None` is read at
     the pose.  Three point sets, ONE crop and ONE filter over their
     union, because the aperture is a property of the region and not of
-    the plane.
+    the plane.  Each plane is read through `sample_plane`, the base arm's
+    own primitive, so its values are float64 interpolations of float32
+    filtered nodes.  On the uint8 planes intake writes, a plane read at
+    the pose equals the base arm's read at the same points bit for bit.
+    On float planes it need not: the two arms filter crops that start at
+    different origins, and scipy's running sum can then differ in a
+    node's last float32 bit.
+
+    Each plane's sample points become lookup coordinates at the read
+    aperture of `pitch_px` (`lib/aperture`) first, and the test against
+    the raster, the crop and the read are made on those: a lookup
+    coordinate outside `[0, n - 1]` lies beyond the filtered raster's
+    last sample.
     """
     shape = planes[0].shape
+    width = aperture.width_px(pitch_px)
     points_by_plane: list[np.ndarray] = []
     for offset in offsets_dots_xy:
-        points = (
+        points = aperture.lookup_yx(
             np.asarray(rows.scan_points_yx, np.float64) if offset is None
             else page_map.raster_points(rows.scan_points_yx, page_linear,
-                                        offset, cell_dots))
+                                        offset, cell_dots), width)
         # ANY corrected point outside the raster makes the REGION's whole
         # corrected arm ineligible, not just this window's -- one None
         # collapses the tuple.  The shared pose stays usable and the base arm
@@ -159,7 +181,5 @@ def features_at(
     filtered = filtered_rgb(raw, pitch_px, divisor)
     result = np.empty((rows.page_cells_yx.shape[0], 3), np.float64)
     for plane, points in enumerate(points_by_plane):
-        local = points - np.asarray((y0, x0), np.float64)
-        result[:, plane] = ndimage.map_coordinates(
-            filtered[..., plane], local.T, order=1, mode="nearest")
+        result[:, plane] = sample_plane(filtered, y0, x0, points, plane)
     return result

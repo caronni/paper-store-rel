@@ -39,12 +39,12 @@ The stages, in the order a scan meets them:
      equations reduced over GF(2) as each tile arrives, solved the moment
      their rank reaches K, the envelope checked by SHA-256 (section 8);
   the reader (section 9) drives them scan by scan.
-It runs a c3 page in about 40 s on an Apple M1 Max (CPython 3.14), three
+It runs a c3 page in about 40 s on machine 1 (CPython 3.14), three
 quarters of it the payload scramble (one AES block per cell).
 The archive (section 10): if a complete volume's payload starts with
 b'R3A1', it is an archive container -- the payload.bin is written as
 always, then the archive is decoded (a context-mixing decoder, linear in
-its length: about 13 minutes for 9.5 MB on the M1 Max, 1.4 GB of memory),
+its length: about 13 minutes for 9.5 MB on machine 1, 1.4 GB of memory),
 checked by its CRC-32 and unpacked into the current directory,
 directories made as needed (`import os`, the one import), and every
 path is printed.

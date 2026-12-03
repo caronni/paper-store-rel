@@ -1,101 +1,48 @@
 #!/usr/bin/env python3
-"""R2 page generator, R2-FORMAT v1 (bootstrap/R2-FORMAT.md, 2026-10-20;
-amended 2026-10-20 night: the copies of a chunk across pages).
+"""R2 page generator, R2-FORMAT v2 (bootstrap/R2-FORMAT.md, 2026-11-06).
 
-payload bytes -> R2 pages.  Each page is written as a 600-dpi A4 bitmap
-(PBM P4 and PNG, ink = 1), the module grid as text (H lines of W '0'/'1',
-the loupe path's input) and a JSON sidecar.  Generator side only: numpy/PIL
-allowed here, never in typed code.
+payload bytes -> the two R2 pages.  Each page is written as a 600-dpi A4
+bitmap (PBM P4 and PNG, ink = 1), the module grid as text (H lines of W
+'0'/'1', the loupe path's input) and a JSON sidecar.  Generator side only:
+numpy/PIL allowed here, never in typed code.
 
 The page, per the spec:
   - grid W x H = 358 x 511 modules (BW 21 x BH 30 blocks of 16 x 16), 12 dots
-    per module, centred in the A4 usable area (182 x 277 mm at 18 / 10 mm
-    from the left / top edge: 10 mm margins, 18 mm gutter; the bound edge
-    is the LEFT edge of every page): grid origin x0 = 426, y0 = 441 dots
-    (round(18 mm) + (int(182 mm) - 358 x 12) // 2 and the same in y, at 600
-    dpi; exact centring would give 426.8 / 441.9, the spec fixes 426 /
-    441); nothing is inked outside the grid: the leaf's overt header
-    (volume, rung, leaf n of m) is drawn by the leaf composer, outside this
-    bitmap;
+    per module, origin x0 = 426, y0 = 441 dots on the A4 page (the grid
+    centred in the 182 x 277 mm usable area at 18 / 10 mm from the left /
+    top edge); nothing is inked outside the grid;
   - timing lattice: rows/columns r % 17 == 0, c % 17 == 0, value (r + c) % 2;
   - 15 bullseye blocks at (bi, bj) in {2,14,26} x {2,8,14} and
     {8,20} x {5,11,17}; ring rule by q = dx^2 + dy^2 (dx = c - 8, dy = r - 8
     block-local): q <= 42 ink iff round(sqrt q) even, 43..56 white, q >= 57
-    one of the 79 header modules, which carry the 68 header bits in block
-    raster order MSB first, the last 11 white;
-  - header = length (2 B BE) + CRC-32 of the data (4 B BE) + 20-bit check =
-    CRC-32 of those 6 bytes mod 2^20; identical in every bullseye block of
-    every page;
-  - the 615 other blocks are data slots: 2-byte GLOBAL chunk index + 26 data
-    bytes + CRC-32 over the six header bytes (length BE16, data CRC-32 BE32:
-    the bytes whose 20-bit check is in the bullseye blocks) followed by the
-    block's bytes 0-27, stored BE32 in bytes 28-31; so a block validates
-    only against its own payload's header and frames of two payloads cannot
-    mix; bits row-major MSB first; empty slots white;
-  - groups: chunk j is page-local index i = j mod 204 of group g = j // 204;
-    P = ceil(N / 204) pages.  Every chunk has three placed copies, copy k in
-    row band k (block rows 0-9, 10-19, 20-29).  The PAGE of copy k of group
-    g is (g + k d) mod P, d = max(1, (P + 1) // 3) (= round(P / 3) for
-    P = 2 .. 13; amendment of 2026-10-20 night): band k of page q holds
-    the copies k of group (q - k d) mod P.  For P >= 3 the three copies of a
-    chunk are on three different pages (P = 3: g, g+1, g+2; P = 7: g, g+2,
-    g+4; P = 13: g, g+4, g+8); P = 2: copies 0 and 2 on page g, copy 1 on
-    the other; P = 1: the one page as before, byte-identical.  The SLOT of
-    copy k of index i in its band is the DESIGNED PLACEMENT (2026-10-20,
-    second amendment; it replaced the column thirds, then the seeded
-    shuffle + repair), the same for every group and page:
-      copy 0 of page-local chunk i at band-0 data slot i (block raster
-      order), block (r0, c); copy 1 in band 1, column PI1[c]; copy 2 in
-      band 2, column PI2[c]; each at the free (non-bullseye) row of the same
-      RANK in its column as r0 has in band 0's column c.  Bands 0 and 2 have
-      9 free rows in columns 2, 5, 8, 11, 14, 17, band 1 in 2, 8, 14, every
-      other column 10; PI1 maps no 10-row column onto a 9-row one, so band
-      1 fits rank for rank (its 3 unreached slots stay leftovers); in band
-      2 four columns CROSS: columns 12 and 20 (10 rows) map onto 9-row
-      columns and drop band-0 rank SKIP[c] (12: rank 9 = row 9, 20: rank 0 =
-      row 0), the dropped chunk's copy 2 going to OVERFLOW[c] (12: block
-      (29, 19); 20: block (29, 0)); columns 5 and 14 (9 rows) map onto
-      10-row columns and leave target rank SKIP[c] = 9 (row 29) unreached:
-      exactly those two OVERFLOW blocks;
-      PI1 = 11 13 15 16 20 10 12  1 14 17 18 19  0  6  8  9  3  2  4  7  5
-      PI2 =  6  7  8  9 15  0  1 16  2  3  4  5 17 18 19 20 10 11 12 13 14
-    GUARANTEES of the slot geometry, for damage at the same place on every
-    sheet (the overlay of all pages is the single-page design; a short
-    group uses a subset of a full group's triangles): one placed copy per
-    band; block columns pairwise
-    >= 5 apart; the narrowest straight strip, any angle, touching all three
-    copies' 16 x 16 interiors >= 91 modules = 46.2 mm (exact minimum 46.30
-    mm, design_placement.py, the optimum of this family); r2 - r0 >= 19
-    block rows; the smallest disc touching all three >= 79.9 mm radius
-    (exact 79.92); no straight line through two copies within 7.36 block
-    columns of the third at its row (exact minimum 140/19 = 7.368).  Of
-    the pages: for P >= 3 a lost sheet costs each chunk at most one placed
-    copy; any one page may be lost for P >= 2, any two for P >= 3; for
-    P >= 3 the fatal three-page losses are exactly {g, g+d, g+2d} mod P
-    (placement_stats.py --page-loss, every subset);
-  - leftover slots of page q, pooled page-wide in block raster order, carry
-    fourth copies of group f(q) = (q + s) mod P, s the smallest s >= 1 not
-    congruent to -d or -2d mod P (a group with no copy on page q: its
-    fourth copy lands on a fourth page; such s exists for P >= 4), else
-    (P <= 3) group q, the group whose copy 0 is on page q: its indices 0,
-    1, 2, ... (one each, index order, as many as fit; exempt from the
-    guarantees); the rest are white.  For P = 1 that is the single-page
-    rule (chunks 0, 1, 2, ... of the page).
-  - Slot s = the s-th non-bullseye block in block raster order (bi, then bj).
+    one of the 79 EDGE modules, every one of them white (v2: no header);
+  - the 615 other blocks are data slots, every one of them a distinct block
+    of 32 bytes, bits row-major MSB first:
+        bytes 0-1    offset c, big-endian
+        bytes 2-27   P mod (2^208 - c), big-endian (26 bytes)
+        bytes 28-31  check: the 32 bytes as one big-endian integer are
+                     divisible by the prime 4294965721
+    P = the payload bytes as one big-endian integer.  The offsets are the
+    first 1,230 c in 1..65535 for which 2^208 - c has no prime factor below
+    65,536 (3,334 exist; the 1,230th is 24,575); slot s of page q (s = the
+    s-th non-bullseye block in block raster order) carries offset number
+    615 q + s.  Two pages always.  No white slot, no copies, no placement.
+  - the reader rebuilds P from any blocks whose moduli multiply past P with
+    a 128-bit margin: N = ceil((bits(P) + 128) / 208) distinct blocks.
 
-Refused payloads (nothing is written; message on stderr; exit status):
-  3  ORIENTATION: the header (68 bits) also passes its 20-bit check when read
-     from a bullseye block of the page turned 90, 180 or 270 degrees, for
-     either block parity (bi + bj even / odd: the timing lines a turned read
-     samples alternate with it; a 180 / 270 degree read takes the length
-     field from a timing line, 0x5555 / 0xAAAA).  About 6 payloads in 2^20.
-     CONTRACT with build.py: on status 3, append a newline to the bundle,
-     compress again and call gen.py again (repeat until accepted);
-  4  EMPTY: length 0 (the spec prints no page without data);
-  5  TOO LONG: more than 65,535 bytes (the 2-byte length field).
+Refused payloads (the gates; nothing is written; message on stderr; exit
+status):
+  3  STRUCTURED: N - 1 blocks would pass the reader's guard (the 128 bits
+     just below bit 208 (N - 1) of P all zero, or the 104 bits just below
+     it all one; gate_structured).  The status is v1's orientation refusal's
+     (EXIT_ORIENTATION is this status); the statuses are gen.py's own, set
+     by gate_payload (build.py, whose retry was keyed on 3, is retired
+     2026-11-06; make_typed.frontier calls gate_payload in process and
+     takes the next tuple).  A caller changes the payload and retries;
+  4  EMPTY: P = 0 (an empty payload, or one of zero bytes only);
+  5  TOO LONG: N > 300 (gate_count: a half sheet must close alone).
   In-process callers get gen.PayloadRefused (.code = that status) from
-  header_of / build_grid / write_page; turned_reads_passing(bits) lists the
-  (turn, parity) pairs that pass.
+  gate_payload / build_grid / write_page.
 
 Usage:
   gen.py capacity
@@ -103,11 +50,9 @@ Usage:
                [--offset O] [--length N]
       writes OUTPREFIX.{pbm,png,grid.txt,json} for page P (default 0)
   gen.py pages PAYLOAD OUTPREFIX [--module-dots 12] [--offset O] [--length N]
-      writes OUTPREFIX_p{P}.{pbm,png,grid.txt,json} for every page
+      writes OUTPREFIX_p{P}.{pbm,png,grid.txt,json} for both pages
 --offset/--length slice the payload file before encoding (as in v0).
---module-dots changes only the physical module size (BW/BH, bullseyes and
-placement stay the spec's 21 x 30); the spec and the default are 12.
---copies is accepted for v0 callers and must be 3.
+--module-dots changes only the physical module size; the spec is 12.
 Deterministic: a re-run writes byte-identical files.
 """
 import argparse
@@ -117,82 +62,55 @@ import math
 import os
 import sys
 import zlib
+from typing import Any
 
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import placement_stats  # noqa: E402
-
-FORMAT = "R2v1"
-SPEC = "bootstrap/R2-FORMAT.md v1 (2026-10-20, amended 2026-10-20 night)"
-DPI = 600
-MM = DPI / 25.4                      # dots per mm
-PAGE_W_DOTS = 4960                   # A4 210 mm at 600 dpi
-PAGE_H_DOTS = 7016                   # A4 297 mm at 600 dpi
-# Usable area 182 x 277 mm: 10 mm margins, 18 mm gutter on the bound edge.
-# ASSUMED (spec question, as v0): the bound edge is the left edge, every page.
+FORMAT: str = "R2v2"
+SPEC: str = "bootstrap/R2-FORMAT.md v2 (2026-11-06)"
+DPI: int = 600
+MM: float = DPI / 25.4                     # dots per mm
+PAGE_W_DOTS: int = 4960                    # A4 210 mm at 600 dpi
+PAGE_H_DOTS: int = 7016                    # A4 297 mm at 600 dpi
+# Usable area 182 x 277 mm: 10 mm margins, 18 mm gutter on the bound edge
+# (the left edge of every page).
 USABLE_X0_MM, USABLE_Y0_MM = 18.0, 10.0
 USABLE_W_MM, USABLE_H_MM = 182.0, 277.0
-MODULE_DOTS = 12
+MODULE_DOTS: int = 12
 BW, BH = 21, 30
-W, H = 17 * BW + 1, 17 * BH + 1      # 358 x 511 modules
-BLOCK = 16                           # block side, modules
-CHUNK_BYTES = 26
-BLOCK_BYTES = 32
-CHUNKS_PER_PAGE = 204
-COPIES = 3
-BAND_ROWS = 10                       # block rows per band
-MAX_LENGTH = 0xFFFF                  # the 2-byte length field
-BULLSEYES = sorted([(bi, bj) for bi in (2, 14, 26) for bj in (2, 8, 14)]
-                   + [(bi, bj) for bi in (8, 20) for bj in (5, 11, 17)])
-INK_Q = (0, 4, 5, 13, 16, 17, 18, 20, 32, 34, 36, 37, 40, 41)  # spec table
+W, H = 17 * BW + 1, 17 * BH + 1            # 358 x 511 modules
+BLOCK: int = 16                            # block side, modules
+BLOCK_BYTES: int = 32
+BULLSEYES: list[tuple[int, int]] = sorted(
+    [(bi, bj) for bi in (2, 14, 26) for bj in (2, 8, 14)]
+    + [(bi, bj) for bi in (8, 20) for bj in (5, 11, 17)])
+INK_Q: tuple[int, ...] = (0, 4, 5, 13, 16, 17, 18, 20, 32, 34, 36, 37, 40, 41)
 
-# ---- the designed placement (tables from design_placement.py) --------------
-PI1 = [11, 13, 15, 16, 20, 10, 12, 1, 14, 17, 18, 19, 0, 6, 8, 9, 3, 2, 4, 7,
-       5]
-PI2 = [6, 7, 8, 9, 15, 0, 1, 16, 2, 3, 4, 5, 17, 18, 19, 20, 10, 11, 12, 13,
-       14]
-SKIP = {5: 9, 12: 9, 14: 9, 20: 0}
-OVERFLOW = {12: (29, 19), 20: (29, 0)}
-MIN_COL_SPREAD = 5                   # guarantee, block columns
-STRIP_BOUND_MODULES = 91             # guarantee: 91 x 0.508 = 46.2 mm
-DESIGN_RECORD = dict(
-    rule="copy 0 of page-local chunk i at band-0 data slot i (block raster "
-         "order), block (r0, c); copy 1 in band 1, column PI1[c]; copy 2 in "
-         "band 2, column PI2[c]; each at the free (non-bullseye) row of the "
-         "same rank in its column as r0 has in band 0's column c; in band 2 "
-         "a column c crossing from 10 to 9 free rows drops band-0 rank "
-         "SKIP[c] (that chunk's copy 2 goes to block OVERFLOW[c]) and a "
-         "column crossing from 9 to 10 leaves target rank SKIP[c] unreached "
-         "(the ranks after a skipped one move up by one); fourth copies: "
-         "the slots left empty, pooled page-wide in block raster order, "
-         "receive chunks 0, 1, 2, ... (one each, as many as fit) of the "
-         "page's fourth-copy group; the rest are white",
-    pages="chunk j = index i = j mod 204 of group g = j // 204; copy k of "
-          "group g on page (g + k d) mod P, d = max(1, (P + 1) // 3); the "
-          "fourth copies of page q are group (q + s) mod P, s the smallest "
-          "s >= 1 not congruent to -d or -2d mod P, else (P <= 3) group q",
-    PI1=PI1, PI2=PI2, SKIP={str(c): v for c, v in SKIP.items()},
-    OVERFLOW={str(c): list(v) for c, v in OVERFLOW.items()},
-    guarantees=dict(one_placed_copy_per_band=True,
-                    min_column_spread=MIN_COL_SPREAD,
-                    min_strip_modules=STRIP_BOUND_MODULES,
-                    min_strip_mm=round(STRIP_BOUND_MODULES * 0.508, 3),
-                    full_page_exact_min_strip_mm=46.30,
-                    min_rows_copy0_to_copy2=19, min_blot_radius_mm=79.9,
-                    min_offline_columns=7.36,
-                    full_page_exact_min_offline_columns="140/19"),
-    source="bootstrap/r2/design_placement.py (max-min strip, MILP)")
+# ---- the block code ----------------------------------------------------------
+PRIME: int = 4294965721                    # 2^32 - 1575: the block check
+OFFSET_BYTES, RESIDUE_BYTES, CHECK_BYTES = 2, 26, 4
+MODULUS_BITS: int = 8 * RESIDUE_BYTES      # 208: modulus 2^208 - c
+OFFSET_LIMIT: int = 1 << 16                # c < 2^16, the 2-byte field
+SIEVE_PRIME_LIMIT: int = 1 << 16           # no prime factor of 2^208 - c below
+PAGES: int = 2
+SLOTS_PER_PAGE: int = BW * BH - len(BULLSEYES)              # 615
+OFFSETS_USED: int = PAGES * SLOTS_PER_PAGE                  # 1,230
+GUARD_BITS: int = 128                      # the reader's margin, g < j >> 128
+MAX_BLOCKS: int = 300                      # gate_count
+ONES_GUARD_BITS: int = 104                 # gate_structured, the all-ones side
+# The largest payload the count gate admits: bits(P) + 128 <= 208 * 300.
+MAX_PAYLOAD_BITS: int = MODULUS_BITS * MAX_BLOCKS - GUARD_BITS   # 62,272
+MAX_PAYLOAD_BYTES: int = MAX_PAYLOAD_BITS // 8                     # 7,784
 
 
-# ---- the bullseye block ----------------------------------------------------
-def ring_class(r, c):
-    """Block-local module (r, c), 0..15 -> 'ink' | 'white' | 'header'."""
+# ---- the bullseye block --------------------------------------------------------
+def ring_class(r: int, c: int) -> str:
+    """Block-local module (r, c), 0..15 -> 'ink' | 'white' | 'edge'."""
     dx, dy = c - 8, r - 8
     q = dx * dx + dy * dy
     if q >= 57:
-        return "header"
+        return "edge"                        # white on the page (v2)
     if q >= 43:
         return "white"                       # ring 7, the quiet ring
     d = math.isqrt(q)
@@ -201,104 +119,203 @@ def ring_class(r, c):
     return "ink" if d % 2 == 0 else "white"
 
 
-RING = [[ring_class(r, c) for c in range(BLOCK)] for r in range(BLOCK)]
-HEADER_MODULES = [(r, c) for r in range(BLOCK) for c in range(BLOCK)
-                  if RING[r][c] == "header"]
-assert len(HEADER_MODULES) == 79
+RING: list[list[str]] = [[ring_class(r, c) for c in range(BLOCK)] for r in range(BLOCK)]
+EDGE_MODULES: list[tuple[int, int]] = [(r, c) for r in range(BLOCK) for c in range(BLOCK)
+                                       if RING[r][c] == "edge"]
+assert len(EDGE_MODULES) == 79
 assert sorted({(r - 8) ** 2 + (c - 8) ** 2 for r in range(BLOCK)
                for c in range(BLOCK) if RING[r][c] == "ink"}) == list(INK_Q)
 
 
-def crc32(b):
+def bullseye_tile() -> np.ndarray:
+    """The 16 x 16 bullseye block: the rings, the quiet ring, the 79 edge
+    modules white."""
+    return np.array([[1 if v == "ink" else 0 for v in row] for row in RING], dtype=np.uint8)
+
+
+def crc32(b: bytes) -> int:
+    """The payload's CRC-32, for the manifest only (no v2 field carries it)."""
     return zlib.crc32(b) & 0xFFFFFFFF
+
+
+# ---- the offsets ---------------------------------------------------------------
+def primes_below(n: int) -> list[int]:
+    sv = bytearray([1]) * n
+    sv[0:2] = b"\0\0"
+    for i in range(2, math.isqrt(n - 1) + 1):
+        if sv[i]:
+            sv[i * i::i] = bytes(len(sv[i * i::i]))
+    return [i for i in range(n) if sv[i]]
+
+
+_OFFSETS: list[list[int]] = []
+
+
+def all_offsets() -> list[int]:
+    """Every c in [1, 2^16) with 2^208 - c free of primes below 2^16, in
+    increasing order (3,334 of them).  The sieve: for every prime p below
+    2^16 the c with c = 2^208 mod p are struck (p divides 2^208 - c).
+    Why they are coprime: a common prime factor of 2^208 - c and 2^208 - c'
+    divides c' - c, which is below 2^16, and no prime below 2^16 divides
+    either modulus."""
+    if not _OFFSETS:
+        ok = bytearray([1]) * OFFSET_LIMIT
+        ok[0] = 0
+        for p in primes_below(SIEVE_PRIME_LIMIT):
+            r = pow(2, MODULUS_BITS, p)
+            ok[r::p] = bytes(len(ok[r::p]))
+        _OFFSETS.append([c for c in range(OFFSET_LIMIT) if ok[c]])
+    return _OFFSETS[0]
+
+
+def offsets() -> list[int]:
+    """The 1,230 offsets of the format: page q's slot s carries offsets()[615 q + s]."""
+    return all_offsets()[:OFFSETS_USED]
+
+
+def page_offsets(q: int) -> list[int]:
+    return offsets()[SLOTS_PER_PAGE * q:SLOTS_PER_PAGE * (q + 1)]
+
+
+def modulus(c: int) -> int:
+    return (1 << MODULUS_BITS) - c
+
+
+# ---- the count rule and the gates ------------------------------------------------
+def payload_integer(data: bytes) -> int:
+    """P: the payload bytes as one big-endian integer (leading zero bytes
+    carry nothing; the chain's cm2 container never starts with one)."""
+    return int.from_bytes(data, "big")
+
+
+def blocks_needed_formula(P: int) -> int:
+    """The count rule: N = ceil((bits(P) + 128) / 208) distinct blocks."""
+    return max(1, -(-(P.bit_length() + GUARD_BITS) // MODULUS_BITS))
+
+
+def blocks_needed(P: int) -> int:
+    """The least N for which ANY N distinct blocks of the 1,230 pass the
+    reader's guard on the true P (P < j >> 128, j the product of their
+    moduli): the N smallest moduli, the largest offsets, are the worst set.
+    It equals the formula except for a P just below a power of two (its
+    top ~185 bits all one), where the worst sets need one block more."""
+    j, n = 1, 0
+    for c in reversed(offsets()):
+        j *= modulus(c)
+        n += 1
+        if P < j >> GUARD_BITS:
+            return n
+    return n + 1                           # past the pages: gate_count refuses it
 
 
 class PayloadRefused(Exception):
     """A payload the spec does not print; .code is gen.py's exit status."""
 
-    def __init__(self, code, message):
+    def __init__(self, code: int, message: str) -> None:
         super().__init__(message)
         self.code = code
 
 
-EXIT_ORIENTATION, EXIT_EMPTY, EXIT_TOO_LONG = 3, 4, 5
-TURNS = {1: "90 degrees clockwise", 2: "180 degrees",
-         3: "270 degrees clockwise"}
+EXIT_STRUCTURED, EXIT_EMPTY, EXIT_TOO_LONG = 3, 4, 5
+# The exit statuses are gen.py's own (gate_payload's refusals); 3 keeps v1's
+# orientation status for the structured case.  build.py, which retried on 3
+# with a newline appended to the bundle, is retired 2026-11-06.
+EXIT_ORIENTATION: int = EXIT_STRUCTURED
 
 
-def _turn(m, dy, dx):
-    """Page offset under an image offset (dy, dx) when the page is turned m
-    quarter turns clockwise in the image."""
-    for _ in range(m):
-        dy, dx = -dx, dy
-    return dy, dx
+def gate_nonempty(P: int) -> None:
+    """P = 0 carries nothing (an empty payload or zero bytes only); the spec
+    prints no page without data."""
+    if P == 0:
+        raise PayloadRefused(EXIT_EMPTY, "REFUSED: empty payload (P = 0); the "
+                             "spec prints no page without data")
 
 
-def _module_near_bullseye(hbits79, par, dy, dx):
-    """The page module at offset (dy, dx), each -8..8, from the centre of a
-    bullseye block (bi, bj) with par = (bi + bj) % 2: inside the block its
-    ring or header module, +8 the timing line below / right of the block,
-    value (row + column) % 2 = (par + dy + dx) % 2 (17 is odd)."""
-    if dy == 8 or dx == 8:
-        return (par + dy + dx) % 2
-    kind = RING[dy + 8][dx + 8]
-    if kind == "header":
-        return hbits79[HEADER_MODULES.index((dy + 8, dx + 8))]
-    return 1 if kind == "ink" else 0
+def gate_count(P: int) -> int:
+    """N at or under 300.  Why 300: a half sheet must close alone; the top
+    half of a page holds 306 whole blocks, the bottom 309.  -> N (the
+    exact worst-case count, blocks_needed)."""
+    n = blocks_needed(P)
+    if n > MAX_BLOCKS:
+        raise PayloadRefused(EXIT_TOO_LONG, (
+            f"REFUSED: the payload needs {n} blocks (bits {P.bit_length()}); the "
+            f"gate is {MAX_BLOCKS}, so that half a sheet closes alone: at most "
+            f"{MAX_PAYLOAD_BITS} bits = {MAX_PAYLOAD_BYTES} B"))
+    return n
 
 
-def turned_reads_passing(hbits79):
-    """The (turn, parity) pairs whose wrong-orientation header read passes
-    the 20-bit check: a reader assuming the page upright samples the 68
-    header positions of a bullseye block of the page turned m = 1, 2, 3
-    quarter turns, for both block parities (the timing lines around the
-    block alternate with (bi + bj) % 2)."""
-    hits = []
-    for m in (1, 2, 3):
-        for par in (0, 1):
-            b = [_module_near_bullseye(hbits79, par, *_turn(m, r - 8, c - 8))
-                 for r, c in HEADER_MODULES[:68]]
-            six = int("".join(map(str, b[:48])), 2).to_bytes(6, "big")
-            if crc32(six) % (1 << 20) == int("".join(map(str, b[48:])), 2):
-                hits.append((m, par))
-    return hits
+def structured_windows(P: int) -> tuple[int, int, int]:
+    """-> (N, the 128 bits of P just below bit 208 (N - 1), the 104 bits
+    just below it), N the count rule's (blocks_needed_formula)."""
+    n = blocks_needed_formula(P)
+    top = MODULUS_BITS * (n - 1)
+    if n < 2:
+        return n, -1, -1
+    return (n, P >> (top - GUARD_BITS) & ((1 << GUARD_BITS) - 1),
+            P >> (top - ONES_GUARD_BITS) & ((1 << ONES_GUARD_BITS) - 1))
 
 
-def header_of(data):
-    """-> (6 header bytes, 20-bit check, 79 module bits), or PayloadRefused:
-    length 0 (EXIT_EMPTY), > 65,535 B (EXIT_TOO_LONG), or a header that also
-    passes its check read in a wrong orientation (EXIT_ORIENTATION)."""
-    if len(data) == 0:
-        raise PayloadRefused(EXIT_EMPTY, "REFUSED: empty payload (length "
-                             "0); the spec prints no page without data")
-    if len(data) > MAX_LENGTH:
-        raise PayloadRefused(EXIT_TOO_LONG, f"REFUSED: payload {len(data)} B "
-                             f"> {MAX_LENGTH} B (2-byte length field)")
-    six = len(data).to_bytes(2, "big") + crc32(data).to_bytes(4, "big")
-    check = crc32(six) % (1 << 20)
-    bits = [int(b) for b in format(int.from_bytes(six, "big"), "048b")]
-    bits += [int(b) for b in format(check, "020b")]
-    assert len(bits) == 68
-    bits += [0] * (len(HEADER_MODULES) - 68)
-    hits = turned_reads_passing(bits)
-    if hits:
-        where = "; ".join(f"turned {TURNS[m]} at a bullseye block with "
-                          f"bi + bj {'even' if p == 0 else 'odd'}"
-                          for m, p in hits)
-        raise PayloadRefused(EXIT_ORIENTATION, (
-            f"REFUSED: the header of this payload (length {len(data)}, "
-            f"CRC-32 0x{crc32(data):08x}) also passes its 20-bit check when "
-            f"read {where}; a reader could take the page for turned.  Change "
-            "the payload and retry (build.py appends a newline to the bundle "
-            "before compression)."))
-    return six, check, bits
+def gate_structured(P: int) -> None:
+    """Refuse a payload on which N - 1 blocks would pass the reader's guard.
+    Why it can happen: every modulus is X - c with X = 2^208 and c < 2^15,
+    so for j the product of N - 1 of them, X^(N-1) = S X^(N-2) (mod j) up
+    to terms 2^160 times smaller, S the sum of their offsets (below 2^23 for
+    any 299).  Write P = H X^(N-1) + L, L < X^(N-1); the count rule leaves
+    H at most 80 bits.  Then P mod j is about
+      (a) L + H S X^(N-2), below the guard j >> 128 ~ 2^80 X^(N-2) only if
+          L < 2^80 X^(N-2): the 128 bits just below bit 208 (N - 1) zero;
+      (b) or, when that sum reaches j, (H + 1) S X^(N-2) - (X^(N-1) - L),
+          below the guard only if X^(N-1) - L < (H + 1) S X^(N-2) < 2^103
+          X^(N-2): the 104 bits just below bit 208 (N - 1) all one.
+    Either way the false pass is a property of P, whichever blocks are held,
+    and the reader would write a wrong result from N - 1 blocks (measured
+    under the 64-bit guard: headerless/RESULTS.md section 5; the all-one
+    side under the 128-bit guard: stage2-revamp/landA/probe_ones.py).  A
+    cm2 stream hits either window about once in 2^104.  N = 1 needs no
+    gate: no blocks never pass."""
+    n, zeros_window, ones_window = structured_windows(P)
+    if n < 2:
+        return
+    if zeros_window == 0:
+        raise PayloadRefused(EXIT_STRUCTURED, (
+            f"REFUSED: the {GUARD_BITS} bits of the payload just below bit "
+            f"{MODULUS_BITS * (n - 1)} are all zero, so {n - 1} blocks would pass "
+            f"the reader's guard and decode wrong; change the payload and retry "
+            "(make_typed.frontier takes the next orders tuple)"))
+    if ones_window == (1 << ONES_GUARD_BITS) - 1:
+        raise PayloadRefused(EXIT_STRUCTURED, (
+            f"REFUSED: the {ONES_GUARD_BITS} bits of the payload just below bit "
+            f"{MODULUS_BITS * (n - 1)} are all one, so {n - 1} blocks would pass "
+            f"the reader's guard and decode wrong; change the payload and retry "
+            "(make_typed.frontier takes the next orders tuple)"))
 
 
-# ---- geometry and placement ------------------------------------------------
-def geometry(module_dots=MODULE_DOTS, copies=COPIES):
-    if copies != COPIES:
-        raise SystemExit("R2-FORMAT v1 is three copies (plus fourth copies "
-                         "in the leftover slots); --copies must be 3")
+def gate_payload(data: bytes) -> tuple[int, int]:
+    """Every gate, in order -> (P, N); PayloadRefused otherwise."""
+    P = payload_integer(data)
+    gate_nonempty(P)
+    n = gate_count(P)
+    gate_structured(P)
+    return P, n
+
+
+# ---- the block ---------------------------------------------------------------------
+def check_bytes(body28: bytes) -> bytes:
+    """The 4 check bytes C = -(body * 2^32) mod p: the 32-byte block, as one
+    big-endian integer, is then divisible by p."""
+    return ((-int.from_bytes(body28, "big") << 32) % PRIME).to_bytes(CHECK_BYTES, "big")
+
+
+def block_bytes(P: int, c: int) -> bytes:
+    """The 32-byte block of offset c: c | P mod (2^208 - c) | check."""
+    body = c.to_bytes(OFFSET_BYTES, "big") + (P % modulus(c)).to_bytes(RESIDUE_BYTES, "big")
+    out = body + check_bytes(body)
+    assert int.from_bytes(out, "big") % PRIME == 0
+    return out
+
+
+# ---- geometry ---------------------------------------------------------------------
+def geometry(module_dots: int = MODULE_DOTS) -> dict[str, Any]:
     uw = int(USABLE_W_MM * MM)
     uh = int(USABLE_H_MM * MM)
     if W * module_dots > uw or H * module_dots > uh:
@@ -306,268 +323,106 @@ def geometry(module_dots=MODULE_DOTS, copies=COPIES):
                          f"usable area {uw}x{uh} dots")
     x0 = round(USABLE_X0_MM * MM) + (uw - W * module_dots) // 2
     y0 = round(USABLE_Y0_MM * MM) + (uh - H * module_dots) // 2
-    s = BW * BH - len(BULLSEYES)
-    return dict(module_dots=module_dots, copies=COPIES, BW=BW, BH=BH, W=W,
-                H=H, S=s, x0_dots=x0, y0_dots=y0, page_w_dots=PAGE_W_DOTS,
+    return dict(module_dots=module_dots, BW=BW, BH=BH, W=W, H=H, S=SLOTS_PER_PAGE,
+                x0_dots=x0, y0_dots=y0, page_w_dots=PAGE_W_DOTS,
                 page_h_dots=PAGE_H_DOTS, dpi=DPI,
-                capacity_chunks=CHUNKS_PER_PAGE,
-                capacity_bytes=CHUNKS_PER_PAGE * CHUNK_BYTES,
-                band_slots=[len(band_slots(k)) for k in range(3)])
+                # the callers' capacity_bytes x n_pages stays the payload limit:
+                capacity_bytes=MAX_PAYLOAD_BYTES // PAGES,
+                capacity_payload_bytes=MAX_PAYLOAD_BYTES)
 
 
-def slot_blocks():
+def slot_blocks() -> list[tuple[int, int]]:
     """Data slot s -> (bi, bj): block raster order, bullseyes skipped."""
     be = set(BULLSEYES)
-    return [(bi, bj) for bi in range(BH) for bj in range(BW)
-            if (bi, bj) not in be]
+    return [(bi, bj) for bi in range(BH) for bj in range(BW) if (bi, bj) not in be]
 
 
-def band_of(bi):
-    return bi // BAND_ROWS
-
-
-def band_slots(k):
-    return [s for s, (bi, bj) in enumerate(slot_blocks()) if band_of(bi) == k]
-
-
-def n_chunks(length):
-    return -(-length // CHUNK_BYTES)
-
-
-def n_pages(length):
-    return max(1, -(-n_chunks(length) // CHUNKS_PER_PAGE))
-
-
-def free_rows(k, col):
-    """Band k's free (non-bullseye) block rows in column col, top down."""
-    be = set(BULLSEYES)
-    return [r for r in range(BAND_ROWS * k, BAND_ROWS * k + BAND_ROWS)
-            if (r, col) not in be]
-
-
-def band2_rank(c, k):
-    """Band-2 target rank of band-0 rank k of column c, or None (overflow)."""
-    n0, n2 = len(free_rows(0, c)), len(free_rows(2, PI2[c]))
-    if n0 == n2:
-        return k
-    if n0 > n2:                                   # crossing 10 -> 9 rows
-        if k == SKIP[c]:
-            return None
-        return k - (k > SKIP[c])
-    return k + (k >= SKIP[c])                     # crossing 9 -> 10 rows
-
-
-def placement(n):
-    """n chunks on ONE page (0..204) -> (slot_local, slot_copy): the
-    designed placement of a single-page payload (module docstring; for
-    P = 1 page_placement gives exactly this).  slot_local[s] = page-local chunk
-    or None (white); slot_copy[s] = 0, 1, 2 (the placed copy of that band),
-    3 (a fourth copy) or None."""
-    assert 0 <= n <= CHUNKS_PER_PAGE
+def half_counts() -> dict[str, int]:
+    """Whole data blocks in each half of a page (block rows 0-14 / 15-29,
+    block columns 0-9 / 11-20; column 10 straddles the centre line)."""
     sb = slot_blocks()
-    where = {b: s for s, b in enumerate(sb)}
-    band0 = [s for s, (bi, _) in enumerate(sb) if band_of(bi) == 0]
-    slot_local = [None] * len(sb)
-    slot_copy = [None] * len(sb)
-    for i in range(n):
-        r0, c = sb[band0[i]]
-        k = free_rows(0, c).index(r0)
-        r1 = free_rows(1, PI1[c])[k]
-        m = band2_rank(c, k)
-        b2 = OVERFLOW[c] if m is None else (free_rows(2, PI2[c])[m], PI2[c])
-        for copy, blk in enumerate(((r0, c), (r1, PI1[c]), b2)):
-            s = where[blk]
-            if slot_local[s] is not None:
-                raise AssertionError(f"slot {blk} taken twice")
-            slot_local[s], slot_copy[s] = i, copy
-    left = [s for s in range(len(sb)) if slot_local[s] is None]
-    for s, i in zip(left, range(n)):
-        slot_local[s], slot_copy[s] = i, 3
-    return slot_local, slot_copy
+    return dict(top=sum(bi < 15 for bi, _ in sb), bottom=sum(bi >= 15 for bi, _ in sb),
+                left=sum(bj < 10 for _, bj in sb), right=sum(bj > 10 for _, bj in sb))
 
 
-def page_step(pages):
-    """d: copy k of group g goes to page (g + k d) mod P (three distinct
-    pages for P >= 3, asserted)."""
-    d = max(1, (pages + 1) // 3)
-    assert pages < 3 or len({0, d % pages, 2 * d % pages}) == 3, pages
-    return d
+def n_pages(length: int) -> int:
+    """Two pages always (kept for the callers e2e.py and make_typed.py; build.py, retired 2026-11-06, called it too)."""
+    return PAGES
 
 
-def copy_page(g, k, pages):
-    """The page of copy k (0, 1, 2) of group g."""
-    return (g + k * page_step(pages)) % pages
+def n_blocks_for_length(length_bytes: int) -> int:
+    """The count rule's N for a payload of that many bytes with its top bit
+    set: the most such a payload can need (the exact count is
+    blocks_needed(P))."""
+    return max(1, -(-(8 * length_bytes + GUARD_BITS) // MODULUS_BITS))
 
 
-def band_group(q, k, pages):
-    """The group whose copies k fill band k of page q."""
-    return (q - k * page_step(pages)) % pages
+# v2 has no chunks; this is the block count of the count rule for that
+# length.  Kept only for the retired callers that record 'chunks' (build.py,
+# and format-round/measure/e2e_fr.py beside the format round's
+# gen_variant.py, retired 2026-11-06); it may go.
+n_chunks = n_blocks_for_length
 
 
-def fourth_group(q, pages):
-    """The group whose fourth copies fill page q's leftover slots: (q + s)
-    mod P, s the smallest s >= 1 with s not congruent to -d or -2d mod P
-    (that group has no placed copy on page q); for P <= 3 there is none and
-    it is group q (copy 0 on page q)."""
-    d = page_step(pages)
-    held = {0, -d % pages, -2 * d % pages}
-    for s in range(1, pages):
-        if s not in held:
-            return (q + s) % pages
-    return q
-
-
-def group_size(g, N):
-    """Chunks of group g of a payload of N chunks."""
-    return max(0, min(CHUNKS_PER_PAGE, N - CHUNKS_PER_PAGE * g))
-
-
-_DESIGN_SLOTS = []
-
-
-def design_slots():
-    """(page-local index i, copy k) -> data slot: the designed placement of
-    a full group (placement(204)); a shorter group uses the same slots."""
-    if not _DESIGN_SLOTS:
-        sl, sc = placement(CHUNKS_PER_PAGE)
-        _DESIGN_SLOTS.append({(i, k): s for s, (i, k) in enumerate(zip(sl, sc))
-                              if k in (0, 1, 2)})
-    return _DESIGN_SLOTS[0]
-
-
-def page_placement(q, N):
-    """Page q of a payload of N chunks -> (slot_chunk, slot_copy):
-    slot_chunk[s] = global chunk index or None (white), slot_copy[s] = 0, 1,
-    2 (the placed copy of that band), 3 (a fourth copy) or None.  Band k
-    holds copies k of group band_group(q, k), each at the designed slot of
-    its page-local index; the leftover slots, in block raster order, the
-    fourth copies of group fourth_group(q), indices 0, 1, 2, ..."""
-    pages = max(1, -(-N // CHUNKS_PER_PAGE))
-    assert 0 <= q < pages
-    ds = design_slots()
-    slot_chunk = [None] * (BW * BH - len(BULLSEYES))
-    slot_copy = [None] * len(slot_chunk)
-    for k in range(COPIES):
-        g = band_group(q, k, pages)
-        for i in range(group_size(g, N)):
-            s = ds[i, k]
-            if slot_chunk[s] is not None:
-                raise AssertionError(f"slot {s} taken twice")
-            slot_chunk[s], slot_copy[s] = CHUNKS_PER_PAGE * g + i, k
-    f = fourth_group(q, pages)
-    left = [s for s in range(len(slot_chunk)) if slot_chunk[s] is None]
-    for s, i in zip(left, range(group_size(f, N))):
-        slot_chunk[s], slot_copy[s] = CHUNKS_PER_PAGE * f + i, 3
-    return slot_chunk, slot_copy
-
-
-def block_bytes(index, chunk26, six):
-    """32 block bytes: index (BE16), the chunk, and CRC-32 over the six
-    header bytes (length BE16, data CRC-32 BE32) followed by bytes 0-27, so
-    a block validates only against its own payload's header."""
-    body = index.to_bytes(2, "big") + chunk26
-    return body + crc32(six + body).to_bytes(4, "big")
-
-
-def chunk(data, i):
-    return data[CHUNK_BYTES * i:CHUNK_BYTES * (i + 1)].ljust(CHUNK_BYTES,
-                                                             b"\0")
-
-
-def build_grid(data, p):
+def build_grid(data: bytes, p: int) -> tuple[np.ndarray, dict[str, Any]]:
     """-> (grid uint8 H x W, record dict) for page p of data."""
-    N = n_chunks(len(data))
-    pages = n_pages(len(data))
-    if not 0 <= p < pages:
-        raise SystemExit(f"page {p} out of range: payload {len(data)} B is "
-                         f"{pages} page(s)")
-    first = CHUNKS_PER_PAGE * p
-    n = group_size(p, N)
-    six, check, hbits = header_of(data)
+    if not 0 <= p < PAGES:
+        raise SystemExit(f"page {p} out of range: the format is {PAGES} pages")
+    P, n = gate_payload(data)
     grid = np.zeros((H, W), dtype=np.uint8)
     rr, cc = np.mgrid[0:H, 0:W]
     timing = (rr % 17 == 0) | (cc % 17 == 0)
     grid[timing] = ((rr + cc) % 2)[timing]
-    ring = np.array([[1 if v == "ink" else 0 for v in row] for row in RING],
-                    dtype=np.uint8)
-    for (r, c), b in zip(HEADER_MODULES, hbits):
-        ring[r, c] = b
+    tile = bullseye_tile()
     for bi, bj in BULLSEYES:
-        grid[17 * bi + 1:17 * bi + 17, 17 * bj + 1:17 * bj + 17] = ring
-    slot_chunk, slot_copy = page_placement(p, N)
+        grid[17 * bi + 1:17 * bi + 17, 17 * bj + 1:17 * bj + 17] = tile
     sb = slot_blocks()
-    for s, (bi, bj) in enumerate(sb):
-        g = slot_chunk[s]
-        if g is None:
-            continue                                   # white slot
-        bits = np.unpackbits(np.frombuffer(block_bytes(g, chunk(data, g),
-                                                       six), dtype=np.uint8))
-        grid[17 * bi + 1:17 * bi + 17, 17 * bj + 1:17 * bj + 17] = \
-            bits.reshape(BLOCK, BLOCK)
-    bands = []
-    for k in range(COPIES):
-        g = band_group(p, k, pages)
-        bands.append(dict(band=k, copy=k, group=g,
-                          chunk_first=CHUNKS_PER_PAGE * g,
-                          chunk_count=group_size(g, N)))
-    f = fourth_group(p, pages)
-    rec = dict(page=p, pages=pages, page_step=page_step(pages),
-               chunk_first=first, chunk_count=n,
-               chunk_first_count_are="group p, the group whose copy 0 is on "
-                                     "this page (band 0)",
-               band_groups=bands, fourth_group=f,
-               chunks_on_page=len({c for c in slot_chunk if c is not None}),
-               slot_block=[list(b) for b in sb], slot_chunk=slot_chunk,
-               slot_copy=slot_copy,
-               fourth_copies=sum(1 for c in slot_copy if c == 3),
-               white_slots=sum(1 for c in slot_chunk if c is None),
-               placement=dict(DESIGN_RECORD),
-               header=dict(bytes_hex=six.hex(), length=len(data),
-                           crc32=crc32(data), check20=check,
-                           bits="".join(map(str, hbits[:68])),
-                           white_tail_modules=len(HEADER_MODULES) - 68,
-                           modules_block_local_rc=[list(m) for m in
-                                                   HEADER_MODULES]))
+    offs = page_offsets(p)
+    for (bi, bj), c in zip(sb, offs):
+        bits = np.unpackbits(np.frombuffer(block_bytes(P, c), dtype=np.uint8))
+        grid[17 * bi + 1:17 * bi + 17, 17 * bj + 1:17 * bj + 17] = bits.reshape(BLOCK, BLOCK)
+    allo = all_offsets()
+    nf, zw, ow = structured_windows(P)
+    rec = dict(page=p, pages=PAGES,
+               slot_order="raster: slot s of page q carries offset number 615 q + s",
+               slot_block=[list(b) for b in sb],
+               slot_offset=offs,
+               slot_offset_index=[SLOTS_PER_PAGE * p + s for s in range(len(sb))],
+               white_slots=0, blocks_on_page=len(sb), blocks_all_pages=OFFSETS_USED,
+               payload_bits=P.bit_length(),
+               blocks_needed=n, blocks_needed_formula=nf,
+               half_sheet_blocks=half_counts(),
+               block=dict(layout="offset c BE16 | P mod (2^208 - c) BE 26 B | check BE32",
+                          prime=PRIME, check="the 32 bytes as one big-endian integer = 0 mod prime",
+                          modulus_bits=MODULUS_BITS),
+               offsets=dict(rule="c in [1, 65536) with 2^208 - c free of primes below 65536, "
+                                 "increasing; the first 1,230 used, page 1 the first 615",
+                            exist=len(allo), used=OFFSETS_USED, first=allo[0],
+                            last_used=allo[OFFSETS_USED - 1], page_first=offs[0],
+                            page_last=offs[-1]),
+               guard=dict(bits=GUARD_BITS, rule="N = ceil((bits(P) + 128) / 208)"),
+               gates=dict(max_blocks=MAX_BLOCKS, max_payload_bits=MAX_PAYLOAD_BITS,
+                          max_payload_bytes=MAX_PAYLOAD_BYTES,
+                          structured_zero_bits=GUARD_BITS,
+                          structured_one_bits=ONES_GUARD_BITS,
+                          zeros_window_hex=f"{zw:032x}" if zw >= 0 else None,
+                          ones_window_hex=f"{ow:026x}" if ow >= 0 else None),
+               bullseye_edge="all 79 edge modules (q >= 57) white; no header")
     return grid, rec
 
 
-_OVERLAY = {}
-
-
-def overlay_stats(N, module_dots=MODULE_DOTS):
-    """placement_stats over the OVERLAY of all P pages of a payload of N
-    chunks (every page's slots, each chunk's three placed copies and its
-    fourth at their block positions): the guarantees for damage at the same
-    place on every sheet.  For P = 1, the page's own stats."""
-    key = (N, module_dots)
-    if key not in _OVERLAY:
-        pages = max(1, -(-N // CHUNKS_PER_PAGE))
-        sb = [list(b) for b in slot_blocks()]
-        ov = dict(module_dots=module_dots, slot_block=[], slot_chunk=[],
-                  slot_copy=[])
-        for q in range(pages):
-            sc, sk = page_placement(q, N)
-            ov["slot_block"] += sb
-            ov["slot_chunk"] += sc
-            ov["slot_copy"] += sk
-        _OVERLAY[key] = dict(placement_stats.stats(ov),
-                             over="the overlay of all %d page(s)" % pages)
-    return dict(_OVERLAY[key])
-
-
-def bullseye_record(g):
+def bullseye_record(g: dict[str, Any]) -> list[dict[str, Any]]:
     md, x0, y0 = g["module_dots"], g["x0_dots"], g["y0_dots"]
     out = []
     for k, (bi, bj) in enumerate(BULLSEYES):
         c, r = 17 * bj + 9, 17 * bi + 9
         out.append(dict(index=k, block=[bi, bj], centre_col=c, centre_row=r,
-                        centre_dots_xy=[x0 + md * c + md / 2,
-                                        y0 + md * r + md / 2]))
+                        centre_dots_xy=[x0 + md * c + md / 2, y0 + md * r + md / 2]))
     return out
 
 
-# ---- output ----------------------------------------------------------------
-def render(grid, g):
+# ---- output ------------------------------------------------------------------------
+def render(grid: np.ndarray, g: dict[str, Any]) -> np.ndarray:
     md = g["module_dots"]
     page = np.zeros((g["page_h_dots"], g["page_w_dots"]), dtype=np.uint8)
     big = np.kron(grid, np.ones((md, md), dtype=np.uint8))
@@ -576,24 +431,23 @@ def render(grid, g):
     return page
 
 
-def write_pbm(path, page):
+def write_pbm(path: str, page: np.ndarray) -> None:
     h, w = page.shape
     with open(path, "wb") as f:
         f.write(b"P4\n%d %d\n" % (w, h))
         f.write(np.packbits(page, axis=1).tobytes())
 
 
-def write_png(path, page):
-    Image.fromarray(((1 - page) * 255).astype(np.uint8)).convert("1").save(
-        path, dpi=(DPI, DPI))
+def write_png(path: str, page: np.ndarray) -> None:
+    Image.fromarray(((1 - page) * 255).astype(np.uint8)).convert("1").save(path, dpi=(DPI, DPI))
 
 
-def sha256_file(path):
+def sha256_file(path: str) -> str:
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def write_page(data, p, out, module_dots=MODULE_DOTS):
+def write_page(data: bytes, p: int, out: str, module_dots: int = MODULE_DOTS) -> dict[str, Any]:
     g = geometry(module_dots)
     grid, rec = build_grid(data, p)
     page = render(grid, g)
@@ -605,34 +459,21 @@ def write_page(data, p, out, module_dots=MODULE_DOTS):
     side = dict(format=FORMAT, spec=SPEC, **g, ink=1,
                 data_len=len(data), data_crc32=crc32(data),
                 data_sha256=hashlib.sha256(data).hexdigest(),
-                data_chunks=n_chunks(len(data)),
                 bullseyes=bullseye_record(g), **rec)
-    side["placement"]["stats"] = overlay_stats(n_chunks(len(data)),
-                                                g["module_dots"])
-    side["files"] = {ext: sha256_file(out + ext)
-                     for ext in (".grid.txt", ".pbm", ".png")}
+    side["files"] = {ext: sha256_file(out + ext) for ext in (".grid.txt", ".pbm", ".png")}
     with open(out + ".json", "w") as f:
         json.dump(side, f, indent=1)
-    st = side["placement"]["stats"]
-    bands = "; ".join(
-        f"band {b['band']}: group {b['group']} "
-        f"({b['chunk_first']}..{b['chunk_first'] + b['chunk_count'] - 1})"
-        for b in rec["band_groups"])
-    print(f"{out}: page {p + 1} of {rec['pages']} (d = {rec['page_step']}),"
-          f" {bands}; fourth copies {rec['fourth_copies']} of group "
-          f"{rec['fourth_group']}, white slots {rec['white_slots']}; data "
-          f"{len(data)} B crc 0x{crc32(data):08x}")
-    if st.get("chunks"):
-        print(f"  placement (designed, overlay of all pages): strip min {st['min_strip_mm']} / p5 "
-              f"{st['p5_strip_mm']} / median {st['median_strip_mm']} mm; "
-              f"min column spread {st['min_column_spread']}; min r2 - r0 "
-              f"{st['min_vertical_0_2']}; min blot {st['min_blot_mm']} mm")
+    print(f"{out}: page {p + 1} of {PAGES}, offsets {rec['slot_offset'][0]}.."
+          f"{rec['slot_offset'][-1]} (numbers {rec['slot_offset_index'][0]}.."
+          f"{rec['slot_offset_index'][-1]}), 615 blocks; payload {len(data)} B, "
+          f"{rec['payload_bits']} bits, {rec['blocks_needed']} blocks needed "
+          f"(formula {rec['blocks_needed_formula']}); crc 0x{crc32(data):08x}")
     for ext, h in side["files"].items():
         print(f"  {ext:10s} {h}")
     return side
 
 
-def read_payload(a):
+def read_payload(a: argparse.Namespace) -> bytes:
     with open(a.payload, "rb") as f:
         data = f.read()[a.offset:]
     if a.length is not None:
@@ -640,36 +481,34 @@ def read_payload(a):
     return data
 
 
-def cmd_capacity(_a):
+def cmd_capacity(_a: argparse.Namespace) -> None:
     g = geometry()
+    hc = half_counts()
     print(f"grid {g['W']}x{g['H']} modules ({g['BW']}x{g['BH']} blocks) at "
           f"{g['module_dots']} dots = {g['W'] * g['module_dots'] / MM:.1f} x "
           f"{g['H'] * g['module_dots'] / MM:.1f} mm, origin "
           f"({g['x0_dots']}, {g['y0_dots']}) dots")
-    print(f"blocks {BW * BH}: bullseyes {len(BULLSEYES)}, data slots "
-          f"{g['S']}; band slots {g['band_slots']}")
-    print(f"chunks/page {g['capacity_chunks']} x {COPIES} copies; "
-          f"bytes/page {g['capacity_bytes']}; fourth copies on a full page "
-          f"{g['S'] - COPIES * g['capacity_chunks']}")
-    print(f"max payload {MAX_LENGTH} B = {n_chunks(MAX_LENGTH)} chunks = "
-          f"{n_pages(MAX_LENGTH)} pages")
+    print(f"blocks {BW * BH}: bullseyes {len(BULLSEYES)}, data slots {g['S']} per page, "
+          f"{PAGES} pages, {OFFSETS_USED} blocks; offsets {len(all_offsets())} exist, "
+          f"the {OFFSETS_USED}th {offsets()[-1]}")
+    print(f"half a page holds top {hc['top']}, bottom {hc['bottom']}, left {hc['left']}, "
+          f"right {hc['right']} whole blocks")
+    print(f"max payload {MAX_PAYLOAD_BITS} bits = {MAX_PAYLOAD_BYTES} B "
+          f"({MAX_BLOCKS} blocks, the count gate)")
 
 
-def cmd_page(a):
+def cmd_page(a: argparse.Namespace) -> None:
+    write_page(read_payload(a), a.page, a.outprefix, a.module_dots)
+
+
+def cmd_pages(a: argparse.Namespace) -> None:
     data = read_payload(a)
-    write_page(data, a.page, a.outprefix, a.module_dots)
-    if n_pages(len(data)) > 1:
-        print(f"note: the payload spans {n_pages(len(data))} pages; "
-              "use 'pages' or --page P for the others")
-
-
-def cmd_pages(a):
-    data = read_payload(a)
-    for p in range(n_pages(len(data))):
+    gate_payload(data)                 # nothing written when refused
+    for p in range(PAGES):
         write_page(data, p, f"{a.outprefix}_p{p}", a.module_dots)
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -681,7 +520,6 @@ def main(argv=None):
         if name == "page":
             q.add_argument("--page", type=int, default=0)
         q.add_argument("--module-dots", type=int, default=MODULE_DOTS)
-        q.add_argument("--copies", type=int, default=COPIES, choices=(3,))
         q.add_argument("--offset", type=int, default=0)
         q.add_argument("--length", type=int)
         q.set_defaults(fn=fn)

@@ -17,88 +17,27 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from holo.receiver.data import Placement
-from holo.receiver.lib import geometry as lib_geometry
-
+from holo.receiver.plugins import calibrate
 from holo.receiver.plugins import color_region_anchor as anchor
 
 from analyzer import frame, sample
 from analyzer.inputs import finest_covering, page_tile_coverage
-from analyzer.types import Lane, TileFootprint
+from analyzer.types import Lane
 
 from ._analyzer_fixtures import needs_sim, sim_run
+from ._shared_worlds import (CELL_DOTS, EDGE_X, EDGE_Y, ORIGIN_X, PITCH_PX,
+                             RASTER, checker_footprint, checker_lane,
+                             checker_pattern, checker_placement,
+                             crop_counter, same_blind)
 
 # --- the synthetic page ---------------------------------------------------
-PITCH_PX = 8.0
-CELL_DOTS = 2
-ORIGIN_Y, ORIGIN_X = 10.0, 12.0
-WINDOW_CELLS = 96
-RASTER = 900
-
-
-def _pattern(cy: np.ndarray, cx: np.ndarray) -> np.ndarray:
-    """(N, 3) of 0 (ink) / 1 (paper), one distinct pattern per channel."""
-    return np.stack((((cy + cx) % 2 != 0),
-                     (cy % 2 != 0),
-                     (cx % 3 != 0)), axis=1).astype(np.uint8)
-
-
-def _raster() -> tuple[np.ndarray, ...]:
-    planes = [np.full((RASTER, RASTER), 255, np.uint8) for _ in range(3)]
-    cy, cx = np.meshgrid(np.arange(WINDOW_CELLS), np.arange(WINDOW_CELLS),
-                         indexing="ij")
-    values = _pattern(cy.ravel(), cx.ravel()).reshape(
-        WINDOW_CELLS, WINDOW_CELLS, 3)
-    for iy in range(WINDOW_CELLS):
-        y0 = int(ORIGIN_Y + PITCH_PX * iy)
-        for ix in range(WINDOW_CELLS):
-            x0 = int(ORIGIN_X + PITCH_PX * ix)
-            for channel in range(3):
-                planes[channel][y0:y0 + 8, x0:x0 + 8] = (
-                    255 if values[iy, ix, channel] else 0)
-    return tuple(planes)
-
-
-def _placement(quality: float = 0.10, region_index: int = 0,
-               origin: tuple[int, int] = (0, 0),
-               extent: tuple[int, int, int, int] = (0, 0, WINDOW_CELLS,
-                                                    WINDOW_CELLS),
-               frame_level: Fraction = Fraction(1)) -> Placement:
-    height, width = extent[2] - extent[0], extent[3] - extent[1]
-    cy, cx = np.meshgrid(np.arange(height), np.arange(width),
-                         indexing="ij")
-    local = np.stack((cy.ravel(), cx.ravel()), axis=1).astype(np.int64)
-    return Placement(
-        window_id=("cap0", 0, region_index, extent), capture_id="cap0",
-        level_index=0, region_index=region_index, patch_ordinal=0, page=0,
-        rot_k=0, page_origin_yx=origin,
-        native_affine=lib_geometry.compose_to_native(
-            (PITCH_PX, 0.0, ORIGIN_Y, 0.0, PITCH_PX, ORIGIN_X), frame_level),
-        pitch_px=float(frame_level) * PITCH_PX, route="place",
-        local_cells_yx=local,
-        quality=quality)
-
-
-def _lane(*placements: Placement, frame_level: Fraction = Fraction(1),
-          ) -> Lane:
-    return Lane(capture_id="cap0", ordinal=0, level_index=0, dpi=1200.0,
-                ppc=Fraction(8), frame=frame_level,
-                pitch_px_native=float(frame_level) * PITCH_PX,
-                pitch_px_level=PITCH_PX,
-                rasters=_raster(), placements=tuple(placements))
-
-
-def _footprint(halo: int = 8) -> TileFootprint:
-    cells_y = cells_x = 128
-    ys = np.arange(0, 64 + halo, dtype=np.int64)
-    xs = np.arange(0, 64 + halo, dtype=np.int64)
-    gy, gx = np.meshgrid(ys, xs, indexing="ij")
-    cells = np.stack((gy.ravel(), gx.ravel()), axis=1)
-    in_tile = (cells[:, 0] < 64) & (cells[:, 1] < 64)
-    return TileFootprint(page=0, ty=0, tx=0, halo_cells=halo,
-                         page_cells_yx=cells, in_tile=in_tile,
-                         cargo=np.ones(cells.shape[0], np.bool_),
-                         page_shape_cells_yx=(cells_y, cells_x))
+# The checkerboard page lives in `_shared_worlds` (2026-11-24), because
+# test_analyzer_arms.py reads it too.  The three page helpers keep their
+# names here: the review probe docs/reviews/page-field-analyzer-2026-09-13/
+# probes/sampling.py imports them from this module.
+_footprint = checker_footprint
+_lane = checker_lane
+_placement = checker_placement
 
 
 # ------------------------------------------------------------- synthetic
@@ -116,8 +55,8 @@ def test_points_and_level_pitch_follow_the_placement(frame_level):
     assert lfp.observed.all()
     assert (lfp.owner_index == 0).all()
     cells = fp.page_cells_yx
-    expect_y = PITCH_PX * (cells[:, 0] + 0.5) + ORIGIN_Y
-    expect_x = PITCH_PX * (cells[:, 1] + 0.5) + ORIGIN_X
+    expect_y = PITCH_PX * (cells[:, 0] + 0.5) + EDGE_Y
+    expect_x = PITCH_PX * (cells[:, 1] + 0.5) + EDGE_X
     assert np.allclose(lfp.points_yx[:, 0], expect_y)
     assert np.allclose(lfp.points_yx[:, 1], expect_x)
     assert sample.placement_pitch_px_level(
@@ -133,7 +72,7 @@ def test_read_rgb_recovers_the_checkerboard_per_channel():
                               cell_dots=CELL_DOTS)
     read = sample.read_rgb(crops, lfp)
     assert read.refusal is None
-    expect = _pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1])
+    expect = checker_pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1])
     assert np.allclose(read.values_rgb, expect.astype(np.float64),
                        atol=1e-6)
     assert crops.divisor == 255.0
@@ -150,12 +89,12 @@ def test_an_offset_in_dots_moves_the_read_by_the_expected_cells():
                               cell_dots=CELL_DOTS)
     read = sample.read_rgb(crops, lfp, offset_dots_xy=(CELL_DOTS, 0.0))
     assert read.refusal is None
-    expect = _pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1] + 1)
+    expect = checker_pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1] + 1)
     assert np.allclose(read.values_rgb, expect.astype(np.float64),
                        atol=1e-6)
     # and one cell of y offset likewise
     read_y = sample.read_rgb(crops, lfp, offset_dots_xy=(0.0, CELL_DOTS))
-    expect_y = _pattern(fp.page_cells_yx[:, 0] + 1, fp.page_cells_yx[:, 1])
+    expect_y = checker_pattern(fp.page_cells_yx[:, 0] + 1, fp.page_cells_yx[:, 1])
     assert np.allclose(read_y.values_rgb, expect_y.astype(np.float64),
                        atol=1e-6)
 
@@ -188,8 +127,12 @@ def test_read_headroom_px_says_how_far_the_read_sat_from_the_refusal():
                               cell_dots=CELL_DOTS)
 
     def margin(points):
-        local = np.asarray(points, np.float64)[lfp.observed] - np.asarray(
-            (crops.y0, crops.x0), np.float64)
+        # the read's own comparison is on the points' lookup coordinates
+        # in the crop (RE-DERIVED 2026-11-14 with the aperture's centre)
+        lookup = sample.lookup_yx(
+            np.asarray(points, np.float64)[lfp.observed],
+            crops.pitch_px_level, crops.aperture_cells, crops.aperture_kind)
+        local = lookup - np.asarray((crops.y0, crops.x0), np.float64)
         height, width = crops.shape_yx
         return min(local[:, 0].min(), local[:, 1].min(),
                    float(height - 1) - local[:, 0].max(),
@@ -211,23 +154,130 @@ def test_read_headroom_px_says_how_far_the_read_sat_from_the_refusal():
     assert sample.read_headroom_px(crops, lfp, refused) is None
 
 
+#: A ramp `a*y + b*x + c` on all three planes: a box read of a ramp is
+#: the ramp at the box's centre, so a read at the wrong half pixel is off
+#: by (a + b)/2 over the divisor, about 1.2e-3 against this tolerance.
+RAMP_A, RAMP_B, RAMP_C = 0.37, 0.23, 11.0
+RAMP_TOL = 1e-5
+#: Box widths 1 to 8 px at PITCH_PX = 8: `aperture_cells = w / 8`.
+BOX_WIDTHS_PX = (1, 2, 3, 4, 5, 6, 7, 8)
+
+
+def _ramp_lane() -> Lane:
+    yy, xx = np.indices((RASTER, RASTER), dtype=np.float64)
+    plane = (RAMP_A * yy + RAMP_B * xx + RAMP_C).astype(np.float32)
+    return dc_replace(_lane(_placement()),
+                      rasters=(plane, plane.copy(), plane.copy()))
+
+
+def _ramp_at(points: np.ndarray, divisor: float) -> np.ndarray:
+    points = np.asarray(points, np.float64)
+    return (RAMP_A * points[:, 0] + RAMP_B * points[:, 1] + RAMP_C) / divisor
+
+
+@pytest.mark.parametrize("width", BOX_WIDTHS_PX)
+def test_a_box_read_returns_the_ramp_at_the_sample_point(width):
+    """The aperture's centre (2026-11-14): `read_rgb` through a box of any
+    width, and `refiltered_values` re-reading a crop through one, return
+    a ramp at the read's own sample points, `Read.points_yx`.  Before
+    the fix an even box read the ramp half a pixel early."""
+    lane = _ramp_lane()
+    lfp = sample.lane_footprint(lane, _footprint())
+    cells = width / PITCH_PX
+    crops = sample.open_crops(lane, lfp, bound_dots=CELL_DOTS,
+                              cell_dots=CELL_DOTS, aperture_cells=cells)
+    assert crops.divisor == 255.0
+    read = sample.read_rgb(crops, lfp)
+    assert read.refusal is None
+    want = _ramp_at(read.points_yx, crops.divisor)
+    for channel in range(3):
+        assert np.abs(read.values_rgb[:, channel] - want).max() < RAMP_TOL
+
+    kept = sample.open_crops(lane, lfp, bound_dots=CELL_DOTS,
+                             cell_dots=CELL_DOTS, keep_raw=True)
+    base = sample.read_rgb(kept, lfp)
+    again = sample.refiltered_values(kept, lfp, base, aperture_cells=cells)
+    for channel in range(3):
+        assert np.abs(again[:, channel] - want).max() < RAMP_TOL
+
+
 def test_affine_override_replaces_the_pose_for_the_read():
     lane = _lane(_placement())
     fp = _footprint()
     lfp = sample.lane_footprint(lane, fp)
     crops = sample.open_crops(lane, lfp, bound_dots=2 * CELL_DOTS,
                               cell_dots=CELL_DOTS)
-    shifted = (PITCH_PX, 0.0, ORIGIN_Y, 0.0, PITCH_PX,
-               ORIGIN_X + PITCH_PX)
+    shifted = (PITCH_PX, 0.0, EDGE_Y, 0.0, PITCH_PX,
+               EDGE_X + PITCH_PX)
     read = sample.read_rgb(crops, lfp, affine_override=shifted)
     assert read.refusal is None
     assert read.affine_terms == shifted
-    expect = _pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1] + 1)
+    expect = checker_pattern(fp.page_cells_yx[:, 0], fp.page_cells_yx[:, 1] + 1)
     assert np.allclose(read.values_rgb, expect.astype(np.float64),
                        atol=1e-6)
     # a mapping form addresses one owner
     read_map = sample.read_rgb(crops, lfp, affine_override={0: shifted})
     assert np.allclose(read_map.values_rgb, read.values_rgb, atol=0)
+
+
+@pytest.mark.parametrize("frame", [Fraction(1), Fraction(2)], ids=["level-1", "level-2"])
+def test_an_override_reads_through_the_placement_s_own_terms(frame):
+    """The override arm reads the placement's points with its slices
+    (STEP-TERMS-PLAN F4: the placement with the override, composed up to
+    native px, as its affine, read at the lane's level,
+    `calibrate.placement_points_yx`): an override equal to the placement's
+    own terms reads where the plain read does, on a placement whose print
+    slice (one 1-dot line at local column 20, k = CELL_DOTS) and scan joint
+    (3 native px at level x 332; a placement's joints are native px, which
+    `pose_for` takes to the reader's level, SAWTOOTH-SPLIT-2026-11-26
+    section 4) move its points, at a lane of the native level and at one
+    of half its resolution."""
+    nothing = (np.zeros(0, np.int16), np.zeros(0, np.int8), np.zeros(0, np.int8))
+    line = (np.array([20], np.int16), np.array([1], np.int8),
+            np.array([1], np.int8))
+    native_x = float(frame) * (ORIGIN_X + PITCH_PX * 40 + 0.5) - 0.5
+    joint = (np.array([native_x]), np.array([3.0 * float(frame)]))
+    placement = dc_replace(_placement(frame_level=frame),
+                           print_steps=(nothing, line, CELL_DOTS),
+                           scan_joints=((np.zeros(0), np.zeros(0)), joint))
+    lane = _lane(placement, frame_level=frame)
+    fp = _footprint()
+    lfp = sample.lane_footprint(lane, fp)
+    crops = sample.open_crops(lane, lfp, bound_dots=2 * CELL_DOTS,
+                              cell_dots=CELL_DOTS)
+    terms = sample._terms_for(crops, 0, None)
+    plain = sample.read_rgb(crops, lfp)
+    override = sample.read_rgb(crops, lfp, affine_override=terms)
+    assert plain.refusal is None and override.refusal is None
+    # the stimulus: the terms move the points by more than half a pixel
+    bare = calibrate.scan_points_yx(terms, 1, fp.page_cells_yx)
+    assert np.abs(bare - plain.points_yx).max() > 0.5
+    assert np.abs(override.points_yx - plain.points_yx).max() <= 1e-9
+    assert np.array_equal(override.values_rgb, plain.values_rgb)
+
+
+@pytest.mark.parametrize("frame", [Fraction(1), Fraction(2), Fraction(3, 2)],
+                         ids=["level-1", "level-2", "level-3/2"])
+def test_an_override_on_a_placement_with_no_slice_reads_as_the_lane_s_affine(frame):
+    """A placement with no slice (every placement of a run with no
+    sawtooth file) reads an override as the lane's affine at scale 1
+    (`calibrate.scan_points_yx(terms, 1, cells)`), to the byte, at the
+    native level and at coarser ones; at 3/2 a round trip of this
+    override through native px moves the last bit (1.1e-13 px)."""
+    lane = _lane(_placement(frame_level=frame), frame_level=frame)
+    fp = _footprint()
+    lfp = sample.lane_footprint(lane, fp)
+    crops = sample.open_crops(lane, lfp, bound_dots=2 * CELL_DOTS,
+                              cell_dots=CELL_DOTS)
+    shifted = (PITCH_PX * 1.01, 0.013, EDGE_Y + 0.1,
+               -0.007, PITCH_PX * 0.99, EDGE_X + PITCH_PX + 0.3)
+    read = sample.read_rgb(crops, lfp, affine_override=shifted)
+    assert read.refusal is None
+    want = calibrate.scan_points_yx(shifted, 1, fp.page_cells_yx)
+    observed = np.asarray(lfp.observed, bool)
+    assert observed.any()
+    got = np.ascontiguousarray(np.asarray(read.points_yx)[observed])
+    assert got.tobytes() == np.ascontiguousarray(want[observed]).tobytes()
 
 
 def test_ownership_is_frozen_by_quality_then_extent_and_is_repeatable():
@@ -257,19 +307,6 @@ def test_a_lane_that_does_not_touch_the_footprint_returns_none():
 
 # ------------------------------------------------------------ crop memo
 
-def _crop_counter(monkeypatch) -> list[int]:
-    """Count the cuts that really happen: one `native_crop` per crop."""
-    calls = [0]
-    real = anchor.native_crop
-
-    def counting(*args, **kwargs):
-        calls[0] += 1
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(anchor, "native_crop", counting)
-    return calls
-
-
 #: The crop memo's whole key, at the values `open_crops` defaults to.
 _BASE_CUT = dict(bound_dots=2.5, cell_dots=CELL_DOTS, keep_raw=False,
                  aperture_cells=anchor.APERTURE_CELLS, aperture_kind="box")
@@ -278,7 +315,7 @@ _BASE_CUT = dict(bound_dots=2.5, cell_dots=CELL_DOTS, keep_raw=False,
 def test_the_crop_memo_hands_back_the_same_object_and_cuts_once(monkeypatch):
     lane = _lane(_placement())
     lfp = sample.lane_footprint(lane, _footprint())
-    calls = _crop_counter(monkeypatch)
+    calls = crop_counter(monkeypatch)
     memo: dict = {}
     first = sample.open_crops(lane, lfp, memo=memo, **_BASE_CUT)
     second = sample.open_crops(lane, lfp, memo=memo, **_BASE_CUT)
@@ -304,7 +341,7 @@ def test_the_crop_memo_key_separates_every_argument_the_cut_reads(
     """
     lane = _lane(_placement())
     lfp = sample.lane_footprint(lane, _footprint())
-    calls = _crop_counter(monkeypatch)
+    calls = crop_counter(monkeypatch)
     memo: dict = {}
     first = sample.open_crops(lane, lfp, memo=memo, **_BASE_CUT)
     other = sample.open_crops(lane, lfp, memo=memo,
@@ -319,7 +356,7 @@ def test_the_crop_memo_key_separates_the_footprint_and_the_lane(monkeypatch):
     lfp = sample.lane_footprint(lane, _footprint(halo=8))
     wider = sample.lane_footprint(lane, _footprint(halo=12))
     theirs = sample.lane_footprint(other_lane, _footprint(halo=8))
-    calls = _crop_counter(monkeypatch)
+    calls = crop_counter(monkeypatch)
     memo: dict = {}
     mine = sample.open_crops(lane, lfp, memo=memo, **_BASE_CUT)
     assert sample.open_crops(lane, wider, memo=memo, **_BASE_CUT) is not mine
@@ -339,7 +376,7 @@ def test_the_lane_memo_holds_one_lane_and_drops_the_one_before(monkeypatch):
     other = dc_replace(lane, capture_id="cap1")
     lfp = sample.lane_footprint(lane, _footprint())
     theirs = sample.lane_footprint(other, _footprint())
-    calls = _crop_counter(monkeypatch)
+    calls = crop_counter(monkeypatch)
     memo = sample.LaneCropMemo()
     mine = sample.open_crops(lane, lfp, memo=memo.for_lane(lane.lane_id),
                              **_BASE_CUT)
@@ -418,6 +455,10 @@ def test_the_crop_memo_moves_no_arm_and_cuts_one_crop_per_cut(monkeypatch):
     open crops of their own through process-lifetime memos, which would
     make the first battery of a process cost more than the second
     whatever this memo does.
+
+    The wiring through `evidence_for` alone is held at every commit by
+    test_analyzer_pure.py's fast twin on the synthetic page (2026-11-24);
+    this id holds the six-arm battery's two cut keys on a decoded run.
     """
     from analyzer import arms as arms_mod
 
@@ -430,7 +471,7 @@ def test_the_crop_memo_moves_no_arm_and_cuts_one_crop_per_cut(monkeypatch):
                "subtract+offset", "patch+committed", "patch+offset")
     knobs = {"seed": 20260913, "ctx_mode": "none",
              "mix_scope_ladder": ("footprint",)}
-    calls = _crop_counter(monkeypatch)
+    calls = crop_counter(monkeypatch)
 
     def battery_rows(memo):
         calls[0] = 0
@@ -456,26 +497,7 @@ def test_the_crop_memo_moves_no_arm_and_cuts_one_crop_per_cut(monkeypatch):
         assert one.blind.get("refusal") is None, one.blind["refusal"]
         assert np.array_equal(one.llr_sequential, two.llr_sequential), arm
         assert np.array_equal(one.observed, two.observed), arm
-        assert _same_blind(dict(one.blind), dict(two.blind)), arm
-
-
-def _same_blind(one: dict, two: dict) -> bool:
-    """Blind rows equal field for field, arrays compared as arrays."""
-    if one.keys() != two.keys():
-        return False
-    return all(_same_value(one[name], two[name]) for name in one)
-
-
-def _same_value(one, two) -> bool:
-    if isinstance(one, np.ndarray) or isinstance(two, np.ndarray):
-        return np.array_equal(np.asarray(one), np.asarray(two))
-    if isinstance(one, dict) and isinstance(two, dict):
-        return _same_blind(one, two)
-    if isinstance(one, (list, tuple)) and isinstance(two, (list, tuple)):
-        return (len(one) == len(two)
-                and all(_same_value(a, b) for a, b in zip(one, two)))
-    return bool(one == two)
-
+        assert same_blind(dict(one.blind), dict(two.blind)), arm
 
 
 @needs_sim
@@ -537,8 +559,11 @@ def test_ink_reads_darker_than_paper_at_the_committed_pose():
         known = kf.known[:, plane] & lfp.observed
         ink = known & (kf.bits[:, plane] == 1)
         paper = known & (kf.bits[:, plane] == 0)
-        if int(ink.sum()) < 50 or int(paper.sum()) < 50:
-            pytest.skip(f"{stream_id}: too few labels to compare")
+        # an assertion, not a skip (2026-11-24): the sim is deterministic,
+        # so too few labels here is a regression, not an absent stimulus
+        assert int(ink.sum()) >= 50 and int(paper.sum()) >= 50, (
+            f"{stream_id}: too few labels to compare "
+            f"(ink {int(ink.sum())}, paper {int(paper.sum())})")
         mean_ink = float(np.nanmean(read.values_rgb[ink, plane]))
         mean_paper = float(np.nanmean(read.values_rgb[paper, plane]))
         print(f"\n{stream_id} plane {plane}: ink {mean_ink:.4f} < "

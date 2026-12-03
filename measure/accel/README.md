@@ -4,7 +4,7 @@ Two questions, asked separately, answered with numbers only. Nothing in
 this directory is imported by holo3; nothing here proposes adopting
 anything.
 
-Host for every number below: Apple M1 Max (8 performance + 2 efficiency
+Host for every number below: Machine 1 (8 performance + 2 efficiency
 cores, 32-core GPU, 64 GB), macOS 26.5.2.
 
 ## Reproducing
@@ -91,7 +91,7 @@ linear-algebra extension module in both packages resolving against
 `/System/Library/Frameworks/Accelerate.framework`, nothing else. Single
 -threaded (`VECLIB_MAXIMUM_THREADS=1`) GEMM runs at **290 GFLOP/s FP64**
 and **1110 GFLOP/s FP32** at n=512 — 5.6x and 10.8x the arithmetic
-ceiling of one Firestorm core's NEON pipes. The matrix coprocessor is
+ceiling of one performance core's NEON pipes. The matrix coprocessor is
 engaged.
 
 It buys the receiver nothing, because nothing the receiver does is

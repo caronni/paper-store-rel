@@ -40,9 +40,8 @@ import pytest
 from holo.receiver.format import identity
 from holo.receiver.lib import evidence, field_gauge, plane_field
 from holo.receiver.plugins import words
-from holo.receiver.tests import test_h3_plane_fields as fx
-from holo.receiver.tests.test_h3_field_evidence import rows
-from holo.receiver.tests.test_h3_field_lifecycle import prior
+from holo.receiver.tests import _h3_field_support as fx
+from holo.receiver.tests._h3_field_support import prior, rows
 
 #: the review's own numbers (F1), in printed dots along page x
 TRUTH_DOTS = (0.6, -0.6, 1.5)

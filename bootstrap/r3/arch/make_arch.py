@@ -32,7 +32,7 @@ DOC_PARAGRAPH = '''\
 The archive (section 10): if a complete volume's payload starts with
 b'R3A1', it is an archive container -- the payload.bin is written as
 always, then the archive is decoded (a context-mixing decoder, linear in
-its length: about 13 minutes for 9.5 MB on the M1 Max, 1.4 GB of memory),
+its length: about 13 minutes for 9.5 MB on machine 1, 1.4 GB of memory),
 checked by its CRC-32 and unpacked into the current directory: each file
 of the tree to ONE flat name, its path with '%' -> '%25' and '/' -> '%2F'
 (so `name.replace('%2F', '/').replace('%25', '%')` gives the path back),

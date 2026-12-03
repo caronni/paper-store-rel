@@ -58,7 +58,7 @@ through the unchanged codec gate.  The two-channel K view of design
 from __future__ import annotations
 
 import time
-from typing import Sequence
+from typing import Mapping, Sequence
 
 import numpy as np
 
@@ -71,14 +71,17 @@ LabelRows = tuple[tuple[object, int, ColorEvidenceRow], ...]
 
 
 def label_rows(row: FormatRow, geometry: SiteGeometry,
-               plans: Sequence[plane_k.LanePlan], certificates: dict,
+               plans: Sequence[plane_k.LanePlan], certificates: Mapping,
                toners: Sequence[int]) -> LabelRows:
     """One lane's label read: every toner's isolated presence, summed.
 
     `plans` is the lane once per toner, each carrying that toner's
     field.  The sum is in units of one ink layer, negated into
     `window_scores` units as a grey read is (`plane_k.isolated_scores`).
+    The lane's windows are mapped once for all its toners
+    (`plane_k.mapped_lane`, 2026-11-27).
     """
+    plans = plane_k.mapped_lane(plans)
     planes = tuple(raster.open() for raster in plans[0].planes)
     cell_dots = color_region.cell_dots_of(row)
     memo: dict = {}
@@ -123,7 +126,7 @@ def label_rows(row: FormatRow, geometry: SiteGeometry,
 
 def label_job(row: FormatRow, geometry: SiteGeometry,
               lanes: Sequence[Sequence[plane_k.LanePlan]],
-              certificates: dict, page: int, ty: int, tx: int,
+              certificates: Mapping, page: int, ty: int, tx: int,
               stream_id: str, toners: Sequence[int],
               generations: local_ctx.Generations | None = None,
               ) -> JobResult:

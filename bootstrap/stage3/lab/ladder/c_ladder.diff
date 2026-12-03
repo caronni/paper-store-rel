@@ -1,0 +1,126 @@
+--- bootstrap/stage3/c_readable.py
++++ bootstrap/stage3/lab/ladder/c_ladder.py
+@@ -20,11 +20,7 @@
+-Use: it asks for scans, one per line, as `FILE [DPI]`: FILE a greyscale
+-PGM (P5, 8 or 16 bit) of ONE whole page laid on a flatbed, any quarter
+-turn, tilted by up to about 10 degrees; DPI the scan resolution (default
+-1200; read from paper at 600 and 1200 and in simulation at 1200, 2400
+-untested since the lattice search of 2026-10-23; a print scaled by a few
+-percent, to fit the paper, is read too; a scan that places no tile at its
+-DPI is searched again at 600, 1200 and 2400, nearest first, so a DPI given
+-wrong costs time, not the page).  An empty line ends.  Pages may
+-come in any order, any number of them, the same page twice is harmless.
+-While a scan is read, one line says when a cell lattice has placed its
+-tiles, and one more names each further dpi tried when none placed.
++Use: it asks for scans, one file per line: a greyscale PGM (P5, 8 or 16
++bit) of ONE whole page laid on a flatbed, any quarter turn, tilted by up
++to about 10 degrees, at any resolution the ladder below spans; a print
++scaled by a few percent, to fit the paper, is read too.  An empty line
++ends.  Pages may come in any order, any number of them, the same page
++twice is harmless.  While a scan is read, one line says when a cell
++lattice has placed its tiles.
+@@ -41,0 +38,14 @@
++The resolution is not asked: the cell pitch is found in the image.  The
++reader tries a ladder of trial pitches, LADDER_P0 x 1.08^k pixels a cell for
++k below LADDER_K (1.4 to 12.07 pixels, about 280 to 2,400 dpi for c3; the
++floor under the 1.5 at which a 300 dpi scan reads), 8 % apart, since the
++lock captures about 5 % either side of its trial pitch.  The rungs are tried
++in the order of the lock's own first step: at the page's centre, each
++rung's coarse angle sweep, the rung whose best angle shows the most contrast
++first (the nearest rung first on 101 of 118 test renders, 2026-11-04, but on
++round two's ladder, 2.5 x 1.08^k for k below 22: on this one, and below 2.5
++pixels at all, the order is not measured).  The first rung on which a
++lattice places tiles ends the ladder.  A failing page is given up quickly:
++a rung ends once two of its lattices have placed nothing, and a page's
++decoding ends once 16 tiles have been tried and none certified.
++
+@@ -44 +54 @@
+-  2. the scan: the cell lattice (its pitch declared by the dpi and measured,
++  2. the scan: the cell lattice (its pitch from the ladder, then measured,
+@@ -67,0 +78,2 @@
++LADDER_P0 = 1.4               # the lowest trial pitch, pixels a cell (300 dpi reads c3 at 1.5)
++LADDER_K = 29                 # the rungs LADDER_P0 * 1.08^k, k < 29: up to 12.07 px, 2,400 dpi at c3
+@@ -491 +503 @@
+-    def __init__(self, name, dpi):
++    def __init__(self, name):
+@@ -510,2 +521,0 @@
+-        self.pitch = CELL_DOTS * dpi / ENGINE_DPI          # pixels per cell, declared
+-        self.aperture(self.pitch)
+@@ -563,4 +573,4 @@
+-        of the page and a trial pitch (the declared one, then 4 % under and
+-        over it: a print scaled to fit the paper, a dpi given wrong), the
+-        coarse angle by search over a small window (17 x 17 cells: it still
+-        locks with the pitch 4 % off), then the lattice tracked outward on
++        of the page and the trial pitch self.pitch (one rung of the ladder,
++        set by the reader), the coarse angle by search over a small window
++        (17 x 17 cells: it still locks with the pitch about 5 % off; the
++        rungs are 8 % apart), then the lattice tracked outward on
+@@ -579,11 +589,10 @@
+-            cy, cx = self.H * fy, self.W * fx
+-            for f in (1, 0.96, 1.04):
+-                p = self.pitch * f
+-                self.aperture(p)
+-                lat = self.track(cy, cx, p)
+-                if lat:
+-                    yield lat
+-
+-    def track(self, cy, cx, p):
+-        """The lattice found from pixel (cy, cx) at trial pitch p, or None;
+-        the box is set to the pitch found."""
++            lat = self.track(self.H * fy, self.W * fx, self.pitch)
++            if lat:
++                yield lat
++
++    def sweep(self, cy, cx, p):
++        """The coarse sweep, the lock's first step and the ladder's ranker:
++        the box set for trial pitch p, phase at cell (0, 0) of the lattice
++        through pixel (cy, cx) at every angle; (phase, lattice) at the angle
++        whose cells are most spread, or None."""
++        self.aperture(p)
+@@ -596,0 +606,6 @@
++        return best
++
++    def track(self, cy, cx, p):
++        """The lattice found from pixel (cy, cx) at trial pitch p, or None:
++        the coarse sweep, then the walk; the box is set to the pitch found."""
++        best = self.sweep(cy, cx, p)
+@@ -941,5 +956,8 @@
+-    def read_scan(self, name, dpi):
+-        """Place and decode one scan; returns its progress line.  A scan that
+-        places no tile at the dpi given is searched again, whole, at the other
+-        usual scanner resolutions, nearest first: four searches at most."""
+-        sc = Scan(name, dpi)
++    def read_scan(self, name):
++        """Place and decode one scan; returns its progress line.  The rungs
++        of the ladder, ranked by the contrast of their coarse sweep at the
++        page's centre (none there: 0), are tried best first; on each, the
++        candidate lattices until one places a tile, a rung ending once two
++        have placed nothing; the first rung that places ends the ladder.
++        The decoding ends once 16 tiles are tried and none certified."""
++        sc = Scan(name)
+@@ -947,6 +965,3 @@
+-        order = [dpi] + [r for _, r in sorted((abs(r - dpi), r) for r in (600, 1200, 2400) if r != dpi)]
+-        for k, res in enumerate(order):
+-            if k:
+-                print('%s: no tile placed at %d dpi, trying %d dpi' % (name, order[k - 1], res))
+-            sc.pitch = CELL_DOTS * res / ENGINE_DPI    # pixels per cell at that dpi
+-            for lat in sc.find_lattice():           # until a lattice places a tile
++        for sc.pitch in sorted((LADDER_P0 * 1.08 ** k for k in range(LADDER_K)), reverse=True,
++                               key=lambda p: (sc.sweep(sc.H / 2, sc.W / 2, p) or [[0] * 4])[0][3]):
++            for n, lat in enumerate(sc.find_lattice()):   # until a lattice places a tile
+@@ -955 +970 @@
+-                if placed:
++                if placed or n:
+@@ -960,2 +975 @@
+-            return '%s: no cell lattice found at %s dpi (one page, whole?)' % (
+-                name, ', '.join(map(str, order)))
++            return '%s: no cell lattice found (one page, whole?)' % name
+@@ -970,0 +985,2 @@
++            if (tried, certified) == (16, 0):        # the quick refusal: none of 16 certified
++                break
+@@ -1078 +1094 @@
+-            line = input('scan (PGM file [dpi]; empty line ends): ').split()
++            line = input('scan (PGM file; empty line ends): ').split()
+@@ -1084 +1100 @@
+-            print(rx.read_scan(line[0], int(line[1]) if len(line) > 1 else 1200))
++            print(rx.read_scan(line[0]))

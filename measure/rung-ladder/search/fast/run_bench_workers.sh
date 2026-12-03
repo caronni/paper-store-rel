@@ -1,6 +1,6 @@
 #!/bin/zsh
 # One fresh interpreter per (kind, mode, chunk) so ru_maxrss is per-mode.
-cd <repo>
+cd "$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")"
 D=scratch/rung-ladder-20260930/search/fast
 N=${N:-5600}
 : > $D/bench_workers.jsonl

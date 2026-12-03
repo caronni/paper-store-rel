@@ -32,11 +32,13 @@ def test_word_opens_presented_pages_and_never_allocates_the_gap(
     record = decode_k_pages_0_2
     assert record.exit_code == 0
     assert record.payload == sim_k_pages_0_2[0].payload_data
-    engine = record.engine
-    assert engine.live_pages() == frozenset(PRESENTED)
-    assert GAP not in engine.live_pages()
-    scramble = getattr(engine.geometry, "_scramble", {})
-    assert GAP not in scramble
+    assert frozenset(record.live_pages) == frozenset(PRESENTED)
+    # Read off the record, not a kept engine (2026-11-24, whole-lane
+    # review R2 B4-4), so the decode is cached; the field is None only
+    # on a record from before it existed, which must fail here rather
+    # than leave `GAP not in ()` true.
+    assert record.scramble_pages is not None
+    assert GAP not in record.scramble_pages
 
 
 def test_cold_rest_places_a_page_whose_words_are_past_bch(

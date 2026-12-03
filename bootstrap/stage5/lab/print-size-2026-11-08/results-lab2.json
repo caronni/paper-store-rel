@@ -1,0 +1,90 @@
+[
+ {
+  "variant": "ps idxcmyk600 a85 (LL2)",
+  "bytes": 19409104,
+  "whole": 135863728,
+  "gate": {
+   "n": 0
+  }
+ },
+ {
+  "variant": "pdf idxcmyk600 flate",
+  "bytes": 3520220,
+  "whole": 24641540,
+  "gate": {
+   "n": 0
+  },
+  "images": [
+   {
+    "w": 56,
+    "h": 6656,
+    "length": 6083,
+    "filter": "/CCITTFaxDecode",
+    "imagemask": "true",
+    "colorspace": null,
+    "bpc": "1"
+   },
+   {
+    "w": 4608,
+    "h": 6656,
+    "length": 3512146,
+    "filter": "/FlateDecode",
+    "imagemask": null,
+    "colorspace": "7 0 R",
+    "bpc": "4"
+   }
+  ]
+ },
+ {
+  "variant": "ps idxcmyk600 a85flate (LL3)",
+  "bytes": 4428768,
+  "whole": 31001376,
+  "gate": {
+   "n": 0
+  }
+ },
+ {
+  "variant": "ps idxcmyk300 a85 (LL2)",
+  "bytes": 4924661,
+  "whole": 34472627,
+  "gate": {
+   "n": 0
+  }
+ },
+ {
+  "variant": "pdf idxcmyk300 flate",
+  "bytes": 2916541,
+  "whole": 20415787,
+  "gate": {
+   "n": 0
+  },
+  "images": [
+   {
+    "w": 56,
+    "h": 6656,
+    "length": 6083,
+    "filter": "/CCITTFaxDecode",
+    "imagemask": "true",
+    "colorspace": null,
+    "bpc": "1"
+   },
+   {
+    "w": 2304,
+    "h": 3328,
+    "length": 2908467,
+    "filter": "/FlateDecode",
+    "imagemask": null,
+    "colorspace": "7 0 R",
+    "bpc": "4"
+   }
+  ]
+ },
+ {
+  "variant": "ps idxcmyk300 a85flate (LL3)",
+  "bytes": 3668274,
+  "whole": 25677918,
+  "gate": {
+   "n": 0
+  }
+ }
+]

@@ -220,8 +220,9 @@ def evidence_for_row(inputs: Any, certs: Mapping[Key, Any], key: Key,
     # W8 ruling 8: every DERIVED knob is the driver's alone; a scoring
     # config that names one would hand the recomputed evidence something
     # no blind run could have had.  The list is `types.RESERVED_KNOBS`
-    # itself — the same names `cli.parse_knob` and `fixedpoint.blind_key`
-    # refuse — so the three doors cannot drift apart (review 2026-09-06).
+    # itself — the same names `commands._shared.parse_knob` and
+    # `fixedpoint.blind_key` refuse — so the three doors cannot drift apart
+    # (review 2026-09-06).
     for name in RESERVED_KNOBS:
         if name in config.knobs:
             raise ValueError(

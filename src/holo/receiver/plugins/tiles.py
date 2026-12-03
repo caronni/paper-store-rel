@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace as dc_replace
 from fractions import Fraction
@@ -11,19 +12,17 @@ import numpy as np
 from ..data import (
     AttemptFact,
     Certificate,
+    ColorEvidenceRow,
     IntegrityError,
     JobResult,
     TileOutcome,
+    WindowEvidence,
 )
 from ..format import keystream, pilots, tile_codec
 from ..format.identity import (
     Family, FormatRow, SiteGeometry, StreamFact, scramble_plane)
-from ..lib.geometry import (
-    TILE_CELLS,
-    apply_affine,
-    invert_affine,
-    tile_of_cell,
-)
+from ..lib import page_map
+from ..lib.geometry import TILE_CELLS, tile_of_cell
 from ..lib.ldpc import CODES
 from ..lib.owners import freeze_page_owners
 from .color_sites import cargo_row_indices
@@ -95,6 +94,38 @@ class TileCut:
     tx: int
     values: np.ndarray
     observed_flat: np.ndarray
+
+
+#: ONE TILE-LANE'S COVERING RECORDS, AS REFERENCES (MAIN-THREAD-2026-11-27
+#: 4.4).  `tiles.scan`, `tiles.union`, `tiles.retry` and `tiles.cond` take
+#: them on the engine thread at prepare -- the K evidence rows and the
+#: colour rows the tile's cover names, each the frozen fact standing at
+#: the pop -- and the job cuts the tile out of them (`build_cuts`).  So
+#: the cut is still fixed at fire time; only the masking and the owner
+#: settle left the engine thread.  `capture_id` and `level_index` are
+#: the lane's identity, spelled as a `TileCut`'s, so
+#: `component_signature` and `arms_union` read either.
+@dataclass(frozen=True)
+class LaneCover:
+    capture_id: str
+    level_index: int
+    k_rows: tuple[tuple[tuple, WindowEvidence], ...]
+    color_rows: tuple[tuple[tuple, int, ColorEvidenceRow], ...]
+
+
+#: What a cut is built from besides the lanes' records: the site lookup
+#: (K's payload mask), the site geometry (the colour cargo mask), the
+#: evidence arity and the page's cell shape (the owner key's width).
+@dataclass(frozen=True)
+class CutPlan:
+    page: int
+    ty: int
+    tx: int
+    lookup: object
+    geometry: SiteGeometry
+    arity: int
+    cells_yx: tuple[int, int]
+    lanes: tuple[LaneCover, ...]
 
 
 @dataclass(frozen=True)
@@ -179,15 +210,23 @@ def color_cover_cells(geometry: SiteGeometry,
     return cells[cargo_row_indices(geometry, cells)]
 
 
+#: One number a tile, as `refine.reach_tiles` dedupes (MAIN-THREAD
+#: 2026-11-27 4.4): the tile's row and column offsets from the cells'
+#: lowest tile folded into one code over the span of columns, so a 1-D
+#: `np.unique` does what the row-wise one did.  The codes sort as the
+#: (ty, tx) pairs do, so the tiles come in the order `np.unique(axis=0)`
+#: gave, cells off the page (negative tiles) included.
 def cover_keys(page: int, cells_yx: np.ndarray, capture_id: str,
                level_index: int) -> tuple[CoverKey, ...]:
     cells = np.asarray(cells_yx, np.int64)
     if not cells.shape[0]:
         return ()
     ty, tx = tile_of_cell(cells[:, 0], cells[:, 1])
-    pairs = np.unique(np.stack((ty, tx), axis=1), axis=0)
-    return tuple((page, int(pair[0]), int(pair[1]), capture_id, level_index)
-                 for pair in pairs)
+    base_y, base_x = int(ty.min()), int(tx.min())
+    span = int(tx.max()) - base_x + 1
+    codes = np.unique((ty - base_y) * span + (tx - base_x))
+    return tuple((page, base_y + code // span, base_x + code % span,
+                  capture_id, level_index) for code in codes.tolist())
 
 
 def k_candidates(lookup: object, arity: int, page: int, ty: int, tx: int,
@@ -248,25 +287,96 @@ def color_candidates(geometry: SiteGeometry, arity: int, page: int, ty: int,
     return candidates, order_keys
 
 
+#: The lane's covering records at this tile, or None where its cover
+#: holds none.  REFERENCES ONLY, on the engine thread: the frozen facts
+#: the cover names, no array touched.  A lane yields a cut exactly when
+#: this is not None: the cover was cut at its fold by the same payload
+#: mask (`evidence_cover_cells`) and cargo mask (`color_cover_cells`)
+#: the candidates apply, a window refused at a re-fit leaves the cover
+#: at that fold, and the owner settle drops no cell (`build_cut` holds
+#: it).
+def lane_cover(store: object, page: int, ty: int, tx: int,
+               capture_id: str, level_index: int) -> LaneCover | None:
+    k_wids, color_keys = store.tile_cover(
+        (page, ty, tx, capture_id, level_index))
+    if not k_wids and not color_keys:
+        return None
+    color_rows: list[tuple[tuple, int, ColorEvidenceRow]] = []
+    for row_key in color_keys:
+        wid = store.window_by_ordinal(capture_id, level_index, row_key[3])
+        color_rows.append((wid, int(store.window(wid).region_index),
+                           store.color_row(row_key)))
+    return LaneCover(capture_id, level_index,
+                     tuple((wid, store.evidence(wid)) for wid in k_wids),
+                     tuple(color_rows))
+
+
+#: Every capture's lane at one footing that covers the tile, in the
+#: store's capture order: the lanes `assemble_union` cuts.
+def union_covers(store: object, page: int, ty: int, tx: int,
+                 ppc: Fraction) -> tuple[LaneCover, ...]:
+    covers: list[LaneCover] = []
+    for capture_id in store.captures():
+        level_index = store.level_of_ppc(capture_id, ppc)
+        if level_index is None:
+            continue
+        cover = lane_cover(store, page, ty, tx, capture_id, level_index)
+        if cover is not None:
+            covers.append(cover)
+    return tuple(covers)
+
+
+def cut_plan(store: object, page: int, ty: int, tx: int,
+             lanes: Sequence[LaneCover]) -> CutPlan:
+    return CutPlan(page, ty, tx, store.lookup, store.geometry,
+                   evidence_arity(store.row), store.row.cells_yx,
+                   tuple(lanes))
+
+
+def lane_candidates(plan: CutPlan, lane: LaneCover,
+                    ) -> tuple[list[tuple[int, int, np.ndarray, np.ndarray,
+                                          np.ndarray]],
+                               list[tuple[object, ...]]]:
+    candidates, order_keys = k_candidates(
+        plan.lookup, plan.arity, plan.page, plan.ty, plan.tx, lane.k_rows)
+    color_part, color_order = color_candidates(
+        plan.geometry, plan.arity, plan.page, plan.ty, plan.tx,
+        lane.color_rows, len(candidates))
+    return candidates + color_part, order_keys + color_order
+
+
+#: One lane's cut, in the job.  A lane whose cover holds a record and
+#: whose cut comes out empty is a broken invariant between the fold that
+#: wrote the cover and the candidates: refused loudly, never read as "no
+#: cut".
+def build_cut(plan: CutPlan, lane: LaneCover) -> TileCut:
+    candidates, order_keys = lane_candidates(plan, lane)
+    cut = assemble_cut(candidates, order_keys, plan.cells_yx,
+                       lane.capture_id, lane.level_index, plan.page,
+                       plan.ty, plan.tx)
+    if cut is None:
+        raise IntegrityError(
+            f"tile ({plan.page}, {plan.ty}, {plan.tx}) lane "
+            f"({lane.capture_id}, {lane.level_index}): its cover holds "
+            f"{len(lane.k_rows)} evidence and {len(lane.color_rows)} colour "
+            "record(s) and the cut is empty -- the cover and the "
+            "candidates disagree")
+    return cut
+
+
+def build_cuts(plan: CutPlan) -> tuple[TileCut, ...]:
+    return tuple(build_cut(plan, lane) for lane in plan.lanes)
+
+
 def _tile_candidates(store: object, page: int, ty: int, tx: int,
                      capture_id: str, level_index: int,
                      ) -> tuple[list[tuple[int, int, np.ndarray, np.ndarray,
                                            np.ndarray]],
                                 list[tuple[object, ...]]]:
-    k_wids, color_keys = store.tile_cover(
-        (page, ty, tx, capture_id, level_index))
-    arity = evidence_arity(store.row)
-    candidates, order_keys = k_candidates(
-        store.lookup, arity, page, ty, tx,
-        tuple((wid, store.evidence(wid)) for wid in k_wids))
-    color_rows: list[tuple[tuple, int, object]] = []
-    for row_key in color_keys:
-        wid = store.window_by_ordinal(capture_id, level_index, row_key[3])
-        color_rows.append((wid, int(store.window(wid).region_index),
-                           store.color_row(row_key)))
-    color_part, color_order = color_candidates(
-        store.geometry, arity, page, ty, tx, color_rows, len(candidates))
-    return candidates + color_part, order_keys + color_order
+    lane = lane_cover(store, page, ty, tx, capture_id, level_index)
+    if lane is None:
+        return [], []
+    return lane_candidates(cut_plan(store, page, ty, tx, (lane,)), lane)
 
 
 def assemble_cut(candidates: Sequence[tuple], order_keys: Sequence[tuple],
@@ -285,35 +395,35 @@ def assemble_cut(candidates: Sequence[tuple], order_keys: Sequence[tuple],
                    np.asarray(values, np.float32), flat)
 
 
+#: One tile-lane's cut read straight off the store, for callers off the
+#: scheduled path (the receiver's tests; nothing in measure/ calls it).
+#: The four payload rows build the same cut in their job, from
+#: `lane_cover` and `build_cut`.  None where the lane has no cover;
+#: since 2026-11-27 a covered lane whose cut is empty raises
+#: `IntegrityError` (`build_cut`) where this returned None before --
+#: no fold reaches that state.
 def assemble_tile(store: object, page: int, ty: int, tx: int,
                   capture_id: str, level_index: int) -> TileCut | None:
-    candidates, order_keys = _tile_candidates(
-        store, page, ty, tx, capture_id, level_index)
-    return assemble_cut(candidates, order_keys, store.row.cells_yx,
-                        capture_id, level_index, page, ty, tx)
+    lane = lane_cover(store, page, ty, tx, capture_id, level_index)
+    if lane is None:
+        return None
+    return build_cut(cut_plan(store, page, ty, tx, (lane,)), lane)
 
 
 def assemble_union(store: object, page: int, ty: int, tx: int,
                    ppc: Fraction) -> tuple[TileCut, ...]:
-    cuts = []
-    for capture_id in store.captures():
-        level_index = store.level_of_ppc(capture_id, ppc)
-        if level_index is None:
-            continue
-        cut = assemble_tile(store, page, ty, tx, capture_id, level_index)
-        if cut is not None:
-            cuts.append(cut)
-    return tuple(cuts)
+    return build_cuts(cut_plan(store, page, ty, tx,
+                               union_covers(store, page, ty, tx, ppc)))
 
 
-def component_signature(components: Sequence[TileCut],
+def component_signature(components: Sequence[TileCut | LaneCover],
                         ) -> tuple[tuple[str, int], ...]:
     return tuple(sorted((row.capture_id, row.level_index)
                         for row in components))
 
 
 def attempt_key(page: int, ty: int, tx: int, stream_id: str, stage: str,
-                components: Sequence[TileCut],
+                components: Sequence[TileCut | LaneCover],
                 ) -> tuple[object, ...]:
     return (page, ty, tx, stream_id, stage, max_iters_for(stage),
             component_signature(components))
@@ -335,7 +445,8 @@ def fact_attempt_key(fact: AttemptFact) -> tuple[object, ...]:
 #: one footing onto one key, and two lanes would flip-flop each other's
 #: verdict; keying on the whole component tuple would make the key
 #: unreadable from a subscriber's SUBJECT, because a residue row does
-#: not assemble its components until `prepare`.  Several component SETS
+#: not know its components until `prepare` reads the covers (the cut
+#: itself is built in the job since 2026-11-27).  Several component SETS
 #: at one footing therefore share a key -- over-declaring, which costs
 #: extra wakes and never wrongness, while the fold's adopt test keeps
 #: the precise component-keyed ledger.
@@ -371,7 +482,7 @@ def attempt_wake_key(store: object,
 #: Equal-weight combining LOSES to best-single until the ctx detector
 #: de-correlates print-frozen errors, and a capture summed with its own
 #: decimation is one capture twice (12-tiles-payload.md:296-298).
-def arms_union(components: Sequence[TileCut]) -> bool:
+def arms_union(components: Sequence[TileCut | LaneCover]) -> bool:
     return len({row.capture_id for row in components}) >= 2
 
 
@@ -679,10 +790,78 @@ def done_tile_grid(row: FormatRow, certs: dict[TileKey, Certificate],
     return grid
 
 
+#: The store's done grid moves one tile at a time (2026-11-27,
+#: MAIN-THREAD 4.3): `done_tile_grid` is true at (page, ty, tx) exactly
+#: when the tile lies in the page's grid and every stream of the coding
+#: is certified there, so the certificate that makes this true for its
+#: tile is the one fold that changes the page's grid, and no other does.
+def completes_tile(row: FormatRow, certs: dict[TileKey, Certificate],
+                   page: int, ty: int, tx: int) -> bool:
+    tiles_y, tiles_x = row.tiles_yx
+    return (0 <= ty < tiles_y and 0 <= tx < tiles_x
+            and tile_done(row, certs, page, ty, tx))
+
+
+#: The next grid is a NEW array, read-only: a grid once handed to a
+#: caller is never written afterwards, so an asking window may keep the
+#: one it read and compare it by identity.
+def with_done_tile(grid: np.ndarray | None, tiles_yx: tuple[int, int],
+                   ty: int, tx: int) -> np.ndarray:
+    after = (np.zeros(tiles_yx, dtype=bool) if grid is None
+             else np.array(grid, dtype=bool))
+    after[ty, tx] = True
+    after.setflags(write=False)
+    return after
+
+
+#: THE DONE PROBE: where a pose puts each cell of an extent.  Each cell of
+#: the extent is probed at its centre, as native pixels by centre
+#: (`page_map.region_to_native`), taken through the pose to a page cell,
+#: floored, and then to a tile.  It returns the distinct tile codes the
+#: extent lands on (`ty * tiles_x + tx`, -1 for every cell off the page's
+#: grid, which carries no payload and can never certify) and, per cell of
+#: the extent, its entry in that list.  It reads no grid: what a pose
+#: lands on does not move with the certificates (2026-11-27).
+def probe_done_tiles(extent_cells: tuple[int, int, int, int],
+                     native_affine: tuple[float, ...],
+                     origin_yx: tuple[int, int], pitch_px: float,
+                     tiles_yx: tuple[int, int],
+                     ) -> tuple[np.ndarray, np.ndarray]:
+    cy0, cx0, cy1, cx1 = extent_cells
+    shape = (cy1 - cy0, cx1 - cx0)
+    centres_y, centres_x = page_map.region_to_native(
+        origin_yx, pitch_px,
+        np.arange(cy0, cy1, dtype=np.float64) + 0.5,
+        np.arange(cx0, cx1, dtype=np.float64) + 0.5)
+    cell_y, cell_x = page_map.to_page_cells(
+        native_affine,
+        np.broadcast_to(centres_y[:, None], shape),
+        np.broadcast_to(centres_x[None, :], shape))
+    ty, tx = tile_of_cell(np.floor(cell_y).astype(np.int64),
+                          np.floor(cell_x).astype(np.int64))
+    inside = ((ty >= 0) & (ty < tiles_yx[0])
+              & (tx >= 0) & (tx < tiles_yx[1]))
+    codes = np.where(inside, ty * tiles_yx[1] + tx, -1)
+    tile_codes, index = np.unique(codes, return_inverse=True)
+    width = np.min_scalar_type(max(int(tile_codes.size) - 1, 0))
+    return tile_codes, index.reshape(shape).astype(width)
+
+
+#: Which of a probe's tiles are done on the grid of the probe's page.
+def done_tile_hits(tile_codes: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    hits = np.zeros(tile_codes.shape, dtype=bool)
+    on_page = tile_codes >= 0
+    hits[on_page] = grid.ravel()[tile_codes[on_page]]
+    return hits
+
+
 #: One pose per window, the LATEST -- never the union with its parent.
 #: MEASURED: unioning parent and revision added +860 done cells on e029
 #: and +588 on xerox, geometry a revision bought without sampling a
-#: pixel (12-tiles-payload.md:214-216).
+#: pixel (12-tiles-payload.md:214-216).  The region map, through the one
+#: probe above.  Since 2026-11-27 the decode builds none: the store asks
+#: per window (`store.window_extent_done`), and the instruments read
+#: `store.window_done_cells`; this stays for the probe's own tests.
 def project_done(poses: Iterable[DonePose], grids: dict[int, np.ndarray],
                  origin_yx: tuple[int, int], pitch_px: float,
                  shape_cells: tuple[int, int],
@@ -693,21 +872,9 @@ def project_done(poses: Iterable[DonePose], grids: dict[int, np.ndarray],
         if grid is None or not grid.any():
             continue
         cy0, cx0, cy1, cx1 = extent_cells
-        shape = (cy1 - cy0, cx1 - cx0)
-        centres_y = origin_yx[0] + pitch_px * (
-            np.arange(cy0, cy1, dtype=np.float64) + 0.5)
-        centres_x = origin_yx[1] + pitch_px * (
-            np.arange(cx0, cx1, dtype=np.float64) + 0.5)
-        cell_y, cell_x = apply_affine(
-            invert_affine(native_affine),
-            np.broadcast_to(centres_y[:, None], shape),
-            np.broadcast_to(centres_x[None, :], shape))
-        ty, tx = tile_of_cell(np.floor(cell_y).astype(np.int64),
-                              np.floor(cell_x).astype(np.int64))
-        inside = ((ty >= 0) & (ty < grid.shape[0])
-                  & (tx >= 0) & (tx < grid.shape[1]))
-        marked = np.zeros(inside.shape, dtype=bool)
-        marked[inside] = grid[ty[inside], tx[inside]]
+        tile_codes, index = probe_done_tiles(extent_cells, native_affine,
+                                             origin_yx, pitch_px, grid.shape)
+        marked = done_tile_hits(tile_codes, grid)[index]
         done[cy0:cy1, cx0:cx1] |= marked & support[cy0:cy1, cx0:cx1]
     return done
 
@@ -724,15 +891,25 @@ def done_covers(done: np.ndarray, extent_cells: tuple[int, int, int, int],
     return bool(np.all(done[cy0:cy1, cx0:cx1][window_support]))
 
 
-#: `sibling` is the certified sibling's label bits in the codec's
-#: sequential order, handed to every listed stream: `tiles.cond` lists
-#: the one stream it conditions, every other stage none.
-def attempt_many(row: FormatRow, geometry: SiteGeometry,
-                 components: tuple[TileCut, ...],
+#: THE JOB BODY of `tiles.scan`, `tiles.union`, `tiles.retry` and
+#: `tiles.cond` (MAIN-THREAD-2026-11-27 4.4).  The meter starts first,
+#: so `cpu_s` covers the build of the cut from the plan prepare captured
+#: and, for `tiles.cond`, `sibling_bits`: the certified sibling's label
+#: bits in the codec's sequential order, handed to every listed stream
+#: (`tiles.cond` lists the one stream it conditions, every other stage
+#: none).  `digests`, handed in only while the trace is armed, is called
+#: on the built cut AFTER the meter is read, and its answer rides back
+#: on the result for the merge to give the trace.
+def attempt_many(row: FormatRow, geometry: SiteGeometry, plan: CutPlan,
                  stream_ids: tuple[str, ...], stage: str,
                  generation: int = 0,
-                 sibling: np.ndarray | None = None) -> JobResult:
+                 sibling_bits: Callable[[], np.ndarray] | None = None,
+                 digests: Callable[[tuple[TileCut, ...]],
+                                   tuple[str, str, str]] | None = None,
+                 ) -> JobResult:
     started = time.thread_time()
+    components = build_cuts(plan)
+    sibling = None if sibling_bits is None else sibling_bits()
     facts: list[object] = []
     events: list[object] = []
     for stream_id in stream_ids:
@@ -742,5 +919,6 @@ def attempt_many(row: FormatRow, geometry: SiteGeometry,
         if result.certificate is not None:
             facts.append(result.certificate)
         events.append(result.event)
-    return JobResult(tuple(facts), tuple(events),
-                     time.thread_time() - started)
+    cpu_s = time.thread_time() - started
+    return JobResult(tuple(facts), tuple(events), cpu_s,
+                     None if digests is None else digests(components))

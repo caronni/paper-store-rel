@@ -1,0 +1,25 @@
+FieldSolved event 141238 revision 2389 converged True passes 108
+FieldSolved event 144496 revision 2503 converged True passes 108
+FieldSolved event 268863 revision 5298 converged False passes 250
+placement 100: event 17485, cum cpu 779 s (0.015 of run)
+placement 200: event 32708, cum cpu 1257 s (0.025 of run)
+placement 300: event 45823, cum cpu 1623 s (0.032 of run)
+placement 453: event 69859, cum cpu 2358 s (0.047 of run)
+placement 600: event 89540, cum cpu 2967 s (0.059 of run)
+placement 700: event 102850, cum cpu 3392 s (0.067 of run)
+placement 798: event 115376, cum cpu 3790 s (0.075 of run)
+placement 799: event 224655, cum cpu 26815 s (0.533 of run)
+placement 800: event 224695, cum cpu 26828 s (0.534 of run)
+placement 900: event 226385, cum cpu 27029 s (0.538 of run)
+placement 1000: event 228280, cum cpu 27266 s (0.542 of run)
+placement 1100: event 230764, cum cpu 27881 s (0.555 of run)
+placement 1200: event 232440, cum cpu 28186 s (0.561 of run)
+after lane 0 cost 160 (event 117432) to event 120072: by minting lane {0: '16/0/0', 1: '0/0/0', 2: '0/0/0'}
+after lane 1 cost 162 (event 120072) to event 141630: by minting lane {0: '18/3/13', 1: '9/7/1', 2: '0/0/0'}
+after lane 2 cost 164 (event 141630) to event 234040: by minting lane {0: '104/13/46', 1: '401/65/153', 2: '309/289/167'}
+after lane 0 cost 320 (event 234040) to event 237229: by minting lane {0: '0/0/0', 1: '0/0/0', 2: '0/0/0'}
+after lane 1 cost 322 (event 237229) to event 241465: by minting lane {0: '0/0/0', 1: '0/0/0', 2: '0/0/0'}
+after lane 2 cost 324 (event 241465) to event 303292: by minting lane {0: '7/3/5', 1: '17/8/22', 2: '23/41/45'}
+after lane 0 cost 480 (event 303292) to event 315824: by minting lane {0: '0/0/0', 1: '3/0/1', 2: '2/1/1'}
+after lane 1 cost 482 (event 315824) to event 328994: by minting lane {0: '0/0/0', 1: '0/0/1', 2: '3/3/7'}
+after lane 2 cost 484 (event 328994) to event end: by minting lane {0: '0/0/0', 1: '0/0/0', 2: '0/0/0'}

@@ -142,7 +142,7 @@ def test_physical_ink_extent_ladder_is_complete_and_safe_on_an_ideal_render(
 
 
 @_CHARACTERIZE_SWEEPS
-def test_payload_extent_edges_carry_curves_and_no_verdicts(
+def test_payload_extent_edges_carry_eight_gaps_and_flat_edge_curves(
     calibration_bw_reports: list[dict],
 ) -> None:
     report = calibration_bw_reports[0]
@@ -150,11 +150,9 @@ def test_payload_extent_edges_carry_curves_and_no_verdicts(
     payload_edges = report["summary"]["payload_extent"]["edges"]
     assert all(row["complete"] for row in payload_edges.values())
     assert all(len(row["gaps"]) == 8 for row in payload_edges.values())
-    # Data-only edge curves (workplan W3): no verdict keys anywhere.
-    assert all(
-        "passed" not in gap and "exact_references_ok" not in gap
-        for row in payload_edges.values() for gap in row["gaps"]
-    )
+    # The gap rows' carrying no verdict keys (workplan W3) is held fast by
+    # test_characterize_margins' test_payload_edges_are_data_not_verdicts
+    # on the same summarize_payload_edges output (moved 2026-11-24).
     assert all(
         curve["edge_flat_gap_mm"] == 0.5
         for row in payload_edges.values()
@@ -199,7 +197,7 @@ def test_registration_map_and_paper_edges_come_from_the_measured_page(
 
 
 @_CHARACTERIZE_SWEEPS
-def test_phase_rails_and_the_tone_profile_are_scorable_and_monotone(
+def test_phase_rails_are_scorable_and_the_page_carries_one_x_tone_profile(
     calibration_bw_reports: list[dict],
 ) -> None:
     report = calibration_bw_reports[0]
@@ -217,17 +215,10 @@ def test_phase_rails_and_the_tone_profile_are_scorable_and_monotone(
     )
     tone = report["summary"]["diagnostics"]["tone_profiles"]
     assert len(tone) == 1
-    profile = tone[0]["profile"]
-    assert profile["axis"] == "x"
-    assert profile["n_bins"] == len(profile["density_bins"])
-    assert profile["n_bins"] == len(
-        profile["axis_position_page_mm"]
-    )
-    assert profile["axis_position_page_mm"] == sorted(
-        profile["axis_position_page_mm"]
-    )
-    assert profile["density_rms"] >= 0.0
-    assert profile["detrended_rms_density"] >= 0.0
+    assert tone[0]["profile"]["axis"] == "x"
+    # The profile's bins, positions and its two rms keys are held fast by
+    # test_characterize_metrology_restored's
+    # test_profile_tone_retains_params_and_declared_axis_trace (2026-11-24).
 
 
 

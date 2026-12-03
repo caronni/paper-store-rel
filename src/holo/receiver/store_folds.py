@@ -21,10 +21,10 @@ import numpy as np
 
 from . import data, sched_trace
 from .data import CertKey, RegionKey
+from .store_folds_steps import _StepsFolds, steps_regions_agree
 from .descriptor import (
     FactKey,
     KEY_ATTEMPT,
-    KEY_COLOR_POP,
     KEY_COLOR_ROW,
     KEY_EVIDENCE_FIT,
     KEY_EVIDENCE_READ,
@@ -43,6 +43,7 @@ from .descriptor import (
     KEY_TILE,
     KEY_WINDOW_DONE,
 )
+from .store_folds_color import _ColorLaneFolds
 from .format import metadata
 from .plugins import (
     calibrate,
@@ -155,7 +156,7 @@ def _update_cover(forward: dict, inverse: dict, member: object,
     inverse[member] = new_keys
 
 
-class _Folds:
+class _Folds(_StepsFolds, _ColorLaneFolds):
 
     #: The measurement hatch's shipped value, in the spirit of
     #: `_Engine._trace_on`: `_Store.__init__` sets the instance one from
@@ -172,6 +173,8 @@ class _Folds:
             return self._fold_capture(fact)
         if isinstance(fact, data.CaptureSurvey):
             return self._fold_survey(fact)
+        if isinstance(fact, data.CaptureSteps):
+            return self._fold_capture_steps(fact)
         if isinstance(fact, data.Window):
             return self._fold_window(fact)
         if isinstance(fact, data.Placement):
@@ -219,6 +222,7 @@ class _Folds:
             self,
             fact: data.CaptureSurvey) -> tuple[bool, tuple[FactKey, ...],
                                                str]:
+        steps_regions_agree(self._capture_steps.get(fact.capture_id), fact)
         #: Frames are built whatever the survey measured, including from
         #: an archived survey that measured nothing: `region_frame` reads
         #: the DECLARED pitch, never `fact.pitch_px`, so gating windows on
@@ -334,7 +338,7 @@ class _Folds:
             # quarters at once -- with rungs still on its ladder.  The
             # fold ARMS the rung; `place.stage_of` schedules it.
             state.subdivide_armed = True
-            if outcome == "pose_refused":
+            if outcome == "pose_refused" or outcome == "terms_refused":
                 # Asleep only if nothing woke it mid-pass: a wake the
                 # pass did not read is a reason to retry, not one to
                 # swallow (`merging_sleep_version`, S7 2026-10-03).
@@ -493,15 +497,19 @@ class _Folds:
         self._advance_evidence(wid[0], fact.page)
         if standing is not None and standing.page != fact.page:
             self._advance_evidence(wid[0], standing.page)
-        # The done-cell cache keys on this stamp, so it must move whenever a
-        # region gains a pose or an adopted affine changes.  Miss either and
-        # `done_cells` serves geometry the run has already superseded.
-        stamp_key = (wid[0], wid[2])
-        n_poses, gen_total = self._pose_stamp.get(stamp_key, (0, 0))
-        self._pose_stamp[stamp_key] = (
-            n_poses + (1 if standing is None else 0),
-            gen_total + (1 if affine_changed and standing is not None
-                         else 0))
+        # The done check's two stamps (2026-11-27): a window that places
+        # joins its region's placed windows, which an asking window scans
+        # for the poses overlapping it, and a changed affine moves the
+        # window's `_pose_gen` below, which every answer that consulted
+        # it and its own probe compare.  Miss either and the done check
+        # serves geometry the run has already superseded.  A window that
+        # places is judged on its reach from now on (`window_fully_done`),
+        # so its own answer as an asker is dropped, not kept for good.
+        if standing is None:
+            region = (wid[0], wid[2])
+            self._region_placed[region] = (
+                self._region_placed.get(region, ()) + (wid,))
+            self._done_asks.pop(wid, None)
         keys: list[FactKey] = []
         if standing is not None and standing.page != fact.page:
             vacated = (wid[0], wid[1], standing.page)
@@ -537,7 +545,7 @@ class _Folds:
             # an unplaced neighbour was suppressed on.  That neighbour
             # left the frontier through `stage() -> None`, not through
             # retire, and it wakes on its own done key (2026-10-03).
-            for reopened in self.reopened_done_windows(wid[0], wid[2]):
+            for reopened in self.reopened_done_windows(wid):
                 keys.append((KEY_WINDOW_DONE, reopened))
         if route_changed:
             keys.append((KEY_POSE_ROUTE, wid))
@@ -817,27 +825,6 @@ class _Folds:
                        keys, "adopted", covered)
         return True, keys, "other"
 
-    def _fold_color_pop(
-            self,
-            fact: data.ColorCtxPopulation) -> tuple[bool,
-                                                    tuple[FactKey, ...], str]:
-        key = (fact.capture_id, fact.level_index, fact.page)
-        standing = self._color_pops.get(key)
-        changed = (standing is None
-                   or standing.rung != fact.rung
-                   or not np.array_equal(standing.keys_pyx, fact.keys_pyx)
-                   or not np.array_equal(standing.states, fact.states)
-                   or not np.array_equal(standing.kinds, fact.kinds)
-                   or not np.array_equal(standing.bins, fact.bins)
-                   or not np.array_equal(standing.search, fact.search)
-                   or not np.array_equal(standing.scores, fact.scores,
-                                         equal_nan=True))
-        if not changed:
-            return False, (), "other"
-        self._color_pops[key] = fact
-        self._pop_lanes.setdefault((fact.page, fact.rung), set()).add(key)
-        return True, ((KEY_COLOR_POP, fact.page, fact.rung),), "other"
-
     def _fold_pooled_ctx(
             self,
             fact: data.PooledColorCtx) -> tuple[bool, tuple[FactKey, ...],
@@ -935,20 +922,6 @@ class _Folds:
         self._plane_fields[key] = fact
         return True, ((KEY_PLANE_FIELD,) + key,), "other"
 
-    def _fold_color_lane_fit(
-            self,
-            fact: color_region_head.ColorLaneFit,
-            ) -> tuple[bool, tuple[FactKey, ...], str]:
-        key = (fact.capture_id, fact.level_index, fact.page)
-        self._color_lane_assembled.setdefault(key, set()).update(
-            fact.assembled)
-        if fact.head_fitted:
-            self._color_lane_head_fits[key] = (
-                self._color_lane_head_fits.get(key, 0) + 1)
-        if fact.head is not None:
-            self._color_lane_head[key] = fact.head
-        return True, (), "other"
-
     def _fold_certificate(
             self,
             fact: data.Certificate) -> tuple[bool, tuple[FactKey, ...],
@@ -978,6 +951,21 @@ class _Folds:
                 f"(tile {key})")
         self._equations[index] = bit
         self._certificates[key] = fact
+        # THE DONE GRID moves here and only here (2026-11-27): the
+        # certificate that completes its tile -- every stream of the
+        # coding certified, the tile inside the page's grid -- makes the
+        # page's next grid, a new array; every other certificate leaves
+        # it, and no done check re-probes a pose for either.
+        if tiles.completes_tile(self.row, self._certificates, fact.page,
+                                fact.ty, fact.tx):
+            grid = self._done_grids.get(fact.page)
+            if grid is None or not grid[fact.ty, fact.tx]:
+                traced = sched_trace.TRACE.enabled  # the work meter
+                mark = sched_trace.TRACE.work_begin() if traced else (0, 0)
+                self._done_grids[fact.page] = tiles.with_done_tile(
+                    grid, self.row.tiles_yx, fact.ty, fact.tx)
+                if traced:
+                    sched_trace.TRACE.charge("done_grid_next", mark)
         # A certificate is new evidence for the field of every capture
         # standing on that face: its plane's own bits become a whole-tile
         # template there (design §2.5).  Which captures re-measure is the

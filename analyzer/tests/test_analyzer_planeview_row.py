@@ -24,6 +24,15 @@ H_REF = "L:c2-cmy8-r0850-p120-x1@3392x2368"
 SMALL_REF = "c3-cmy8-r0550@7x7"
 
 
+@pytest.fixture(scope="module")
+def h_row() -> tuple:
+    """`build_plane_row(H_REF, "C")`, built once for its five readers
+    (2026-11-24, the whole-lane review: about 0.22 s a build).  Read
+    only: a reader that needs a changed row copies it with
+    `dataclasses.replace`."""
+    return row_mod.build_plane_row(H_REF, "C")
+
+
 def test_the_plane_view_ref_round_trips():
     ref = row_mod.plane_view_ref(H_REF, "C")
     assert ref == f"PV:{H_REF}/C"
@@ -36,8 +45,8 @@ def test_a_malformed_plane_view_ref_is_refused(bad):
         row_mod.parse_plane_view_ref(bad)
 
 
-def test_the_plane_row_is_family_k_with_the_source_seed():
-    plane, source, report = row_mod.build_plane_row(H_REF, "C")
+def test_the_plane_row_is_family_k_with_the_source_seed(h_row: tuple) -> None:
+    plane, source, report = h_row
     assert plane.family is Family.K
     assert plane.seed == source.seed
     assert plane.sites_seed == source.sites_seed
@@ -47,6 +56,7 @@ def test_the_plane_row_is_family_k_with_the_source_seed():
     assert plane.pooled_fountain is False
     assert len(plane.streams) == 1
     assert plane.streams[0].stream_id == "C"
+    assert report["plane_index"] == row_mod.PLANE_OF["C"]
     # PLANE_K, not 0: `words.addressing_plane` reads this field for a K
     # row and the printed word values are word_values(seed, c, PLANE_K)
     # on both sides.  The tile attempt takes evidence column 0 instead.
@@ -65,8 +75,9 @@ def test_a_minted_k_row_would_have_carried_the_wrong_seed():
     assert minted.seed.startswith(identity.SEED_NAMESPACE)
 
 
-def test_the_bank_and_the_frame_are_the_cmy8_stream_s_own():
-    plane, source, report = row_mod.build_plane_row(H_REF, "C")
+def test_the_bank_and_the_frame_are_the_cmy8_stream_s_own(
+        h_row: tuple) -> None:
+    plane, source, report = h_row
     cmy8_c = row_mod.source_stream_fact(source, "C")
     assert plane.streams[0].rung_children == cmy8_c.rung_children
     assert plane.streams[0].user_bits == cmy8_c.user_bits == 3368
@@ -74,16 +85,17 @@ def test_the_bank_and_the_frame_are_the_cmy8_stream_s_own():
     assert report["rung"] == "r0850"
 
 
-def test_the_k_attempt_floor_equals_the_cmy8_bank_floor():
+def test_the_k_attempt_floor_equals_the_cmy8_bank_floor(h_row: tuple) -> None:
     from holo.receiver.plugins import tiles
 
-    plane, source, _ = row_mod.build_plane_row(H_REF, "C")
+    plane, source, _ = h_row
     bank = row_mod.source_stream_fact(source, "C").rung_children
     assert tiles.k_eff_bits(plane) == tiles._bank_active_bits(bank) == 3400
 
 
-def test_the_two_geometries_agree_everywhere_but_the_dust_row_order():
-    plane, source, report = row_mod.build_plane_row(H_REF, "C")
+def test_the_two_geometries_agree_everywhere_but_the_dust_row_order(
+        h_row: tuple) -> None:
+    plane, source, report = h_row
     mine = identity.build_site_geometry(plane)
     theirs = identity.build_site_geometry(source)
     for name in ("word_cells_yx", "shorten_flat", "payload_flat",
@@ -98,8 +110,9 @@ def test_the_two_geometries_agree_everywhere_but_the_dust_row_order():
             == set(map(tuple, theirs.extra_cells_yx.tolist())))
 
 
-@pytest.mark.parametrize("ref", [H_REF, SMALL_REF])
-@pytest.mark.parametrize("stream_id", ["C", "M"])
+#: H_REF/C is `test_the_plane_row_is_family_k_with_the_source_seed`'s
+@pytest.mark.parametrize("ref,stream_id", [(H_REF, "M"), (SMALL_REF, "C"),
+                                           (SMALL_REF, "M")])
 def test_every_stream_of_every_cmy8_row_frames(ref, stream_id):
     plane, source, report = row_mod.build_plane_row(ref, stream_id)
     assert plane.streams[0].stream_id == stream_id
@@ -124,9 +137,10 @@ def test_an_unknown_stream_is_refused():
         row_mod.build_plane_row(H_REF, "K")
 
 
-def test_the_geometry_guard_fires_when_the_sites_disagree():
+def test_the_geometry_guard_fires_when_the_sites_disagree(
+        h_row: tuple) -> None:
     """A hand-forged row with the wrong site seed must be refused."""
-    plane, source, _ = row_mod.build_plane_row(H_REF, "C")
+    plane, source, _ = h_row
     other = identity.mint_format(
         pitch=Fraction(1, 300), family=Family.CMY8,
         rungs=("r0850", "r0850", "r0850"), sites=110, gen=1,

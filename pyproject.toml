@@ -26,15 +26,39 @@ where = ["src"]
 include = ["paperholo*"]
 
 [tool.pytest.ini_options]
-# --dist loadgroup: xdist_group marks (tests/ modules that regenerate a shared
-# experiment build in place) run on one worker; every other test takes its
-# MODULE as its group (repo-root conftest.py), so session fixtures are built
-# once per module, not once per worker.
+# --dist loadscope: every module runs whole on one worker, so a module's
+# session and module fixtures are built once, not once per worker. Until
+# 2026-11-24 this was --dist loadgroup with the repo-root conftest.py marking
+# every unmarked test with its module as its xdist_group; pytest 9.2 stores
+# the node id in Node._id while pytest-xdist 3.8.0 writes the group suffix
+# into Node._nodeid, so the marks never reached the scheduler and modules
+# scattered (measured 2026-11-24: one module fixture built seven times,
+# 29.5 s against 2.9 s; receiver fast 26.4 -> 24.0 s wall, default 46 ->
+# 40.6 s wall under loadscope; src/holo/receiver/docs/SUITE-AUDIT-2026-11.md
+# section 3). The conftest hook stays and is inert under these versions.
+# What loadscope does not give: the paperholo lane's xdist_group marks per
+# experiment build directory span modules (the torn-read race of
+# 2026-09-06; that lane is optional); loadscope never reads an xdist_group
+# mark, so they act only under --dist loadgroup. 2026-11-24:
+# test_h3_cmy_cond.py's G13 carries no marks; it is one class per shape,
+# each class its own loadscope scope.
 # -n 8 is the default everywhere; -n 0 runs serially for debugging/pdb. The
 # paperholo lane (tests/, changed or run rarely per Germano's 2026-09-06
 # ruling) is not in testpaths below and is explicit:
 # `env/bin/python -m pytest tests --ignore=tests/holo -q`.
 # 2026-09-06: paperholo dropped from testpaths, -n 8 added as the default.
-addopts = "-n 8 --dist loadgroup"
+# The bootstrap lane (bootstrap/, the deep-time chain's tests; bootstrap/
+# README.md) is explicit the same way, with these addopts:
+# `PYTHONPATH=src:. env/bin/python -m pytest bootstrap -q`. Its test files
+# put their own folders on sys.path; pytest's default norecursedirs keeps
+# bootstrap/build/ out. 2026-11-08: the lane named here (card 3 of
+# bootstrap/PIPELINE-REVIEW-2026-11-08.md).
+# The receiver lane (src/holo: the receiver's tests and the sawtooth tool's,
+# the only test trees under it) is explicit the same way, with these addopts:
+# `env/bin/python -m pytest src/holo -q` at every commit;
+# `HOLO3_RUN_SLOW_TESTS=1` adds their decodes, `SAWTOOTH_RUN_BY_HAND=1` on top
+# the sawtooth tool's six by-hand ids. 2026-11-27: the sawtooth tool's tests
+# joined it (the owner's ruling); src/holo/receiver/docs/API.md, "Test lanes".
+addopts = "-n 8 --dist loadscope"
 testpaths = ["tests/holo", "analyzer/tests", "util/tests"]
 pythonpath = ["src"]

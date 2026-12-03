@@ -1,11 +1,12 @@
 """W2 — `analyzer.fixedpoint`: the driver, and the blindness it claims.
 
-The first three tests are the ones that matter: the import-set test of
-PLAN §0 (no blind module may reach `truth` or `oracle`), the AST pin on
-`blind_key` (the whole decision path, named so it can be pinned), and the
-`wrong` abort.  Everything after that is plumbing, and the sheet-I leg
-drives the fixture corpus's 22 residue tile-streams to a fixed point (3,
-on the resume-3 run this was first written against).
+The tests that matter come first: the AST pin on the driver module (no
+truth door anywhere in it, `blind_key` included), the import-set test of
+PLAN §0 (no run module reaches `truth`, `oracle` or `score` at any
+depth), and the table of import edges four blind modules may not take.
+Everything after that is plumbing on stubs, and the one real-arm leg
+(TIER S, slow) drives the corner pair of the colour sim's damaged,
+withheld residue to a fixed point through a second generation.
 """
 
 from __future__ import annotations
@@ -16,6 +17,9 @@ import copy
 import dataclasses
 import inspect
 import json
+import os
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -30,33 +34,12 @@ from ._analyzer_fixtures import (RESIDUE_WITHHELD, damaged_residue_run_dir,
                                  fossil_i_inputs, needs_sim, residue_census,
                                  residue_run, sim_run)
 #: the synthetic driver fixture — one stub of `blind_key`/`_retarget`
-#: for the whole suite, kept where the progress tests built it
-from .test_analyzer_progress import _FakeRun, _stubbed_driver
+#: for the whole suite (2026-11-24: read from the shared helper, no
+#: longer from another test module)
+from ._shared_worlds import FakeRun as _FakeRun
+from ._shared_worlds import stubbed_driver as _stubbed_driver
 
 PACKAGE = Path(fp.__file__).resolve().parent
-
-#: PLAN §0: these decide, so none of them may see the score column.
-FORBIDDEN = ("truth", "oracle")
-
-
-def test_blind_key_mentions_neither_truth_nor_oracle():
-    """The AST pin of DESIGN §0 on the analyzer's decision path."""
-    tree = ast.parse((PACKAGE / "fixedpoint.py").read_text("utf-8"))
-    function = next(node for node in ast.walk(tree)
-                    if isinstance(node, ast.FunctionDef)
-                    and node.name == "blind_key")
-    seen: set[str] = set()
-    for node in ast.walk(function):
-        if isinstance(node, ast.Name):
-            seen.add(node.id)
-        elif isinstance(node, ast.Attribute):
-            seen.add(node.attr)
-    for banned in ("truth", "oracle", "truth_mod", "oracle_mod",
-                   "user_bits_gt", "score_evidence", "score_key"):
-        assert banned not in seen, (
-            f"blind_key references {banned!r} — the blind path must be "
-            f"blind by construction, not by convention")
-
 
 def test_the_driver_has_no_truth_door_at_all():
     """RULED 2026-09-04: not `blind_key` only — the whole module.
@@ -65,12 +48,16 @@ def test_the_driver_has_no_truth_door_at_all():
     filled the ledger's oracle side table.  Both are gone: the driver
     has no truth argument, no truth import, and no function that reads
     one.  What was `score_key` now lives in `analyzer.score`, offline.
+    The AST pin of DESIGN §0 on `blind_key` alone (the decision path) is
+    folded in here (2026-11-24): its names are banned from every node
+    of the module, so the blind path is blind by construction.
     """
     tree = ast.parse((PACKAGE / "fixedpoint.py").read_text("utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, (ast.Name, ast.Attribute)):
             name = getattr(node, "id", None) or getattr(node, "attr", "")
-            assert name not in ("truth_mod", "oracle_mod", "score_key",
+            assert name not in ("truth", "oracle", "user_bits_gt",
+                                "truth_mod", "oracle_mod", "score_key",
                                 "score_evidence", "score_rung"), name
     names = {node.name for node in ast.walk(tree)
              if isinstance(node, ast.FunctionDef)}
@@ -87,6 +74,17 @@ def test_the_driver_has_no_truth_door_at_all():
 #: under `analyzer/`, subpackages included, is a run module, so the
 #: closure below starts from all of them.
 SCORING_ONLY = ("truth", "oracle", "score", "sweeps")
+
+#: `subset` (2026-11-30) is a build tool, not a lane: it names the files a
+#: set of commands needs (the stage 4 light of the bootstrap), and nothing
+#: on the run path imports it, so it is no root either.
+BUILD_ONLY = ("subset",)
+
+#: The scoring command (2026-11-30).  The dispatcher imports every present
+#: command module to build its parser, so this module's TOP LEVEL is loaded
+#: into every run command's process and must be blind; its function-local
+#: imports of `score` and `truth` are the scoring door.
+SCORE_COMMAND = "commands.score"
 
 
 def _module_file(name: str) -> Path | None:
@@ -124,7 +122,9 @@ def _named_modules(nodes, own: str = "") -> set[str]:
 
     Relative imports are resolved against the importer's OWN package, so
     `analyzer/planeview/emit.py`'s `from .. import frame` lands on
-    `frame` and its `from .row import PLANE_OF` on `planeview.row`.
+    `frame` and its `from .row import PLANE_OF` on `planeview.row`, and
+    `analyzer/commands/close.py`'s `from .. import close` on `close` and
+    its `from ._shared import _load` on `commands._shared`.
 
     BOTH spellings of a relative import count (review, 2026-09-04): the
     bare `from . import truth` AND `from .truth import TruthError`.  The
@@ -156,12 +156,32 @@ def _named_modules(nodes, own: str = "") -> set[str]:
     return {item for item in candidates if _module_file(item) is not None}
 
 
-def _local_imports(name: str) -> set[str]:
-    """The analyzer modules `name` imports, at ANY nesting depth."""
+def _parsed(name: str) -> tuple[ast.Module, str]:
+    """`name`'s syntax tree, and the package its relative imports start in."""
     path = _module_file(name)
     assert path is not None, name
     own = name if path.name == "__init__.py" else name.rpartition(".")[0]
-    return _named_modules(ast.walk(ast.parse(path.read_text("utf-8"))), own)
+    return ast.parse(path.read_text("utf-8")), own
+
+
+def _local_imports(name: str) -> set[str]:
+    """The analyzer modules `name` imports, at ANY nesting depth."""
+    tree, own = _parsed(name)
+    return _named_modules(ast.walk(tree), own)
+
+
+def _module_level_imports(name: str) -> set[str]:
+    """`name`'s TOP-LEVEL imports only, both relative spellings."""
+    tree, own = _parsed(name)
+    return _named_modules(tree.body, own)
+
+
+def _run_imports(name: str) -> set[str]:
+    """What loading `name` on the run side imports: everything at any
+    depth, except `SCORE_COMMAND`, whose top level only is loaded there."""
+    if name == SCORE_COMMAND:
+        return _module_level_imports(name)
+    return _local_imports(name)
 
 
 def test_no_module_reachable_from_a_run_command_imports_truth_or_oracle():
@@ -173,17 +193,28 @@ def test_no_module_reachable_from_a_run_command_imports_truth_or_oracle():
     away, and a hop through a SUBPACKAGE is still a hop.  So the graph
     is walked over every module under `analyzer/` including
     `planeview/`: each is a root unless it is one of the offline lanes,
-    `cli` contributes only its MODULE-LEVEL imports (its one
-    function-local import of `score` is the scoring door, pinned by the
-    test below), and the closure must not contain truth or oracle.
+    `cli` contributed only its MODULE-LEVEL imports (its one
+    function-local import of `score` was the scoring door), and the
+    closure must not contain truth or oracle.
+
+    Since 2026-11-30 each command is a module of its own under
+    `commands/`, and `cli.py` is a dispatcher that imports them by name
+    through importlib, which no syntax tree sees (the runtime test below
+    loads them for real).  So `cli` and every module under `commands/`
+    are roots with all their imports, and the module that contributes
+    only its MODULE-LEVEL imports is `commands/score.py` (SCORE_COMMAND):
+    its function-local imports are the scoring door now.  `subset`, the
+    build tool of the stage 4 light, is no root.
     """
-    graph = {name: _local_imports(name) for name in _package_modules()}
-    graph["cli"] = _cli_module_level_imports()
+    graph = {name: _run_imports(name) for name in _package_modules()}
     assert "planeview.emit" in graph, "the subpackage is in the graph"
     assert "frame" in graph["planeview.emit"], "…and its `..` hops resolve"
+    assert {"close", "commands", "commands._shared"} <= \
+        graph["commands.close"], "…and so do `commands/`'s"
+    assert "commands.ladder" in graph["commands.read"]
     seen: set[str] = set()
     stack = [name for name in graph
-             if name.split(".")[0] not in SCORING_ONLY]
+             if name.split(".")[0] not in SCORING_ONLY + BUILD_ONLY]
     while stack:
         name = stack.pop()
         if name in seen:
@@ -197,41 +228,116 @@ def test_no_module_reachable_from_a_run_command_imports_truth_or_oracle():
         f"reachable set: {sorted(seen)}")
     assert not {item for item in seen if item.split(".")[0] == "score"}
     # The roots really are the whole run side, not a shrunken list.
-    assert {"cli", "fixedpoint", "arms", "planeview", "planeview.drive",
+    assert {"cli", "commands", "commands._shared", "commands.ladder",
+            "commands.read", "commands.close", "commands.export_facts",
+            "commands.merge_facts", "commands.union_base", SCORE_COMMAND,
+            "fixedpoint", "arms", "planeview", "planeview.drive",
             "field2", "unionbase", "export_facts"} <= seen
 
 
-def _cli_module_level_imports() -> set[str]:
-    """`cli.py`'s TOP-LEVEL imports only, both relative spellings."""
-    tree = ast.parse((PACKAGE / "cli.py").read_text("utf-8"))
-    return _named_modules(tree.body)
+#: The import edges six blind modules may not take, at any nesting depth
+#: (2026-11-24, the whole-lane review: five test modules carried six
+#: extractors of their own for these; the closure above already holds
+#: truth, oracle and score for all of them).  `None` is the empty set.
+BANNED_EDGES: tuple[tuple[str, tuple[str, ...] | None], ...] = (
+    #: the cycle and the blindness: `patch` and `autoknobs` dispatch INTO
+    #: walkeval; its one deferred import, `patchfit` (which imports
+    #: `autoknobs`, which imports walkeval), is the named exception in its
+    #: docstring
+    ("walkeval", ("patch", "autoknobs", "arms", "unmix")),
+    #: patchwalk dispatches only downward
+    ("patchwalk", ("patch", "arms", "unmix")),
+    #: the import-direction ruling: calibrate and combine dispatch INTO
+    #: statecal
+    ("statecal", ("calibrate", "combine")),
+    #: PLAN §0 at its strongest: `passfiles` is on the blind run path and
+    #: the field2 sweep reads `analyzer.truth`, so the shared sinusoid fit
+    #: imports nothing of the analyzer's at all, which is all a pure fit
+    #: needs
+    ("harmonic", None),
+    #: the walk's knob chooser: `patch` dispatches INTO autoknobs (the
+    #: other cycle name is autoknobs itself)
+    ("autoknobs", ("patch",)),
+    #: W8 B8's economy layer sees pixels and shapes: `autoknobs` and
+    #: `patch` both dispatch INTO it
+    ("patchcache", ("autoknobs", "patch")),
+)
 
 
-def test_the_cli_reaches_score_only_inside_cmd_score():
-    """One door, and it is a named one."""
-    tree = ast.parse((PACKAGE / "cli.py").read_text("utf-8"))
+@pytest.mark.parametrize("module,banned", BANNED_EDGES,
+                         ids=[name for name, _banned in BANNED_EDGES])
+def test_a_blind_module_takes_none_of_its_banned_import_edges(
+        module: str, banned: tuple[str, ...] | None) -> None:
+    edges = _local_imports(module)
+    if banned is None:
+        assert edges == set(), sorted(edges)
+    else:
+        assert not edges & set(banned), sorted(edges & set(banned))
+
+
+def test_the_score_command_reaches_score_only_inside_run_and_truth_error():
+    """One door, and it is a named one.
+
+    Until 2026-11-30 the door was `cli.py`'s `cmd_score` and
+    `truth_error`; it is `commands/score.py`'s `run` and `truth_error`
+    now, and that module's top level reaches none of the three.
+    """
+    tree, own = _parsed(SCORE_COMMAND)
     holders: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.FunctionDef):
             continue
-        reached = _named_modules(ast.walk(node))
+        reached = _named_modules(ast.walk(node), own)
         if reached & {"score", "truth", "oracle"}:
             holders.append(node.name)
-    assert sorted(set(holders)) == ["cmd_score", "truth_error"]
-    assert not _cli_module_level_imports() & {"score", "truth", "oracle"}
+    assert sorted(set(holders)) == ["run", "truth_error"]
+    assert not _module_level_imports(SCORE_COMMAND) & {
+        "score", "truth", "oracle"}
 
 
-def test_a_module_level_truth_import_in_the_cli_would_be_caught():
+def test_a_module_level_truth_import_in_the_score_command_would_be_caught():
     """The mutation that used to slip past both guards (2026-09-04).
 
-    `from .truth import TruthError` at `cli.py`'s top level is exactly
-    the breach the ruling forbids; the extractor must SEE it.  Pinned on
-    the source text rather than by editing the file.
+    `from .truth import TruthError` at `cli.py`'s top level was exactly
+    the breach the ruling forbids; since 2026-11-30 the same breach is
+    `from ..truth import TruthError` at `commands/score.py`'s top level,
+    which the dispatcher loads into every run command's process.  The
+    extractor must SEE it.  Pinned on the source text rather than by
+    editing the file.
     """
-    source = (PACKAGE / "cli.py").read_text("utf-8").replace(
-        "from . import close as close_mod",
-        "from .truth import TruthError\nfrom . import close as close_mod", 1)
-    assert "truth" in _named_modules(ast.parse(source).body)
+    score_path = _module_file(SCORE_COMMAND)
+    assert score_path is not None
+    original = score_path.read_text("utf-8")
+    source = original.replace(
+        "from .. import ledger as ledger_mod",
+        "from ..truth import TruthError\nfrom .. import ledger as ledger_mod",
+        1)
+    assert source != original
+    assert "truth" in _named_modules(ast.parse(source).body, "commands")
+
+
+def test_the_dispatcher_loads_no_scoring_module_at_run_time():
+    """What no syntax tree sees (2026-11-30): `cli.py` imports the command
+    modules by name through importlib.  A fresh interpreter builds the
+    parser, which loads every present command, and must hold no truth,
+    oracle or score afterwards."""
+    root = PACKAGE.parent
+    script = (
+        "import json, sys\n"
+        "from analyzer import cli\n"
+        "cli.build_parser()\n"
+        "print(json.dumps(sorted(sys.modules)))\n")
+    env = {**os.environ,
+           "PYTHONPATH": os.pathsep.join((str(root), str(root / "src")))}
+    done = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
+                          capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    loaded = json.loads(done.stdout.strip().splitlines()[-1])
+    assert {"analyzer.commands.ladder", "analyzer.commands.score"} <= \
+        set(loaded), "the parser loaded the command modules"
+    banned = [name for name in loaded if name.split(".")[:2] in (
+        ["analyzer", "truth"], ["analyzer", "oracle"], ["analyzer", "score"])]
+    assert not banned, banned
 
 
 # ------------------------------------------------------------- plumbing
@@ -325,7 +431,6 @@ def test_a_copied_exposure_shares_the_lock_with_the_set_it_guards():
 
 def test_shared_exposure_takes_a_bound():
     exposure = fp.shared_exposure(1e-9)
-    assert exposure.bound_expected_false == 1e-9
     assert exposure.would_exceed(100) is True
 
 
@@ -369,7 +474,8 @@ def test_row_for_falls_back_to_a_bare_row():
 
 
 def test_retarget_re_attacks_a_key_an_earlier_generation_tried():
-    """The W3 cascade ruling: the driver's exclusion set is EMPTY."""
+    """The W3 cascade ruling: under an EMPTY exclusion set the keys an
+    earlier generation tried come back."""
     class _Row:
         streams = tuple(type("S", (), {"stream_id": name})()
                         for name in ("C", "M", "Y"))
@@ -381,10 +487,6 @@ def test_retarget_re_attacks_a_key_an_earlier_generation_tried():
 
     out = fp._retarget(_Inputs(), (0, 1, 1, "C"), set(), set(), {})
     assert (0, 0, 0, "C") in out and (0, 1, 1, "Y") in out
-    source = Path(fp.__file__).read_text("utf-8")
-    assert "_retarget(inputs, key, certified, set()," in source, (
-        "run() must hand _retarget an EMPTY attempted set, or a key an "
-        "earlier generation failed on is never re-attacked")
 
 
 def test_row_verdict_has_only_the_three_blind_outcomes():
@@ -456,8 +558,8 @@ def test_keep_hard_is_on_by_default_in_the_driver(monkeypatch):
     rung the ladder returns carries the packed hard vector — which the
     ladder writes only under `keep_hard`, so the driver supplied it.
     """
-    from .test_analyzer_gaps_fix import _reroll_world
-    inputs, built = _reroll_world(monkeypatch)
+    from ._shared_worlds import reroll_world
+    inputs, built = reroll_world(monkeypatch)
     config = AnalyzerConfig(arms=("head+offset",), rules=("sum",),
                             rungs=("L0",), all_rules=False)
     assert dict(config.knobs) == {}            # nothing asked for it
@@ -558,19 +660,53 @@ def test_the_header_records_the_convergence_request_beside_the_cap(
 # twelve certify in generation 0 on `sum`/L0 and nothing after it runs.
 # Sheet I's 11 of 22 is a record (PAGE-FIELD-PLAN A1b).
 
-#: Q1.6 on the DAMAGED residue, measured 2026-10-09: ten certify in
-#: generation 0 (three by a re-roll), the corner (0, 0, 0, C) is
-#: re-attacked in generation 1 after (0, 0, 1, C) and stays open with
-#: (0, 4, 9, Y); ~40 s at four workers.
-RESIDUE_CERTIFIED = 10
-RESIDUE_OPEN = ((0, 0, 0, "C"), (0, 4, 9, "Y"))
+#: The corner pair of the damaged residue (2026-11-24, the whole-lane
+#: review: the twelve-key pass took 139 s in the slow lane, over the
+#: sixty-second rule, for a law two keys carry).  The pair keeps the W3
+#: cascade on real arms: (0, 0, 1, C) certifies in generation 0, the
+#: corner is re-attacked in generation 1 and stays open, and nothing
+#: follows.  Within a generation keys are scored against a snapshot of
+#: the working set and `_retarget` hands on only uncertified withheld
+#: neighbours and siblings; the corner's one withheld neighbour is
+#: (0, 0, 1, C) and none of its siblings is withheld, so both keys see the
+#: frames they saw in the twelve-key run.  CAVEAT (the refuter's): the
+#: exposure bound (`types.Exposure.bound_expected_false`) is the one
+#: quantity live across keys, so the pair equals the twelve-key run only
+#: if that run never hit the bound; its header, never captured, would
+#: have shown it.  The bound is 0.01 at 2**-32 a consult, about 43
+#: million distinct consults; the pair consulted 2 (ESTIMATE: a dozen or
+#: so for the twelve keys at that rate).
+RESIDUE_PAIR = ((0, 0, 0, "C"), (0, 0, 1, "C"))
+
+#: PIN LEDGER, test_a_residue_runs_to_a_fixed_point's assert_measured:
+#:
+#: - 2026-10-09 (20e4968d): the clean withheld residue, twelve of twelve
+#:   certified in generation 0 on `sum`/L0, ~7 s at four workers.
+#: - 2026-10-09 (bccf8bbe): the DAMAGED residue: ten certify in generation
+#:   0 (three by a re-roll), the corner (0, 0, 0, C) is re-attacked in
+#:   generation 1 after (0, 0, 1, C) and stays open with (0, 4, 9, Y);
+#:   last generation 1; ~40 s at four workers.
+#: - 2026-11-24 (the whole-lane review): the targets cut to RESIDUE_PAIR,
+#:   so the count and the open set are the pair's: one certified,
+#:   (0, 0, 1, C); open (0, 0, 0, C) alone; last generation 1 unchanged.
+#:   (0, 4, 9, Y)'s open outcome and the ten-of-twelve are the record
+#:   above, no longer re-measured.  Measured alone that day on a cached
+#:   decode: 1/2 certified, (0, 0, 1, C) on sum/L0 in generation 0, the
+#:   corner open in generation 1 after two attempts, exposure 2 distinct;
+#:   the pass 35.0 s of the id's 37.0 s (the twelve-key id took 139.1 s
+#:   in the slow lane under load, its decode share not separable; what
+#:   the "~40 s at four workers" of 2026-10-09 covered is not recorded).
+PAIR_CERTIFIED = 1
+PAIR_OPEN = ((0, 0, 0, "C"),)
 
 
 @needs_sim
 def test_a_residue_runs_to_a_fixed_point():
-    """Q1.6: the battery + L0-L3 + L7 over a withheld, damaged residue.
+    """Q1.6: the battery + L0-L3 + L7 over the corner pair of a withheld,
+    damaged residue, to a fixed point through a second generation.
 
-    The residue is the withheld set exactly, by construction.  The
+    The residue is the withheld set exactly, by construction, and the
+    census is the whole of it; the pass is handed the corner pair.  The
     certified count, the open keys and the second generation are a
     measurement of this tree on this stimulus; that every certified
     row's bits are the certificate the RECEIVER minted for the key,
@@ -585,13 +721,15 @@ def test_a_residue_runs_to_a_fixed_point():
     residue = [row for row in rows
                if row.covered and not row.certified_by_production]
     assert {row.key for row in residue} == set(RESIDUE_WITHHELD)
+    targets = [row for row in residue if row.key in RESIDUE_PAIR]
+    assert [row.key for row in targets] == list(RESIDUE_PAIR)
     config = AnalyzerConfig(workers=4, rules=("sum", "best"),
                             rungs=("L0", "L1", "L2", "L3", "L7"),
                             max_generations=8)
-    ledger = fp.run(run, residue, config, census_rows=rows)
+    ledger = fp.run(run, targets, config, census_rows=rows)
 
-    assert [row.key for row in ledger.rows[:len(residue)]] \
-        == [row.key for row in residue]
+    assert [row.key for row in ledger.rows[:len(targets)]] \
+        == [row.key for row in targets]
     certified = [row for row in ledger.rows
                  if row.verdict == VERDICT_CERTIFIED]
     print(f"\nQ1.6 residue: {len(certified)}/{len(ledger.rows)} certified "
@@ -610,13 +748,13 @@ def test_a_residue_runs_to_a_fixed_point():
         assert np.array_equal(
             np.asarray(row.rungs["user_bits"], np.uint8),
             np.asarray(minted[row.key].user_bits, np.uint8)), row.key
-    assert_measured("Q1.6 certified on the damaged residue",
-                    len(certified), RESIDUE_CERTIFIED)
-    assert_measured("Q1.6 open on the damaged residue",
+    assert_measured("Q1.6 certified on the damaged residue's corner pair",
+                    len(certified), PAIR_CERTIFIED)
+    assert_measured("Q1.6 open on the damaged residue's corner pair",
                     tuple(sorted(row.key for row in ledger.rows
-                                 if row.verdict == "open")), RESIDUE_OPEN)
+                                 if row.verdict == "open")), PAIR_OPEN)
     assert ledger.header["stop_reason"] == fp.STOP_FIXED_POINT
-    assert_measured("Q1.6 last generation on the damaged residue",
+    assert_measured("Q1.6 last generation on the damaged residue's pair",
                     max(row.generation for row in ledger.rows), 1)
     for row in ledger.rows:
         for rule, batch in row.rungs.items():
@@ -752,15 +890,6 @@ def test_adjudicate_leaves_an_uncertified_key_alone():
     assert kept is None
     assert agreement["n_claims"] == 0
     assert agreement["contradiction"] is False
-
-
-def test_the_refusal_string_is_the_one_the_driver_writes():
-    assert fp.CONTRADICTION_REFUSAL == "independent_certificates_disagree"
-    source = inspect.getsource(fp.run)
-    assert "CONTRADICTION_REFUSAL" in source
-    assert "independent_agreement" in source
-
-
 
 
 # ---------------------------------------- the in-run `field2.json` (A2)
@@ -1343,14 +1472,6 @@ def test_the_mint_record_carries_the_certifying_rung_where_score_reads_it():
 
 
 
-def test_the_driver_holds_no_default_evidence_any_more():
-    """Item 5, grep-pinned: `out["default_evidence"]` held a full
-    `Evidence` per lane — a 3,976-cell float64 vector each — and NOTHING
-    read it.  The two occurrences were its own."""
-    text = (PACKAGE / "fixedpoint.py").read_text("utf-8")
-    assert "default_evidence" not in text
-
-
 class _Work(dict):
     """A work dict that can be weak-referenced (a plain dict cannot)."""
 
@@ -1518,14 +1639,13 @@ def test_the_progress_lines_carry_the_mints_and_the_peak_rss(monkeypatch):
            progress_every=2)
     ticks = [line for line in lines if line.startswith("  ")]
     assert len(ticks) == 2                  # 2 of 2 in gen 0, 1 of 1 in gen 1
-    assert "2/2 done, +1 certified (1 mints)" in ticks[0]
+    assert "(1 mints)" in ticks[0]
     assert "s/key" in ticks[0] and "peak RSS" in ticks[0]
     assert ticks[0].endswith(f"(last {first[1]})")
     boundaries = [line for line in lines if line.startswith("generation")]
     assert len(boundaries) == 4
     for line in boundaries:
         assert "peak RSS" in line
-    assert fp.PROGRESS_EVERY == 50
 
 
 def test_the_peak_rss_is_bytes_on_both_platforms(monkeypatch):

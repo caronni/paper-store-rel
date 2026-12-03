@@ -11,10 +11,8 @@ test here drives an in-memory engine through its own doors (`_ingest`,
 """
 from __future__ import annotations
 
-import ast
 import dataclasses
 import heapq
-import tempfile
 from concurrent.futures import Future
 from pathlib import Path
 
@@ -34,7 +32,7 @@ def _place_engine() -> engine._Engine:
         scans=(Path("scan.tiff"),), dpis=(1200.0,),
         format_ref=_h3_facts.FORMAT_REF, max_pages=1, workers=1,
         complete=False, no_close=False, diag_port=None,
-        run_dir=Path(tempfile.mkdtemp(prefix="h3-lifecycle-")))
+        run_dir=_h3_facts.bench_run_dir("h3-lifecycle-"))
     instance = engine._Engine(request, [])
     instance._ingest(_h3_facts.capture())
     # the shared survey supports an 85x85 corner, which leaves the one
@@ -371,8 +369,12 @@ def _pass_through_engine(instance: engine._Engine, wid: tuple,
     instance._merge(executor.finish())
 
 
-def test_a_pose_refusal_sleeps_but_still_owes_its_quartering(monkeypatch):
-    """`pose_refused` puts a window to sleep AND arms the rung.
+@pytest.mark.parametrize("refusal", ["pose_refused", "terms_refused"])
+def test_a_pose_refusal_sleeps_but_still_owes_its_quartering(monkeypatch, refusal):
+    """`pose_refused` puts a window to sleep AND arms the rung, and so does
+    `terms_refused` (2026-11-26, SAWTOOTH-SPLIT step 4: the fit refused
+    because the window's lines or joints could not be applied to its pose,
+    the same refusal under its own name).
 
     Two laws in one fold.  (1) `place` reads its own `place_stage` key,
     so the fold that records the sleep is the fact that wakes the
@@ -391,7 +393,7 @@ def test_a_pose_refusal_sleeps_but_still_owes_its_quartering(monkeypatch):
     parent_wid = instance.windows()[0]
     state = instance.place_stage(parent_wid)
     _place_job_returning(monkeypatch, dataclasses.replace(
-        _refusal(instance, parent_wid), outcome="pose_refused"))
+        _refusal(instance, parent_wid), outcome=refusal))
     _pass_through_engine(instance, parent_wid)
     assert state.dormant_since is not None and state.subdivide_armed is True
     assert place_sched.dormant(instance, state, parent_wid) is False
@@ -447,23 +449,6 @@ def test_a_wake_during_the_pass_is_not_swallowed_by_its_sleep(
     assert [(plugin, subject, stage) for plugin, subject, _c, _s, stage
             in instance._inflight.values()] == [
         ("place", wid, place.STAGE_WORD_CENTRE)], "and it fires again"
-
-
-def test_store_folds_reads_no_engine_bookmark_by_plugin_name():
-    """The fold stamps a sleep through the generic merging accessor.
-
-    `self.worker_version("place", wid)` from inside a fold read the
-    engine's bookmark by plugin name -- the coupling the 2026-10-03
-    re-review flagged, and the stamp that swallowed mid-pass wakes.
-    """
-    from holo.receiver import store_folds
-    path = Path(store_folds.__file__)
-    tree = ast.parse(path.read_text(), filename=str(path))
-    calls = [node for node in ast.walk(tree)
-             if isinstance(node, ast.Call)
-             and isinstance(node.func, ast.Attribute)
-             and node.func.attr == "worker_version"]
-    assert calls == []
 
 
 def test_the_last_child_to_settle_re_arms_the_parent_cold():

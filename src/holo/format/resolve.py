@@ -10,6 +10,11 @@ here, in strict precedence order:
    resolved through FORMAT_ROWS or the fossil catalogue, byte-exactly.
 3. Anything else — the v2 grammar (normalizing parse).
 
+Case: a reference is lower-cased before routes 2 and 3 (2026-11-02: a
+printed margin may spell the id in capitals, C3-K-R0547@35x24); every
+catalogue key is lower-case, so lower-case references resolve as before.
+A fossil reference (route 1) stays byte-exact.
+
 Because fossil matching is byte-exact and the v2 grammar refuses legacy
 spellings (no family token), the namespaces cannot shadow each other.
 The resolver is total over every identity ever persisted, which is why
@@ -31,6 +36,7 @@ def resolve_format_ref(ref: str) -> FormatSpec:
     diagnosis."""
     if is_fossil_ref(ref):
         return resolve_fossil_spec(strip_fossil_ref(ref))
+    ref = ref.lower()
     row = FORMAT_ROWS.get(ref)
     if row is not None:
         return row

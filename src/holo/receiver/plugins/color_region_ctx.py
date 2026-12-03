@@ -183,18 +183,60 @@ def context_neighbour_counts(
             neighbours_present[row_y, row_x] == 8)
 
 
-#: EXACT BITS WIN: where a cell is known (format furniture, or a
-#: prior-barrier certificate) its ink comes from the known bits, never
+#: EXACT BITS WIN AT THE READ: where a cell is known (format furniture, or
+#: a prior-barrier certificate) its ink comes from the known bits, never
 #: from the detector.  Cells are deduplicated region-wide in ascending
 #: patch order, so bins never depend on window iteration order.
+#:
+#: THE FIT'S BINS ARE PROVISIONAL FOR EVERY CELL (AMENDED 2026-11-22, the
+#: owner's ruling on measure/e049_colour_head_labels/, the study
+#: docs/COLOUR-HEAD-2026-11-21.md §10).  A certified payload cell's eight
+#: neighbours are all known, so with exact bits its bin is the true count,
+#: while a pilot's and the remainder's bins are the head's provisional read;
+#: curves fitted on exact counts and read on provisional ones cost the
+#: remainder 0.01 to 0.03 of cell error on page 7 of experiment 049 once
+#: certified cells were labels.  So the curves are fitted on the bins the
+#: head will read on, every neighbour provisional, and the rows are read
+#: with exact bits where known, which the controls measured harmless and
+#: the fix measured to remove the harm to the selection's residue
+#: (README §7 there).  One provisional read serves both bin sets.
 def region_context_bins(
     rows: tuple[WindowRows, ...],
     evidence_of: Callable[[int], np.ndarray],
     cmy8: bool,
     state_ids: tuple[int, ...] | None = None,
 ) -> tuple[np.ndarray, ...]:
+    """The READ's bins: exact bits where a cell is known, the head's
+    provisional read elsewhere.  What an assembly reads with, and what the
+    emitted rows of a fit are read with."""
+    return _region_bins(rows, evidence_of, cmy8, state_ids, fit_too=False)[1]
+
+
+def region_context_bins_pair(
+    rows: tuple[WindowRows, ...],
+    evidence_of: Callable[[int], np.ndarray],
+    cmy8: bool,
+    state_ids: tuple[int, ...] | None = None,
+) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    """(the FIT's bins, the READ's bins) from one provisional read.
+
+    The fit's bins count every neighbour by the head's provisional read,
+    known or not, which is the count the remainder's cells carry when the
+    curves are applied to them; the read's bins let exact bits win.  The
+    second convolution per plane is the whole extra cost."""
+    return _region_bins(rows, evidence_of, cmy8, state_ids, fit_too=True)
+
+
+def _region_bins(
+    rows: tuple[WindowRows, ...],
+    evidence_of: Callable[[int], np.ndarray],
+    cmy8: bool,
+    state_ids: tuple[int, ...] | None,
+    fit_too: bool,
+) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
     cells_list: list[np.ndarray] = []
-    ink_list: list[np.ndarray] = []
+    provisional_list: list[np.ndarray] = []
+    read_list: list[np.ndarray] = []
     order = sorted(range(len(rows)),
                    key=lambda index: int(rows[index].patch_ordinal))
     for ordinal in order:
@@ -204,28 +246,35 @@ def region_context_bins(
         known = np.asarray(window.known_component_mask, np.bool_)
         bits = np.asarray(window.known_component_bits, np.uint8) > 0
         cells_list.append(page_cells)
-        ink_list.append(np.where(known, bits, values))
+        provisional_list.append(values)
+        read_list.append(np.where(known, bits, values))
     stacked = np.concatenate(cells_list)
-    stacked_ink = np.concatenate(ink_list)
     width = int(stacked[:, 1].max()) + 1
     keys = stacked[:, 0] * np.int64(width) + stacked[:, 1]
     unique, first, inverse = np.unique(
         keys, return_index=True, return_inverse=True)
     unique_cells = stacked[first]
-    unique_ink = stacked_ink[first]
-    bins = np.empty((unique.size, 3), np.int8)
-    for plane in range(3):
-        counts, valid = context_neighbour_counts(
-            unique_cells, unique_ink[:, plane])
-        bins[:, plane] = np.where(valid, counts, np.int8(-1))
-    scattered = bins[inverse]
-    parts: dict[int, np.ndarray] = {}
-    start = 0
-    for ordinal in order:
-        stop = start + int(rows[ordinal].page_cells_yx.shape[0])
-        parts[ordinal] = np.ascontiguousarray(scattered[start:stop])
-        start = stop
-    return tuple(parts[ordinal] for ordinal in range(len(rows)))
+
+    def bins_of(stacked_ink: np.ndarray) -> tuple[np.ndarray, ...]:
+        unique_ink = stacked_ink[first]
+        bins = np.empty((unique.size, 3), np.int8)
+        for plane in range(3):
+            counts, valid = context_neighbour_counts(
+                unique_cells, unique_ink[:, plane])
+            bins[:, plane] = np.where(valid, counts, np.int8(-1))
+        scattered = bins[inverse]
+        parts: dict[int, np.ndarray] = {}
+        start = 0
+        for ordinal in order:
+            stop = start + int(rows[ordinal].page_cells_yx.shape[0])
+            parts[ordinal] = np.ascontiguousarray(scattered[start:stop])
+            start = stop
+        return tuple(parts[ordinal] for ordinal in range(len(rows)))
+
+    read_bins = bins_of(np.concatenate(read_list))
+    fit_bins = (bins_of(np.concatenate(provisional_list)) if fit_too
+                else read_bins)
+    return fit_bins, read_bins
 
 
 def one_versus_rest(scores: np.ndarray, column: int) -> np.ndarray:

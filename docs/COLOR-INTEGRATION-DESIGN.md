@@ -85,7 +85,7 @@ This design reconciles two repository generations:
 | `src/paperholo` | the historical color algorithm used as a differential oracle for the production-local port | an API or runtime dependency for production Holo |
 
 “Measured” always means measured on the cited engine, emission path,
-scanner footing, detector footing, and consumable state. It is not a
+scanner configuration, detector configuration, and consumable state. It is not a
 transfer claim. Exact capacity arithmetic is not a reliability claim.
 
 The historical record contains a working CMY8 experiment and direct
@@ -107,21 +107,21 @@ provisional until their own paper qualification.
 
 The implementation contains four explicit color rows:
 
-| Modulation | Cell size | Initial purpose | Discovery status |
+| Modulation | Pitch | Initial purpose | Discovery status |
 |---|---:|---|---|
 | CMY7 | c3 | M281-class triple-free candidate | catalog only |
 | CMY7 | c2 | density experiment on the same modulation | catalog only |
 | CMY8 | c3 | AltaLink-class eight-state candidate | catalog only |
 | CMY8 | c2 | density experiment on the same modulation | catalog only |
 
-Here c2 and c3 mean cells two and three 600-dpi device dots wide. The final
+Here c2 and c3 mean cells two and three 600-dpi printer dots wide. The final
 registry identifiers are implementation names; the four semantic rows above
 are not optional.
 
 All four rows use:
 
 - the 64×64 tile;
-- a new exact-120-site (`p120`) furniture family;
+- a new exact-120-site (`p120`) pilot family;
 - a 100-site binary W/CM BCH address word;
 - 20 deterministic known-state dust sites;
 - the existing scale-lane cadence and receiver scheduler;
@@ -269,7 +269,7 @@ receiver
 
 ---
 
-## 4. Physical state and `p120` furniture
+## 4. Physical state and `p120` pilots
 
 ### 4.1 Canonical color states
 
@@ -308,16 +308,16 @@ Every color tile contains:
 = 3976 payload cells
 ```
 
-The new family seed derives all 120 positions as one collision-free
+The new site seed derives all 120 positions as one collision-free
 `p120` family. It may redraw the 100 word positions relative to current
 `p100`; that does not alter an existing K row. (The table above is the
 PRINTED density and the only one qualified on paper; the law is
-`n_dust = p - 100` dust and `4096 - p` payload cells per tile, under
-that `p`'s own family seed — FORMAT-SPACE §18.)
+`n_dust = p - 100` dust and `4096 - p` data cells per tile, under
+that `p`'s own site seed — FORMAT-SPACE §18.)
 
 Position and value derivation stay separate:
 
-- furniture positions derive from the `p120` family seed and repeat at the
+- pilot positions derive from the `p120` site seed and repeat at the
   tile lattice;
 - word values derive from the row seed, physical counter, and word index;
 - dust values derive from the row seed and absolute page/tile/site address.
@@ -377,14 +377,14 @@ inside each binary PAVA fit. Word and dust rows both remain part of QDA
 training and held-out model validation.
 
 This is a new 64×64 design. The historical evidence established that
-18 sites in a 60×60 tile could support its detector footing; it did not
+18 sites in a 60×60 tile could support its detector basis; it did not
 qualify the exact `p120` geometry or these missing-state-only quotas.
 
 ### 4.5 Shared luma projection and exact color labels
 
 The implementation uses the same spatial reference machinery for K and
 color placement. Under each concrete row/page/tile hypothesis, the 120
-color furniture states have this deterministic binary projection:
+color pilot states have this deterministic binary projection:
 
 ```text
 word:  W -> 0, CM -> 1
@@ -392,7 +392,7 @@ dust:  state -> 1 iff popcount(C,M,Y) >= 2, otherwise 0
 ```
 
 This is the equal-channel ideal-luma split used by the shared E021/E022
-footing. It lets both word and dust positions contribute to correlation,
+basis. It lets both word and dust positions contribute to correlation,
 pose refinement, held-out placement audit, and ownership. It is not a
 hard-state color detector and does not change the printed multistate dust.
 The page hypothesis supplies the counter needed to derive its expected dust
@@ -418,7 +418,7 @@ a word conflict. After BCH promotion, the exact state of **every one of the
 - monitor live plane/channel health.
 
 The binary projection is intentionally simple and provisional. Its
-paper-channel separation must be measured at both cell sizes; successful
+paper-channel separation must be measured at both pitches; successful
 synthetic placement is not that measurement.
 
 ### 4.6 BCH contradiction firewall
@@ -518,7 +518,7 @@ shared sheet geometry and plane-specific registration residuals.
 
 ### 5.3 Registration anchors
 
-Registration uses exact furniture and any eligible certified components
+Registration uses exact pilots and any eligible certified components
 after word lock:
 
 - W/CM word sites strongly constrain the common affine and provide abundant
@@ -540,8 +540,8 @@ the expensive registration work without changing detector fitting, which
 continues to consume every known site.
 
 For each selected candidate, the blind bits and confidence form its 3×3
-halo; exact furniture/certificate bits override the corresponding halo
-components. A weighted-NCC search on a fixed two-samples-per-device-dot
+halo; exact pilot/certificate bits override the corresponding halo
+components. A weighted-NCC search on a fixed two-samples-per-printer-dot
 rectification measures the anchor offset. Those offsets are converted back
 to print-dot units before the robust constant-plus-linear-in-page-Y fit.
 Insufficient or degenerate support returns the zero/constant historical
@@ -607,8 +607,8 @@ already sanctions for known-component overlays and divergence:
 cached per (format, address, certificate-set) —
 `color_projection.cached_certified_color_projection`, the color analog of
 `records.printed_cells_from_record`. Labels are flattened **(cell, plane)
-binary presence observations**: word/dust furniture sites contribute all
-three planes (format facts — the pilot analog), certified cargo cells
+binary presence observations**: word/dust pilot sites contribute all
+three planes (format facts, as K's pilots are), certified data cells
 contribute exactly the planes their certificates authorize (CMY7: all
 three from `main`; CMY8: one per certified stream). No joint state label
 is synthesized from uncertified siblings, as §5.4 already requires.
@@ -626,7 +626,7 @@ deviation of the baseline-pose samples of the complementary channel over
 all aligned cells. This is deterministic, pose-independent within the
 comparison (both gate arms ride the same transform, so the gate measures
 pose, not calibration), ink-positive like K's score sign, and makes the
-RGB scale — u8/u16 footing and the §6 region divisor — cancel by
+RGB scale — u8/u16 basis and the §6 region divisor — cancel by
 construction, which is why refinement samples the undivided filtered
 window crop and does not replay the divisor probe. The candidate-search
 objective is K's `_pose_objective` verbatim on the (negated) calibrated
@@ -634,18 +634,18 @@ scores; the train-loss tie-break and coarse→fine grid schedule are K's.
 
 **Adoption gate** (the color-native held-out-improvement-without-pilot-
 regression): the holdout is the ONE §7 diagonal-stripe block partition
-(ruling 10.5 machinery, shared for furniture and cargo alike; block
-weights keep K's furniture/cargo separation), and adoption requires
+(ruling 10.5 machinery, shared for pilots and data cells alike; block
+weights keep K's pilot/data separation), and adoption requires
 
 - held-out summed per-plane logloss improves by `MIN_HELDOUT_GAIN`
   (K's constant); and
-- held-out **word/dust furniture logloss does not worsen** (the furniture
-  sites are the color pilot analog; slack `1e-9`, float re-association
+- held-out **word/dust pilot logloss does not worsen** (the word and dust
+  sites are the color pilots; slack `1e-9`, float re-association
   only).
 
 Support gates reuse K's refinement ladder constants over flattened
 observations (payload train/validation minima, per-class minima,
-certified-block minimum, furniture-count minima, deterministic cargo site
+certified-block minimum, pilot-count minima, deterministic data-cell
 caps extended with an odd plane-mixing constant).
 
 **Frozen discrete identity.** Page, orientation (`rot90`), integer page
@@ -687,7 +687,7 @@ Measured standing: synthetic qualification only (perturbed-pose adoption
 with certificate non-regression, refusal on held-out regression, reuse
 exactness). Whether refinement pays on real color scans — and whether
 the frozen per-plane calibration is a good enough detector stand-in on
-hardware channels with plane-dependent photometric drift — is unmeasured
+hardware print-and-scan channels with plane-dependent photometric drift — is unmeasured
 until the printer/scanner return (post-08-04).
 
 **Superseded by RECEIVE-DESIGN v0.42 stage C (2026-08-02).** The inline
@@ -700,7 +700,7 @@ short-lived geometry-only rectangle reconstruction crashed the R delta
 on partial-coverage scrap and was deleted), pixel-free pre-gates
 (no poses / no frontier / every committed span certified) plus the
 per-window crop-free gates (`certified_complete` remainder gate + the
-certified-cargo gate) decide eligibility, and adoption triggers the
+certified-data-cell gate) decide eligibility, and adoption triggers the
 affected-region delta (`affected_color_patch_ids` + the
 `included_patch_ids` seam) in the R lane's OWN evidence namespace —
 unaffected regions contribute nothing; adopted poses mint under the R
@@ -731,7 +731,7 @@ promoted E022 pose + exact word/dust labels + pre-lane certificates
 
 Its important properties are retained:
 
-- word pilots and dust both contribute labeled states; fully reconstructed
+- word sites and dust both contribute labeled states; fully reconstructed
   pre-lane certified cells may add state labels;
 - covariance estimates shrink toward a pooled within-class covariance;
 - a small trace-scaled ridge makes every class covariance solvable;
@@ -740,7 +740,7 @@ Its important properties are retained:
   sibling planes;
 - QDA class priors are flat regardless of the highly unequal training
   counts;
-- blind EM does not replace missing furniture labels;
+- blind EM does not replace missing pilot labels;
 - fits use word plus dust for the eight-state QDA. At the one-tile boundary,
   pooled shrinkage makes the three examples of each missing state usable;
   deterministic sparse-state repair guarantees disjoint train/validation
@@ -748,7 +748,7 @@ Its important properties are retained:
   the format's physical qualification gates.
 
 The first policy uses the actually implemented historical default feature
-footing: the three registered reflected-channel cell means (`rgb`). It does
+basis: the three registered reflected-channel cell means (`rgb`). It does
 not expose the historical manual `rgb+luma` choice or claim the unimplemented
 automatic feature search. Feature/model optimization is
 post-paper-qualification work.
@@ -766,7 +766,7 @@ L_Y = logsumexp(states with Y) - logsumexp(states without Y)
 ```
 
 PAVA remains in-sample on scores from the same full QDA that will score
-payload cells; cross-fitted score axes remain forbidden. Before isotonic
+data cells; cross-fitted score axes remain forbidden. Before isotonic
 regression, all equal scores are pooled into one indivisible observation.
 Each binary class receives equal total weight, independently per C/M/Y
 component, so the 2/3-Y dust frequency is not treated as an ink prior. The
@@ -1072,7 +1072,7 @@ checks.
 
 ### 8.1 Direct presence mapping
 
-Every payload cell directly carries one coded bit from each level:
+Every data cell directly carries one coded bit from each level:
 
 ```text
 C-presence code bit
@@ -1082,7 +1082,7 @@ Y-presence code bit
 ```
 
 All eight combinations are legal. Each stream has its own deterministic
-payload-bit dither. Every one of the 120 furniture cells is shortened in
+payload-bit dither. Every one of the 120 pilot cells is shortened in
 all three codes, leaving 3,976 transmitted positions per stream.
 
 The initial historical rate tuple is:
@@ -1159,7 +1159,7 @@ The physical counter remains the ESI within each stream. It is never
 flattened with the level. If `B = ceil(K/16384)` is the number of fountain
 blocks per stream, planning uses the three-stream rank reserve
 `16 + ceil(log2(3*B))` per block so the existing approximate `2^-16`
-whole-volume union-bound footing covers all `3*B` blocks. Page feasibility
+whole-volume union-bound basis covers all `3*B` blocks. Page feasibility
 must hold for all three streams at the one selected `q`; `K` is not inflated
 to search around a failed page plan.
 
@@ -1220,9 +1220,9 @@ envelope -> metadata/fountain stream set -> physical tile addresses
 The selected row then calls one numerical leaf:
 
 - K keeps its existing composer and binary slot/word behavior;
-- CMY7 invokes the compound frame/FEC, pack7 mapper, and color furniture;
+- CMY7 invokes the compound frame/FEC, pack7 mapper, and color pilots;
 - CMY8 invokes the three stream frames/FECs, direct presence mapper, and
-  color furniture.
+  color pilots.
 
 All leaves return a canonical page state/presence field plus renderer
 identity. Sharing the outer page loop does not justify rewriting K's exact
@@ -1435,7 +1435,7 @@ not move commit authority into the scheduler or detector.
 A color row freezes:
 
 ```text
-cell size
+pitch
 p120 family and row seed
 alphabet/state order
 dust value schedule
@@ -1535,7 +1535,7 @@ Tests require deterministic synthetic RGB observations that can express:
   clipped crops, and partial tiles;
 - independent rescans versus correlated scale lanes;
 - locked and contradictory BCH words;
-- furniture/certified-label train/validation splits.
+- pilot/certified-label train/validation splits.
 
 The synthetic oracle must expose printed states, physical planes, addresses,
 and geometry separately so a fake detector or fake word provider can test
@@ -1620,7 +1620,7 @@ M281 home-flatbed COLOR mode, which E017.4 found acquisition-breaking, and
 its per-level reliability order differs from hardware. The tool records
 no separate metadata file; these limitations belong in qualification
 documentation. Its output is useful adversarial material, not a claim that
-this is a usable M281 color acquisition footing.
+this is a usable M281 color acquisition configuration.
 
 The historical compact record
 [`COLOR-M281-CAL1-QUALIFICATION.json`](COLOR-M281-CAL1-QUALIFICATION.json)
@@ -1672,7 +1672,7 @@ Before any promotion:
   must pass pilot/address, dust/registration, uncoded state, coded coupon,
   blind page, multi-page verified close, repeated session, and
   fragment/replacement tests;
-- rate and detector decisions must use the same channel/footing as the
+- rate and detector decisions must use the same print-and-scan channel/configuration as the
   coded page;
 - aggregate default-discovery false-accept cost must be re-evaluated.
 
@@ -1797,7 +1797,7 @@ Implemented provisionally now:
   raster;
 - one shared E022 pose plus dot-domain C/M/Y residual registration per lane,
   using blind-GMM 3×3 halos and exact known-component overrides;
-- pilot-word, dust, and eligible pre-lane certified cells used for
+- word-site, dust, and eligible pre-lane certified cells used for
   registration/training, with held-out word/dust non-regression;
 - the historical `paperholo` QDA detector as the provisional baseline;
 - tie-pooled, class-balanced dust PAVA for CMY8 without changing the printed

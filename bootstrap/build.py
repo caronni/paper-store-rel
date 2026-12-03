@@ -1,5 +1,23 @@
 #!/usr/bin/env python3
-"""build.py -- one command builds today's typed rung and its R2 pages
+"""RETIRED 2026-11-06 (bootstrap/STAGE2-REVAMP-2026-11-05.md, the landing
+plan, step C).  This is the build of R2-FORMAT v1 and the v3 loader
+(loader/make_typed_v3.py, r.py), and v1's page format is gone: r2/gen.py now
+prints R2-FORMAT v2 (two pages of residue blocks, no header, no chunks, no
+copies), whose sidecar has none of the chunk, copy and band fields read
+below (chunk_count, chunks_on_page, band_groups, fourth_group,
+fourth_copies, slot_chunk), whose reader prints '15@ 613' with no total, and
+whose printer refuses more than 300 blocks (7,784 B): this build's bundle,
+R2-FORMAT.md + r2reader/reader.py (47,584 B raw on 2026-11-06; at cm2's
+ratio on c.py, 5,613 / 15,253, about 17.5 KB of payload), no longer fits.
+What replaces it: bootstrap/stage1/chain_v2.py make | e2e | pages |
+identity for each case (the typed rung, the R2 pages of stage3/c.py,
+verify_grid, the renders, the typing and b.py's reads), bootstrap/
+rebuild_v2.py for the whole sheets, stage1/print_sheets.py and
+make_sheets_v2.py for the print, r2/verify_grid.py and r2/test_gen_v1.py
+for the pages.  The text below is the record; run as a script it prints
+this note and exits 2 (main() is kept, not called).
+
+build.py -- one command builds today's typed rung and its R2 pages
 (the build of R2-FORMAT v1, 2026-10-20, run on today's files).
 
   python3 bootstrap/build.py [--reader PATH] [--fast] [--record]
@@ -43,7 +61,7 @@ reader's final text):
               (refused unless the docstring gives the text back exactly) +
               the full text of r2reader/reader.py, shared region included,
               so b.py runs as a reader by itself;
- 3. typed     loader/make_typed.py (v3) --reader R --bundle b.py --out
+ 3. typed     loader/make_typed_v3.py (v3) --reader R --bundle b.py --out
               BUILD/loader: a.py, data.txt, codes.txt, r.py (a.py's
               definitions + the reader = the pages' primer, binary),
               build.json, the proofs; then the reader's sizes: raw, the cm2
@@ -140,12 +158,15 @@ WALLS = os.path.join(BUILD, 'walls')
 REC = os.path.join(ROOT, 'pages', 'r2')
 PY = 'env/bin/python'
 JOBS = 8
+if __name__ == '__main__':                 # retired 2026-11-06: the note, exit 2, before any import that needs PIL
+    print(__doc__.split('\n\n')[0], file=sys.stderr)
+    sys.exit(2)
 for d in ('typed', 'r2', 'loader'):
     sys.path.insert(0, os.path.join(ROOT, d))
 import cm2_dec  # noqa: E402
 import cm2_enc  # noqa: E402
 import gen  # noqa: E402
-import make_typed  # noqa: E402
+import make_typed_v3 as make_typed  # noqa: E402  (loader/make_typed_v3.py; named make_typed.py until 2026-11-08)
 
 ORDERS = cm2_enc.orders_of(os.path.join(ROOT, 'typed', 'cm2_dec.py'))
 READER = os.path.join(ROOT, 'r2reader', 'reader_lite_v1.py')      # default --reader
@@ -155,7 +176,7 @@ MINE_DIRS = ('r2', 'bundle', 'loader')
 MINE_FILES = ('tools.json', 'readers.json', 'e2e.txt', 'typed_chain.json', 'leaf3.txt',
               'leaf4.txt', 'bootstrap-leaves.pdf')
 TOOLS = ('R2-FORMAT.md', 'r2reader/reader.py', 'r2reader/count_reader.py', 'typed/cm2_dec.py',
-         'typed/cm2_enc.py', 'loader/make_typed.py', 'loader/e2e_pipe.py', 'r2/gen.py',
+         'typed/cm2_enc.py', 'loader/make_typed_v3.py', 'loader/e2e_pipe.py', 'r2/gen.py',
          'r2/verify_grid.py', 'r2/camera.py', 'r2/damage.py', 'pages/compose_leaves.py',
          'pages/render_pdf.py', 'build.py')
 
@@ -302,7 +323,7 @@ def stage_bundle(pad=0):
 
 # ---- 3. typed --------------------------------------------------------------
 def stage_typed(reader, bpy):
-    p = run([PY, os.path.join(ROOT, 'loader', 'make_typed.py'), '--reader', reader,
+    p = run([PY, os.path.join(ROOT, 'loader', 'make_typed_v3.py'), '--reader', reader,
              '--bundle', bpy, '--out', LOUT] + ([] if RECORD else ['--no-record']))
     print('   ' + p.stdout.strip().replace('\n', '\n   '))
     for f in ('a.py', 'data.txt', 'codes.txt') if RECORD else ():   # make_typed's print of record
@@ -768,7 +789,7 @@ def bundle_typed_pages(reader, audit_line):
               f"{brec['parts'][0]['bytes']} B as its docstring + {brec['parts'][1]['file']} "
               f"{brec['parts'][1]['bytes']} B" + (f' + {pad} newline(s)' if pad else ''))
         walled('2 bundle', t)
-        t = stage(3, 'typed files (loader/make_typed.py --bundle b.py, N2 = %d, B2 = %d)'
+        t = stage(3, 'typed files (loader/make_typed_v3.py --bundle b.py, N2 = %d, B2 = %d)'
                   % (len(bundle), zlib.crc32(bundle)))
         apy, rpy = stage_typed(reader, os.path.join(BUN, 'b.py'))
         sz = stage_sizes(reader, apy, bundle, audit_line)
@@ -914,5 +935,11 @@ def main():
     return 0 if erc == 0 and chain['closed'] and chain['negative_passed'] else 1
 
 
+def retired() -> int:
+    """The note at the top of this file, on stderr; exit status 2."""
+    print(__doc__.split('\n\n')[0], file=sys.stderr)
+    return 2
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(retired())

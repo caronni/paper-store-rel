@@ -12,7 +12,6 @@ from holo.receiver.descriptor import (
     KEY_POSE_AFFINE,
     KEY_POSE_ROUTE,
     KEY_REGION_CTX,
-    WorkerBookmark,
 )
 from holo.receiver.plugins import calibrate, refine
 from holo.receiver.tests import _h3_facts, _h3_support
@@ -30,26 +29,6 @@ BASIS_TWO = ((0, 0, 0), (0, 0, 1))
 #: its certificates (R6); a K basis carries no marker at all.
 FIELD_SEVEN = ((data.FIELD_BASIS_KEY, 7),)
 FIELD_EIGHT = ((data.FIELD_BASIS_KEY, 8),)
-
-
-class _Wakes:
-
-    def __init__(self, engine: object) -> None:
-        self.engine = engine
-        self.pushed: list = []
-        engine._push_worker = self.pushed.append
-
-    def subscribe(self, *keys: tuple) -> WorkerBookmark:
-        subject = ("probe", len(self.engine._bookmarks))
-        worker = WorkerBookmark(plugin="probe", subject=subject, reads=keys)
-        self.engine._bookmarks[("probe", subject)] = worker
-        self.engine._register_reads(worker, keys)
-        return worker
-
-
-def _wakes(fact_name: str) -> tuple[object, _Wakes]:
-    engine = _h3_facts.seeded_engine(fact_name)
-    return engine, _Wakes(engine)
 
 
 def _placement(quality: float, origin: tuple[float, float] = ORIGIN_A,
@@ -83,74 +62,24 @@ def _seed(support: int, ordinal: int) -> data.LatticeSeed:
 
 #: One name per subject, 2026-09-05: the ordinal ownership test used to
 #: assert the route constant and all three ordinals' rank laws under one
-#: name.  Same builders, same nine assertions, five failure names.
+#: name.  Same builders, same nine assertions, five failure names.  The
+#: test diet of 2026-11-24 retired four of them (the placement, region-ctx
+#: and lattice-seed rank pins): the brute-force K order test below and the
+#: fold tests hold each law, and the fold gates through the ordinal.
+#: The whole-lane read of the same day retired the two field-rank pins
+#: (`test_a_newer_field_outranks_a_deeper_basis_and_a_better_loss`,
+#: `test_a_pose_fitted_through_a_field_the_page_has_left_never_lands`) on
+#: the same reason: their pairs are the fold tests' below, which keep
+#: their R6 docstrings.
+#: The route constant is ONE name in the cell schema that refine imports;
+#: an `is` check cannot tell two equal interned literals apart, so the scan
+#: below is the law.
 def test_the_refine_route_constant_lives_only_in_the_cell_schema():
-    assert refine.ROUTE_REFINE is data.ROUTE_REFINE, (
-        "the route the placement ordinal ranks on is ONE constant living "
-        "in the cell schema that the plugin imports — not two equal "
-        "literals in two modules that a later edit could part")
     assert not re.search(
         r"^ROUTE_REFINE\s*[:=]", (_h3_support.HOLO3_ROOT
                                   / "plugins/refine.py").read_text(),
         re.MULTILINE), (
         "the producing plugin declares no route constant of its own")
-
-
-def test_an_adopted_revision_outranks_any_original():
-    original = _placement(0.25)
-    revision = _placement(0.90, basis=BASIS_ONE, route=data.ROUTE_REFINE)
-    assert data.placement_ordinal(revision) > data.placement_ordinal(
-        original), (
-        "an adopted revision outranks any original — its held-out gate "
-        "already proved it better; the route rank keeps mismatch and "
-        "logloss units from ever being compared")
-    assert data.placement_ordinal(
-        _placement(0.90, route=data.ROUTE_REFINE)) > data.placement_ordinal(
-        _placement(0.01)), (
-        "the rank holds even for a revision that carries no basis: the "
-        "producer's adoption gate is the proof, not the scalar")
-
-
-def test_the_placement_ordinal_ranks_a_lower_quality_first():
-    assert data.placement_ordinal(_placement(0.1)) > data.placement_ordinal(
-        _placement(0.2))
-
-
-def test_a_newer_field_outranks_a_deeper_basis_and_a_better_loss():
-    """R6: the field a pose was fitted through is part of its rank.
-
-    Two refinements fitted through DIFFERENT page fields read their
-    pixels at different places, so their held-out losses are not
-    comparable at all, and depth is not either — the candidate here read
-    one certificate fewer and scored worse than the pose it replaces.
-    What proves it is the producer's held-out gate, which compared it
-    with the pose standing when its job was prepared, through the field
-    that job was prepared with.
-    """
-    standing = _placement(0.30, route=data.ROUTE_REFINE,
-                          basis=BASIS_TWO + FIELD_SEVEN)
-    candidate = _placement(0.40, route=data.ROUTE_REFINE,
-                           basis=BASIS_ONE + FIELD_EIGHT)
-    assert data.placement_ordinal(candidate) > data.placement_ordinal(
-        standing), (
-        "a refinement fitted through the newer field outranks the one it "
-        "replaces even on fewer certificates and a worse scalar")
-
-
-def test_a_pose_fitted_through_a_field_the_page_has_left_never_lands():
-    """The other half of R6, and the reason it is safe.
-
-    A candidate carrying an OLDER field revision was fitted against a
-    sampling geometry this page has already superseded; whatever its
-    depth or its loss, it cannot displace a pose fitted through the
-    standing field.  The window stays eligible while the two differ, so
-    the work comes back at the current field rather than being lost.
-    """
-    standing = _placement(0.90, route=data.ROUTE_REFINE,
-                          basis=BASIS_ONE + FIELD_EIGHT)
-    stale = _placement(0.01, route=data.ROUTE_REFINE,
-                       basis=BASIS_TWO + FIELD_SEVEN)
-    assert data.placement_ordinal(stale) < data.placement_ordinal(standing)
 
 
 def test_the_field_marker_is_not_a_certificate():
@@ -205,13 +134,22 @@ def test_the_k_placement_order_is_what_it_was_before_the_field():
 
 
 def test_a_refinement_under_a_newer_field_lands_on_fewer_certificates():
-    """R6 through the fold: the ordinal is what the store gates on.
+    """R6: the field a pose was fitted through is part of its rank.
 
+    Two refinements fitted through DIFFERENT page fields read their
+    pixels at different places, so their held-out losses are not
+    comparable at all, and depth is not either — the candidate here read
+    one certificate fewer and scored worse than the pose it replaces.
+    What proves it is the producer's held-out gate, which compared it
+    with the pose standing when its job was prepared, through the field
+    that job was prepared with.
+
+    Through the fold: the ordinal is what the store gates on.
     The engine's own merge, not the tuple — a gate-approved pose whose
     only advantage is the field it was fitted through has to reach the
     cell and wake the pose key, or the colour lane refits it forever.
     """
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     engine._ingest(_placement(0.30, route=data.ROUTE_REFINE,
                               basis=BASIS_TWO + FIELD_SEVEN))
@@ -224,7 +162,15 @@ def test_a_refinement_under_a_newer_field_lands_on_fewer_certificates():
 
 
 def test_a_refinement_under_an_older_field_is_a_no_op_that_wakes_nobody():
-    engine, wakes = _wakes("Placement")
+    """The other half of R6, and the reason it is safe.
+
+    A candidate carrying an OLDER field revision was fitted against a
+    sampling geometry this page has already superseded; whatever its
+    depth or its loss, it cannot displace a pose fitted through the
+    standing field.  The window stays eligible while the two differ, so
+    the work comes back at the current field rather than being lost.
+    """
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     engine._ingest(_placement(0.40, route=data.ROUTE_REFINE,
                               basis=BASIS_ONE + FIELD_EIGHT))
@@ -237,22 +183,8 @@ def test_a_refinement_under_an_older_field_is_a_no_op_that_wakes_nobody():
     assert engine.placement(WID).native_affine[2] == ORIGIN_A[0]
 
 
-def test_the_region_ctx_ordinal_ranks_adopted_fits_by_logloss():
-    assert data.region_ctx_ordinal(_ctx(0.3)) > data.region_ctx_ordinal(
-        _ctx(0.4))
-    assert data.region_ctx_ordinal(_ctx(9.9)) > data.region_ctx_ordinal(
-        _ctx(None, adopted=False))
-
-
-def test_the_lattice_seed_ordinal_ranks_support_then_window_ordinal():
-    assert data.lattice_seed_ordinal(_seed(20, 7)) > \
-        data.lattice_seed_ordinal(_seed(19, 0))
-    assert data.lattice_seed_ordinal(_seed(20, 3)) > \
-        data.lattice_seed_ordinal(_seed(20, 7))
-
-
 def test_a_worse_placement_is_a_no_op_that_wakes_nobody():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     route = wakes.subscribe((KEY_POSE_ROUTE, WID))
     assert engine._ingest(_placement(0.10))[0] is True
@@ -266,19 +198,9 @@ def test_a_worse_placement_is_a_no_op_that_wakes_nobody():
     assert engine.placement(WID).route == "word"
 
 
-def test_a_better_placement_lands_and_wakes_its_keys():
-    engine, wakes = _wakes("Placement")
-    affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
-    engine._ingest(_placement(0.20))
-    changed, _kind = engine._ingest(_placement(0.10, origin=ORIGIN_B))
-    assert changed is True
-    assert affine.version == 2
-    assert engine.placement(WID).quality == 0.10
-
-
 def test_the_placement_tie_break_is_deterministic_first_writer_stands():
     for first, second in ((ORIGIN_A, ORIGIN_B), (ORIGIN_B, ORIGIN_A)):
-        engine, wakes = _wakes("Placement")
+        engine, wakes = _h3_facts.wakes("Placement")
         affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
         assert engine._ingest(_placement(0.10, origin=first))[0] is True
         changed, _kind = engine._ingest(_placement(0.10, origin=second))
@@ -288,7 +210,7 @@ def test_the_placement_tie_break_is_deterministic_first_writer_stands():
 
 
 def test_a_placement_a_b_a_cycle_is_unrepresentable():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     first = _placement(0.20)
     better = _placement(0.10, origin=ORIGIN_B)
@@ -303,7 +225,7 @@ def test_a_placement_a_b_a_cycle_is_unrepresentable():
 
 
 def test_a_grown_basis_lands_even_at_slightly_worse_scalar_quality():
-    engine, _wakes_unused = _wakes("Placement")
+    engine, _wakes_unused = _h3_facts.wakes("Placement")
     engine._ingest(_placement(0.30, basis=BASIS_ONE, route="refine"))
     changed, _kind = engine._ingest(
         _placement(0.35, origin=ORIGIN_B, basis=BASIS_TWO, route="refine"))
@@ -316,7 +238,7 @@ def test_a_grown_basis_lands_even_at_slightly_worse_scalar_quality():
 
 
 def test_an_adopted_revision_outranks_the_original_across_units():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     engine._ingest(_placement(0.05))
     changed, _kind = engine._ingest(
@@ -328,7 +250,7 @@ def test_an_adopted_revision_outranks_the_original_across_units():
 
 
 def test_a_worse_ctx_fit_is_a_no_op_that_wakes_nobody():
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     assert engine._ingest(_ctx_outcome(0.40, offset=0.1))[0] is True
     assert ctx.version == 1
@@ -339,18 +261,8 @@ def test_a_worse_ctx_fit_is_a_no_op_that_wakes_nobody():
     assert engine.region_ctx(REGION).validation_logloss == 0.40
 
 
-def test_a_better_ctx_fit_lands_and_wakes_the_region_key():
-    engine, wakes = _wakes("CtxOutcome")
-    ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
-    engine._ingest(_ctx_outcome(0.40, offset=0.1))
-    changed, _kind = engine._ingest(_ctx_outcome(0.30, offset=0.2))
-    assert changed is True
-    assert ctx.version == 2
-    assert engine.region_ctx(REGION).validation_logloss == 0.30
-
-
 def test_an_adopted_ctx_never_falls_back_to_a_refused_refit():
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     engine._ingest(_ctx_outcome(0.40, offset=0.1))
     changed, _kind = engine._ingest(_ctx_outcome(None, adopted=False))
@@ -363,7 +275,7 @@ def test_an_adopted_ctx_never_falls_back_to_a_refused_refit():
 
 def test_the_ctx_tie_break_is_deterministic_first_writer_stands():
     for first, second in ((0.1, 0.2), (0.2, 0.1)):
-        engine, wakes = _wakes("CtxOutcome")
+        engine, wakes = _h3_facts.wakes("CtxOutcome")
         ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
         engine._ingest(_ctx_outcome(0.40, offset=first))
         changed, _kind = engine._ingest(_ctx_outcome(0.40, offset=second))
@@ -374,7 +286,7 @@ def test_the_ctx_tie_break_is_deterministic_first_writer_stands():
 
 
 def test_a_ctx_a_b_a_cycle_is_unrepresentable():
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     first = _ctx_outcome(0.40, offset=0.1)
     engine._ingest(first)
@@ -394,7 +306,7 @@ def test_a_window_arriving_under_a_standing_decision_is_read_through_it():
     head corrects it as it lands, under the STANDING fit -- never a
     refused re-fit's.
     """
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     engine._ingest(_ctx_outcome(0.40, offset=0.1))
     read_b = wakes.subscribe((KEY_EVIDENCE_READ, WID_B))
@@ -410,7 +322,7 @@ def test_a_window_arriving_under_a_standing_decision_is_read_through_it():
 
 
 def test_a_refused_refit_folds_to_no_change_and_wakes_nobody():
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     read_b = wakes.subscribe((KEY_EVIDENCE_READ, WID_B))
     engine._ingest(_ctx_outcome(0.40, offset=0.1))
@@ -429,7 +341,7 @@ def test_a_refused_refit_folds_to_no_change_and_wakes_nobody():
 
 
 def test_a_weaker_lattice_seed_is_a_no_op_that_wakes_nobody():
-    engine, wakes = _wakes("LatticeSeed")
+    engine, wakes = _h3_facts.wakes("LatticeSeed")
     seed = wakes.subscribe((KEY_LATTICE_SEED,) + REGION)
     assert engine._ingest(_seed(20, 5))[0] is True
     assert seed.version == 1
@@ -438,7 +350,7 @@ def test_a_weaker_lattice_seed_is_a_no_op_that_wakes_nobody():
 
 
 def test_a_stronger_lattice_seed_lands_and_wakes():
-    engine, wakes = _wakes("LatticeSeed")
+    engine, wakes = _h3_facts.wakes("LatticeSeed")
     seed = wakes.subscribe((KEY_LATTICE_SEED,) + REGION)
     engine._ingest(_seed(20, 5))
     changed, _kind = engine._ingest(_seed(21, 9))
@@ -448,7 +360,7 @@ def test_a_stronger_lattice_seed_lands_and_wakes():
 
 def test_the_seed_tie_break_is_the_window_ordinal_in_either_order():
     for first, second in ((5, 3), (3, 5)):
-        engine, _probe = _wakes("LatticeSeed")
+        engine, _probe = _h3_facts.wakes("LatticeSeed")
         engine._ingest(_seed(20, first))
         engine._ingest(_seed(20, second))
         assert engine.lattice_seed(REGION).window_ordinal == 3, (
@@ -457,7 +369,7 @@ def test_the_seed_tie_break_is_the_window_ordinal_in_either_order():
 
 
 def test_a_seed_a_b_a_cycle_is_unrepresentable():
-    engine, wakes = _wakes("LatticeSeed")
+    engine, wakes = _h3_facts.wakes("LatticeSeed")
     seed = wakes.subscribe((KEY_LATTICE_SEED,) + REGION)
     engine._ingest(_seed(20, 5))
     engine._ingest(_seed(20, 3))

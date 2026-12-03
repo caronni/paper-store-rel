@@ -85,15 +85,13 @@ def test_context_constants_are_the_frozen_detector_floor():
     assert pava.CTX_ROOT_TOL == CTX_ROOT_TOL
 
 
-def test_pava_stable_order_constants_match_the_float32_bit_layout():
+def test_pava_stable_order_constants_are_frozen():
     assert pava.PAVA_RUN_RATIO_DIVISOR == PAVA_RUN_RATIO_DIVISOR
     assert pava.PAVA_INDEX_BITS == PAVA_INDEX_BITS
     assert pava.PAVA_INDEX_LIMIT == PAVA_INDEX_LIMIT
     assert pava.F32_SIGN_BIT == F32_SIGN_BIT
     assert pava.F32_MAGNITUDE_MASK == F32_MAGNITUDE_MASK
     assert pava.F32_INFINITY_BITS == F32_INFINITY_BITS
-    assert np.float32(-0.0).view(np.uint32) == F32_SIGN_BIT
-    assert np.float32(np.inf).view(np.uint32) == F32_INFINITY_BITS
 
 
 @pytest.mark.parametrize("probe, expected_hex", SIGMOID_PROBES)

@@ -14,9 +14,6 @@ applied to another — DESIGN §4.7's blocker B12, one axis further in.
 
 from __future__ import annotations
 
-import ast
-import pathlib
-
 import numpy as np
 import pytest
 
@@ -32,6 +29,7 @@ from analyzer.types import (VERDICT_BELOW_FLOOR, VERDICT_REFUSED, Evidence,
                             Exposure, KnownFrame, LaneFootprint,
                             TileFootprint)
 
+from ._shared_worlds import two_lane_world
 from ._synthetic import R0850, build_frame, channel_llr
 
 PLANE_C = 0
@@ -144,22 +142,9 @@ def test_sibling_state_convention_is_left_plus_two_right_ascending_minus_one_unk
                                                       1, 3, 1, 3]
 
 
-def test_statecal_imports_neither_calibrate_nor_combine():
-    """The import-direction ruling: they dispatch INTO this module."""
-    path = pathlib.Path(statecal.__file__)
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    relative: set[str] = set()
-    absolute: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            head = node.module or ""
-            (relative if node.level else absolute).add(head)
-        elif isinstance(node, ast.Import):
-            absolute.update(alias.name for alias in node.names)
-    # ONE analyzer module, and it is the value module both sides share.
-    assert relative == {"types"}, relative
-    assert not any(name.startswith("analyzer") for name in absolute), \
-        absolute
+#: 2026-11-24, the whole-lane review: the import-direction ruling (statecal
+#: imports neither calibrate nor combine; they dispatch INTO it) is a row of
+#: test_analyzer_fixedpoint.py's BANNED_EDGES table.
 
 
 # -------------------------------------------------------- C1: branches
@@ -496,47 +481,6 @@ def test_l3_refuses_when_a_state_context_was_adopted():
 
 # ----------------------------------------------------- D1: `platt-state`
 
-KEY = (0, 5, 6, "C")
-
-
-def _lane(capture: str, llr_seq: np.ndarray, rows, label_llr, values, state,
-          *, discriminating=None) -> Evidence:
-    n = len(rows)
-    blind = {
-        "label_rows": np.asarray(rows, np.int64),
-        "label_llr": np.asarray(label_llr, np.float64),
-        "label_values": np.asarray(values, np.uint8),
-        "label_discriminating": (np.ones(n, bool) if discriminating is None
-                                 else np.asarray(discriminating, bool)),
-        "label_state": np.asarray(state, np.int8),
-        "heldout_logloss_select": 0.5}
-    return Evidence(key=KEY, lane=(capture, 3), arm="subtract+offset",
-                    llr_sequential=np.asarray(llr_seq, np.float64),
-                    observed=np.ones(llr_seq.size, bool), blind=blind)
-
-
-def _two_lane_world(n_cells: int = 200, seed: int = 7):
-    """Lane A carries state 3, lane B carries state 0 — and only those."""
-    rng = np.random.default_rng(seed)
-    n_labels = 300
-    rows = np.arange(n_labels, dtype=np.int64)
-    values = rng.integers(0, 2, n_labels, dtype=np.uint8)
-    signal = 2.0 * values.astype(np.float64) - 1.0
-    label_state = np.array([3] * 150 + [0] * 150, np.int8)
-    strong = np.where(label_state == 3, 3.0, 0.15)
-    weak = np.where(label_state == 3, 0.15, 3.0)
-    seq_state = np.full(n_cells, np.int8(-1), np.int8)
-    seq_state[:100] = 3
-    seq_state[100:180] = 0
-    lane_a = _lane("aaaaaaaaaaaa", rng.normal(0.0, 1.0, n_cells), rows,
-                   strong * signal + rng.normal(0.0, 1.0, n_labels),
-                   values, label_state)
-    lane_b = _lane("bbbbbbbbbbbb", rng.normal(0.0, 1.0, n_cells), rows,
-                   weak * signal + rng.normal(0.0, 1.0, n_labels),
-                   values, label_state)
-    return (lane_a, lane_b), seq_state
-
-
 def test_platt_state_floor_is_the_states_own_minority_not_the_discriminating_count():
     """Within a state the discriminating flag is DEGENERATE (see §4.0)."""
     rng = np.random.default_rng(3)
@@ -597,7 +541,7 @@ def test_shuffled_select_labels_collapse_the_per_state_platt_weights():
 
 
 def test_platt_state_applies_per_state_weights_and_pooled_elsewhere_and_publishes_both():
-    lanes, seq_state = _two_lane_world()
+    lanes, seq_state = two_lane_world()
     result = comb.combine(lanes, "platt-state", sibling_state=seq_state)
     assert result.rule == "platt-state"
     by_state = result.coefficients_by_state
@@ -629,7 +573,7 @@ def test_platt_state_applies_per_state_weights_and_pooled_elsewhere_and_publishe
 
 
 def test_platt_state_without_a_sequential_state_falls_back_to_platt():
-    lanes, seq_state = _two_lane_world()
+    lanes, seq_state = two_lane_world()
     result = comb.combine(lanes, "platt-state")
     plain = comb.combine(lanes, "platt")
     assert result.coefficients_by_state is None
@@ -641,7 +585,7 @@ def test_platt_state_without_a_sequential_state_falls_back_to_platt():
 
 
 def test_platt_state_refuses_to_the_pooled_rule_when_platt_itself_refuses():
-    lanes, seq_state = _two_lane_world()
+    lanes, seq_state = two_lane_world()
     thin = tuple(
         Evidence(key=item.key, lane=item.lane, arm=item.arm,
                  llr_sequential=item.llr_sequential, observed=item.observed,
@@ -670,7 +614,7 @@ def test_contributing_captures_is_the_union_over_pooled_and_state_supports():
 
 
 def test_a_state_context_in_a_contributing_lane_reaches_the_combination():
-    lanes, seq_state = _two_lane_world()
+    lanes, seq_state = two_lane_world()
     flagged = (Evidence(key=lanes[0].key, lane=lanes[0].lane,
                         arm=lanes[0].arm,
                         llr_sequential=lanes[0].llr_sequential,

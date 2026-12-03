@@ -138,6 +138,11 @@ class LaneHead:
     review F6, and it is what the head could not previously say enough
     to refuse: a refit is owed whenever the standing revision differs,
     and the cheap assembly stage may not clear that debt.
+
+    The windows a fit covered are no part of the frame: they are the
+    lane's FIT BASIS, the store cell ``color_lane_fit_windows`` that
+    every fit sets, accepted or refused (`color_region.growth_owed`,
+    2026-11-22).
     """
     fit: DetectorFit
     pitch_px: float
@@ -161,6 +166,16 @@ class ColorLaneFit:
     fire — which applies the standing head and fits nothing — never
     inflates the next re-fit's price. ``head`` carries a fit forward,
     and is None when the fire fitted nothing or the fit refused.
+
+    ``growth`` is true when the fit was a GROWTH fit: a fit at the
+    assembly stage because the lane's placed windows had doubled since
+    the lane's last fit (`color_region.growth_owed`, 2026-11-22).
+    A growth fit is first work for the lane, like the assembly it
+    replaces, so it does not count toward the re-fit ordinal: the
+    ordinal was made to stop a thrash of settled re-fits, and a log2
+    cadence cannot produce one. A refused fit of either kind still sets
+    the lane's fit basis (store cell ``color_lane_fit_windows``), so no
+    further growth fit is owed before the next doubling.
     """
     capture_id: str
     level_index: int
@@ -168,6 +183,7 @@ class ColorLaneFit:
     assembled: tuple[int, ...]
     head_fitted: bool
     head: LaneHead | None
+    growth: bool = False
 
 
 #: Sparse-state repair: a one-tile p120 region can strand all three
@@ -533,12 +549,19 @@ def finish_region_stack(
             cmy8 = selected.detector is not None
             fit = selected
             columns = state_columns(row.state_ids, selection.states)
-            bins = ctx.region_context_bins(
+            # The fit's bins are provisional for every cell, the pilots'
+            # neighbours included, and the read's let exact bits win
+            # (2026-11-22, color_region_ctx): the curves, their gates, the
+            # validation population, the pooled candidate's gate and the
+            # published population all see counts of the kind the remainder
+            # mostly carries when it is read, and the rows go out with the
+            # known neighbours exact, which was measured harmless.
+            fit_bins, read_bins = ctx.region_context_bins_pair(
                 rows,
                 lambda ordinal: evidence_with_divisor(
                     fit, selected_features[ordinal], None)[0],
                 cmy8, row.state_ids)
-            known_bins = selection.gather(bins, np.int8)
+            known_bins = selection.gather(fit_bins, np.int8)
             if not np.any(np.asarray(known_bins) >= 0):
                 ctx_verdict = ctx.ContextVerdict(
                     None, False, ctx.REASON_NO_CELLS, 0, 0)
@@ -577,7 +600,7 @@ def finish_region_stack(
                         pooled_adopted = True
                 if head is not None:
                     selected = replace(selected, context=head)
-                    context_bins = bins
+                    context_bins = read_bins
                 if publish_labels:
                     labels = CtxLabels(
                         keys_pyx=selection.keys,

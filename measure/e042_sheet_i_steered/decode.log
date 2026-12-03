@@ -1,0 +1,26 @@
+CONTRADICTION: capture 41e1515ec46e… window 0.0 (160, 800, 360, 1000) decoded page 0 tile 5,12 rot 0 (word) but standing window 0.0 (320, 640, 520, 840) asserts page 0 tile 5,12 rot 0 (chain) over the same cells (320, 800, 360, 840), apart by +0.06,+1.26 cells — quarantine is not built; the payload is unaffected
+snapshot: 4647 certificates written to scratch/switch-e042-sheetI-run.7770/facts.npz
+format   c2-cmy8-r0850@53x37 · 53x37 tiles · 1 possible · streams C,M,Y · PROVISIONAL
+capture  4 ingested · d8df72ba7b75… · regions 4 · support 32116280 cells · calibrated 15/15
+frontier queued 61340 [color 12 · color.pooled_ctx 3 · fields 1 · fields.collect 4 · place 905 · refine.color 2496 · tiles.local 2743 · tiles.planek 2528 · tiles.retry 49881 · tiles.swim 2743 · tiles.uplift 24] · in flight 17 · workers 18
+work     jobs 119243 · cpu 25843.4s · certs by plugin [color:0 · color.pooled_ctx:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · survey:0 · tiles.planek:871 · tiles.retry:9 · tiles.scan:2724 · tiles.union:1086]
+tiles    UNKNOWN 0 · ADDRESSED 0 · FLOOR 0 · ATTEMPTED 1193 · CERTIFIED 4690 [C 1650 · M 1950 · Y 1090]
+close    VERIFIED sha 0d248fb3404083ad… · K 4690/4689 · metadata rank 24/24 · equations 4690/48 · blocks 1/1
+fields   page 0 — C 0.22±1.23 M 0.22±1.23 Y 0.63±1.71 dots, support 100% · rev 17436 · passes 163 · worst Y 0.89x
+conflict 1 address contradiction · latest window 2.0.0 page 0 tile 5,12 vs standing window 2.0.0 page 0 tile 5,12 · quarantine is not built — the payload is unaffected
+planes   certified [C:1650 · M:1950 · Y:1090]
+churn    color: 9.28 cpu-s/fire at price 40 · 19.1 fires/subject; fields: 68.2 cpu-s/fire at price 40 · 5.0 fires/subject; fields.collect: 81.9 cpu-s/fire at price 240 · 3.0 fires/subject; survey: 8.96 cpu-s/fire at price 10 · 1.0 fires/subject; tiles.union: 0.0762 cpu-s/fire at price 22 · 5.0 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color           229   2126.25      0      0      0
+color.pooled_ctx      9    138.64      0      0      0
+fields            5    341.03      0      0      0
+fields.collect     12    982.43      0      0      0
+place          7267    427.72      0   3014     33
+refine.color    145     13.45      0    123      0
+survey            4     35.85      0      0      0
+tiles.planek   7204  13859.73    871      0      0
+tiles.retry   24608   2434.97      9      0      0
+tiles.scan    51161   3302.93   2724      0      0
+tiles.union   28599   2180.41   1086      0      0
+run dir: scratch/switch-e042-sheetI-run.7770
+VERIFIED 1973446 bytes sha256 0d248fb3404083ad2e67f3830d2190fb3ca6d24f3ae9c31e0c1681996ac3c2fd

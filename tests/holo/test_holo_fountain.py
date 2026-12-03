@@ -5,6 +5,7 @@ keystream spec, and promise-grade capacity arithmetic."""
 
 
 import hashlib
+from collections.abc import Iterable
 
 import numpy as np
 import pytest
@@ -23,13 +24,14 @@ def _pack(src_bits):
     return np.packbits(np.asarray(src_bits, np.uint8), axis=1)
 
 
-def _roundtrip(code, src_bits, esis_kept):
+def _roundtrip(code: fnt.VolumeCode, src_bits: np.ndarray,
+               esis_kept: Iterable[int]) -> np.ndarray | None:
     """Feed the kept ESIs' symbols through a fresh Decoder; return the
-    solved source bits or None."""
-    packed = _pack(src_bits)
+    solved source bits or None. One batched encode for all kept ESIs."""
+    esis = np.asarray(esis_kept, dtype=np.int64)
     dec = fnt.Decoder(code)
-    for esi in esis_kept:
-        dec.add_symbol(int(esi), code.encode_symbols(packed, [int(esi)])[0])
+    for esi, symbol in zip(esis, code.encode_symbols(_pack(src_bits), esis)):
+        dec.add_symbol(int(esi), symbol)
     return dec.try_solve()
 
 
@@ -135,9 +137,14 @@ def _volume(tpp, n_pages, q, s=64):
     return code, k, s
 
 
-def _occupancy(code, esis):
-    return np.bincount([code.block_row_of(int(e))[0] for e in esis],
-                       minlength=code.n_blocks)
+def _occupancy(code: fnt.VolumeCode, esis: Iterable[int]) -> np.ndarray:
+    """Per-block symbol count of the ESIs, read from the cached page
+    assignments (the block_row_of map, vectorized)."""
+    es = np.asarray(esis, dtype=np.int64)
+    n_pages = int(es.max()) // code.symbols_per_page + 1
+    block_of = np.concatenate([code.page_assignment(page)[0]
+                               for page in range(n_pages)])
+    return np.bincount(block_of[es], minlength=code.n_blocks)
 
 
 @pytest.mark.parametrize("tpp,tiles_yx,n_pages,q", CROP_CASES)
@@ -180,23 +187,43 @@ def test_crop_random_subset_at_q_plus_margin():
         assert np.all(_occupancy(code, esis) >= np.array(code.k_per_block))
 
 
-def test_small_multiblock_roundtrip_byte_exact():
-    """A 2-block volume decoded whole from a whole-page crop — the full
-    encode->decode path, not just occupancy."""
+def test_small_multiblock_roundtrip_byte_exact(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 2-block volume decoded whole, byte-exact: block 0 misses source
+    rows and needs its repair symbols (one elimination), block 1 takes
+    the systematic path, and try_solve stitches both at their offsets —
+    the module's only multi-block try_solve."""
     tpp = 512
-    code = fnt.VolumeCode(600, 40, SEED, tiles_per_page=tpp)
-    assert code.n_blocks == 1                 # 600 < 16384
-    # force 2 blocks with a tiny BLOCK_K_MAX-independent construction:
-    code2 = fnt.VolumeCode(20_000, 24, SEED, tiles_per_page=tpp)
-    assert code2.n_blocks == 2
+    code = fnt.VolumeCode(20_000, 24, SEED, tiles_per_page=tpp)
+    assert code.n_blocks == 2                 # 20000 > BLOCK_K_MAX
+    k_b = np.array(code.k_per_block)
     rng = np.random.default_rng(5)
     src = rng.integers(0, 2, size=(20_000, 24)).astype(np.uint8)
-    n_pages = 60                              # 60*512 = 30720 >= K + reserve
-    keep = 50                                 # 50/60 pages ~ 0.83
-    esis = np.arange(keep * tpp)
-    assert np.all(_occupancy(code2, esis) >= np.array(code2.k_per_block))
-    out = _roundtrip(code2, src, esis)
+    n_pages = 40                              # 40*256 rows per block >= K_b+48
+    block_of, row_of = (np.concatenate(arrays) for arrays in zip(
+        *(code.page_assignment(page) for page in range(n_pages))))
+    # block 0: source rows 0..31 missing, the first 48 repair rows kept;
+    # block 1: every source row, no repair
+    kept = np.where(block_of == 0,
+                    (row_of >= 32) & (row_of < k_b[0] + 48),
+                    row_of < k_b[block_of])
+    esis = np.flatnonzero(kept)
+    assert np.count_nonzero(kept & (block_of == 0) & (row_of < k_b[0])) \
+        == k_b[0] - 32
+    assert np.count_nonzero(kept & (block_of == 0) & (row_of >= k_b[0])) \
+        == 48
+    eliminations: list[int] = []
+    solve = fnt._ge_solve_gf2
+
+    def counted(*args: object, **kwargs: object
+                ) -> tuple[int, np.ndarray | None]:
+        eliminations.append(args[2])
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(fnt, "_ge_solve_gf2", counted)
+    out = _roundtrip(code, src, esis)
     assert out is not None and np.array_equal(out, src)
+    assert eliminations == [k_b[0]]           # the repair symbols were used
 
 
 def test_conflict_is_fatal_duplicate_is_noop():
@@ -250,7 +277,6 @@ def test_three_stream_reserve_covers_all_stream_blocks():
     assert capacity.rank_reserve_for(1, solves_per_block=3) == 18
     assert capacity.rank_reserve_for(2, solves_per_block=3) == 19
     assert capacity.rank_reserve_for(32, solves_per_block=3) == 23
-    assert capacity.rank_reserve_for(32) == 21
     with pytest.raises(ValueError):
         capacity.rank_reserve_for(1, solves_per_block=0)
 

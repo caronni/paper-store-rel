@@ -5,70 +5,54 @@ import json
 import numpy as np
 import pytest
 
-from holo.receiver import data
+from holo.receiver import data, snapshot, store_folds_steps
 from holo.receiver.format import identity, metadata, pilots, tile_codec
-from holo.receiver.plugins import color_region, tiles
-from holo.receiver.tests import _h3_fixture_build, _h3_sims
+from holo.receiver.lib import sawtooth_file
+from holo.receiver.tests import _h3_fixture_build, _h3_sims, _h3_steps_support
 from holo.receiver.tests import _h3_support
+from holo.receiver.tests._h3_e2e_audit import (
+    COLOR_DUST_SITES, COLOR_PAYLOAD_CELLS, COLOR_PLANES, COLOR_SOURCE_SYMBOLS,
+    COLOR_TILE_DOMAIN, COLOR_WORD_SITES, GT_INK_BELOW, K_METADATA_RANK,
+    K_SERIAL_CERTIFICATES, TILE, audit_colour_certificates,
+    audit_k_certificates, colour_page_bits, k_page_cells, row_and_geometry)
 
-TILE = 64
-
-K_SERIAL_CERTIFICATES = 48
+# PIN LEDGER -- the measured (`assert_measured`) pins of this module,
+# measured since 2026-09-20 (6941033e); the dates their values were set.
+# 2026-08-29 (the committed suite): K_SERIAL_CERTIFICATES 48,
+# K_SOURCE_SYMBOLS 23, K_METADATA_RANK 24, K_METADATA_EQUATIONS 48,
+# COLOR_SOURCE_SYMBOLS 78, COLOR_METADATA_RANK 24; unchanged since.
+# 2026-09-03: COLOR_SERIAL_CERTIFICATES 80 -> 81, the oracle-sweeps half
+# of the canonical-identity fork (78 -> 81 on 2026-08-29, 81 -> 80 on
+# 2026-08-31 with the colour lane's assembly change).
+# 2026-11-24 (the step-terms suite plan's step 7, at 69491f6f):
+# K_STEPPED_SERIAL_CERTIFICATES 48, steps-k-reg31 decoded at one worker
+# through the `steps` row's own profile, equal to its clean twin's
+# K_SERIAL_CERTIFICATES.
+# 2026-11-26 (SAWTOOTH-SPLIT step 1): the same page decoded from a
+# `--sawtooth` file of its truth list is held to the same pin.
+# 2026-11-26 (SAWTOOTH-SPLIT step 2a): the decode through the `steps` row
+# left with the row; K_STEPPED_SERIAL_CERTIFICATES 48 is held by the
+# decode from the truth file alone, the file's regions the survey's own
+# (`_h3_steps_support.survey_regions`, no decode).
+# 2026-11-27 (no test module imports another): K_SERIAL_CERTIFICATES,
+# K_METADATA_RANK and COLOR_SOURCE_SYMBOLS, with the colour tile's cell
+# budget, TILE and GT_INK_BELOW, live in `_h3_e2e_audit`, read from there
+# by this module and five others; values and dates above unchanged.
 K_TILE_DOMAIN = 49
-K_METADATA_RANK = 24
 K_METADATA_EQUATIONS = 48
 K_SOURCE_SYMBOLS = 23
 K_WORD_SITES_PER_PAGE = 4900
+K_STEPPED_SERIAL_CERTIFICATES = 48
 
-COLOR_SOURCE_SYMBOLS = 78
 COLOR_SERIAL_CERTIFICATES = 81
 COLOR_METADATA_RANK = 24
-COLOR_WORD_SITES = 100
-COLOR_DUST_SITES = 20
-COLOR_PAYLOAD_CELLS = 3976
-COLOR_PLANES = 3
-COLOR_TILE_DOMAIN = 100
 
 GT_BAND_LOW = 60.0
 GT_BAND_HIGH = 220.0
-GT_INK_BELOW = 140.0
 
 RUN_DIR_PRODUCTS = ("argv", "events.jsonl", "pane-capture-0.png",
                     "pane-page-0.png", "pane-payload-0.png",
                     "pane-pose-0.png", "report.json", "tree")
-
-
-def row_and_geometry(capture: _h3_sims.SimCapture):
-    row = identity.resolve_format_ref(capture.format_ref)
-    return row, identity.build_site_geometry(row)
-
-
-def k_page_cells(capture: _h3_sims.SimCapture) -> np.ndarray:
-    import tifffile
-
-    row = identity.resolve_format_ref(capture.format_ref)
-    image = np.asarray(tifffile.imread(capture.tiff), dtype=np.float32)
-    cell_px = int(row.pitch_in * capture.dpi)
-    border_px = _h3_sims.K_BORDER_DOTS * _h3_sims.UPSAMPLE
-    cells_y = row.tiles_yx[0] * TILE
-    cells_x = row.tiles_yx[1] * TILE
-    crop = image[border_px:border_px + cells_y * cell_px,
-                 border_px:border_px + cells_x * cell_px]
-    blocks = crop.reshape(cells_y, cell_px, cells_x, cell_px)
-    half = cell_px // 2
-    centre = blocks[:, half - 1:half + 1, :, half - 1:half + 1]
-    return centre.mean(axis=(1, 3))
-
-
-def colour_page_bits(capture: _h3_sims.SimCapture) -> np.ndarray:
-    row = identity.resolve_format_ref(capture.format_ref)
-    planes = np.unpackbits(_h3_sims.load_emit_gt(capture), axis=-1)
-    cells_y = row.tiles_yx[0] * TILE
-    cells_x = row.tiles_yx[1] * TILE
-    step = planes.shape[1] // cells_y
-    off = step // 2
-    cells = planes[:, off::step, off::step][:, :cells_y, :cells_x]
-    return np.ascontiguousarray(np.moveaxis(cells, 0, -1))
 
 
 def shifted_lookup(field: np.ndarray, ys: np.ndarray, xs: np.ndarray,
@@ -116,52 +100,6 @@ def colour_furniture_agreement(row, geometry, page_bits: np.ndarray,
     return total, agree
 
 
-def audit_k_certificates(record, capture,
-                         page_cells: np.ndarray) -> _h3_support.Checks:
-    row, geometry = row_and_geometry(capture)
-    checks = _h3_support.Checks(
-        f"{record.label}: certified K tiles re-projected onto the page")
-    for key in sorted(record.certificates):
-        page, ty, tx, _stream_id = key
-        field = tiles.printed_cells_for(
-            row, geometry, page, ty, tx, record.certificates[key].user_bits)
-        printed = page_cells[ty * TILE:(ty + 1) * TILE,
-                             tx * TILE:(tx + 1) * TILE]
-        checks.check(f"tile {key}", bool(np.array_equal(field, printed)),
-                     f"{int(np.count_nonzero(field != printed))} of "
-                     f"{field.size} cells differ from the printed page")
-    return checks
-
-
-def audit_colour_certificates(record, capture, page_bits: np.ndarray
-                              ) -> tuple[_h3_support.Checks, int, int]:
-    row, geometry = row_and_geometry(capture)
-    checks = _h3_support.Checks(
-        f"{record.label}: certified colour tiles re-projected onto the page")
-    addresses = sorted({key[:3] for key in record.certificates})
-    known_total = 0
-    for page, ty, tx in addresses:
-        projection = color_region.certified_projection(
-            row, geometry, page, ty, tx, record.certificates)
-        assert projection is not None
-        bits, known = projection
-        printed = page_bits[ty * TILE:(ty + 1) * TILE,
-                            tx * TILE:(tx + 1) * TILE]
-        wrong = int(np.count_nonzero((bits != printed) & known))
-        n_streams = sum(
-            1 for stream in row.streams
-            if (page, ty, tx, stream.stream_id) in record.certificates)
-        expected_known = (
-            COLOR_PLANES * (COLOR_WORD_SITES + COLOR_DUST_SITES)
-            + row.payload_cells * n_streams)
-        checks.check(f"tile ({page},{ty},{tx}) zero wrong", wrong == 0,
-                     f"{wrong} known component bits disagree with the page")
-        checks.equal(f"tile ({page},{ty},{tx}) known component bits",
-                     int(np.count_nonzero(known)), expected_known)
-        known_total += int(np.count_nonzero(known))
-    return checks, known_total, len(addresses)
-
-
 def close_checks(record) -> tuple[data.CloseCheck, ...]:
     return tuple(event for event in record.events
                  if isinstance(event, data.CloseCheck))
@@ -173,18 +111,11 @@ def close_checks(record) -> tuple[data.CloseCheck, ...]:
 # path and again on the rebuild path, and raises the fixture failure the
 # checks were phrased as; the payload lengths they also read are entailed
 # by the payload shas.
-
-
-def test_k_sim_decode_is_verified_and_byte_exact(decode_k_w8, sim_k):
-    assert decode_k_w8.exit_code == 0
-    assert decode_k_w8.status == "verified"
-    assert decode_k_w8.out_exists
-    assert decode_k_w8.payload == sim_k.payload_data
-    _h3_support.assert_golden("recovered K payload sha256",
-                              decode_k_w8.payload_sha256,
-                              _h3_sims.K_PAYLOAD_SHA256)
-    assert len(decode_k_w8.payload) == 6000
-    assert "VERIFIED 6000 bytes" in decode_k_w8.stdout
+# The K decode's own verified-and-byte-exact test retired 2026-11-24 (the
+# whole-lane review): exit 0, verified, the payload, its golden sha and
+# its length on decode_k_w8 are test_h3_e2e_rotations.py's rot-0 case and
+# test_h3_e2e_modes.py's worker-invariance test; its two lines of its own,
+# the published file and the stdout line, are the report test's below.
 
 
 def test_k_sim_serial_close_pins_the_metadata_floor(decode_k_w1):
@@ -216,9 +147,6 @@ def test_k_sim_serial_certificate_addresses_lie_in_the_page_domain(
         assert 0 <= ty < row.tiles_yx[0]
         assert 0 <= tx < row.tiles_yx[1]
         assert stream_id == "main"
-    _h3_support.assert_measured("K serial certificate addresses",
-                                len(set(decode_k_w1.certificates)),
-                                K_SERIAL_CERTIFICATES)
 
 
 @pytest.mark.parametrize("shift, agrees", [(0, True), (1, False)])
@@ -240,9 +168,69 @@ def test_k_page_cells_are_anchored_to_the_printed_word_sites(
 def test_k_sim_mints_zero_wrong_certificates(decode_k_w1, sim_k):
     page_cells = (k_page_cells(sim_k) < GT_INK_BELOW).astype(np.uint8)
     checks = audit_k_certificates(decode_k_w1, sim_k, page_cells)
-    _h3_support.assert_measured("K certificates audited",
-                                checks.n_total, K_SERIAL_CERTIFICATES)
+    assert checks.n_total == decode_k_w1.certified
     checks.assert_clean()
+
+
+def test_a_stepped_k_page_decodes_from_its_truth_file(
+        sim_k_steps_reg31, sim_k, decode_root, tmp_path):
+    """The stepped simulation end to end: steps-k-reg31 (`_h3_sims_steps`,
+    one dot of every 31st cell dropped on both page axes, k = 3), whose
+    empty schedule renders `sim_k` bit for bit, decoded at one worker with
+    `--sawtooth`, the file written from its planted truth list on the
+    survey's own regions (`_h3_steps_support.survey_regions`, the decode's
+    intake and survey with no decode).  The file's fact stands in the
+    snapshot and the run emits one `StepsMeasured`, carrying the file's
+    lines; it verifies to the K sim's payload, every placement carries a
+    print slice with k and a line on each axis, every certificate is the
+    printed page's (D thins a cell's dots, never its bit), and it
+    certifies `K_STEPPED_SERIAL_CERTIFICATES`.  The file is named by its
+    content (`_h3_steps_support.content_named_truth_file`) and the decode is
+    `_h3_steps_support.truth_file_decode`'s, cached: the sawtooth tool's
+    decodes of the K page under its truth file (`test_seen_e2e`'s) read
+    the same entry
+    (since 2026-11-27; until then each ran its own uncached decode).
+
+    A stepped EXCERPT (`make_steps(..., excerpt=True)`, 4 x 4 of the 49
+    tiles) cannot be this case: its 16 tiles are fewer than the volume's
+    K_SOURCE_SYMBOLS, so its close cannot verify (measured 2026-11-24: 16
+    of 16 tiles certified, not verified, 9.4 s under --max-pages 1; without
+    the bound the ladder ran past ten minutes and was stopped)."""
+    path = _h3_steps_support.content_named_truth_file(sim_k_steps_reg31,
+                                                      tmp_path)
+    record = _h3_steps_support.truth_file_decode(sim_k_steps_reg31, path,
+                                                 decode_root)
+    assert record.exit_code == 0, record.stderr
+    assert record.status == "verified"
+    assert record.payload == sim_k.payload_data
+    facts = snapshot.read(record.run_dir / snapshot.NAME)
+    (profile,) = [fact for fact in facts
+                  if isinstance(fact, data.CaptureSteps)]
+    assert store_folds_steps.profiles_equal(
+        profile, sawtooth_file.to_fact(sawtooth_file.read(path)))
+    (event,) = [event for event in record.events
+                if isinstance(event, data.StepsMeasured)]
+    assert event.capture == sim_k_steps_reg31.tiff_sha256
+    for axis in sawtooth_file.AXES:
+        drawn, stored = getattr(event, axis), getattr(profile, axis)
+        assert len(drawn.lines_yx) == len(stored.polylines) > 0
+        assert drawn.line_sign == tuple(int(sign) for sign in stored.sign)
+    placements = [fact for fact in facts if isinstance(fact, data.Placement)]
+    assert placements
+    for placement in placements:
+        assert placement.print_steps and placement.print_steps[2] == 3
+        assert all(axis[0].size for axis in placement.print_steps[:2])
+    page_cells = (k_page_cells(sim_k) < GT_INK_BELOW).astype(np.uint8)
+    checks = audit_k_certificates(record, sim_k, page_cells)
+    assert checks.n_total == record.certified
+    checks.assert_clean()
+    print(f"steps-k-reg31 from its truth file: {record.certified} "
+          f"certificates, {len(placements)} placements, the file "
+          f"{len(profile.rows.polylines)} / {len(profile.cols.polylines)} "
+          f"lines, {record.wall_s:.1f} s")
+    _h3_support.assert_measured("stepped K serial certificates from a file",
+                                record.certified,
+                                K_STEPPED_SERIAL_CERTIFICATES)
 
 
 def test_colour_sim_decode_is_verified_and_byte_exact(decode_color_w8,
@@ -424,6 +412,8 @@ def test_run_dir_carries_the_declared_products(decode_k_w8, sim_k):
 
 def test_report_json_is_the_structured_witness_of_the_cli_line(decode_k_w8,
                                                                sim_k):
+    assert decode_k_w8.out_exists
+    assert "VERIFIED 6000 bytes" in decode_k_w8.stdout
     report = decode_k_w8.report
     assert report["run_done"]["status"] == "verified"
     assert report["run_done"]["n_bytes"] == 6000

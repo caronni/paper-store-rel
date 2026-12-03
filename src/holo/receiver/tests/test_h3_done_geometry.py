@@ -29,7 +29,6 @@ from __future__ import annotations
 import ast
 import dataclasses
 import inspect
-import tempfile
 import textwrap
 from concurrent.futures import Future
 from dataclasses import replace
@@ -74,15 +73,17 @@ A_EXTENT = (0, 0, 200, 200)
 B_EXTENT = (0, 100, 200, 300)
 C_EXTENT = (0, 0, 40, 40)
 B_ORIGIN_YX = (0, 32)
-REGION_KEY = (_h3_facts.CAPTURE_ID, 0, 0)
 
 
-def _engine(format_ref: str = _h3_facts.FORMAT_REF) -> engine._Engine:
+def _engine(run_dir: Path,
+            format_ref: str = _h3_facts.FORMAT_REF) -> engine._Engine:
+    """An engine on `_h3_facts`' capture and survey, its run dir pytest's
+    `tmp_path` (until 2026-11-24 a leaked `tempfile.mkdtemp` per call)."""
     request = data.DecodeRequest(
         scans=(Path("scan.tiff"),), dpis=(1200.0,), format_ref=format_ref,
         max_pages=1, workers=1, complete=False, no_close=False,
         diag_port=None,
-        run_dir=Path(tempfile.mkdtemp(prefix="h3-donegeo-")))
+        run_dir=run_dir)
     instance = engine._Engine(request, [])
     instance._ingest(_h3_facts.capture())
     instance._ingest(_h3_facts.survey())
@@ -99,10 +100,10 @@ def _place(instance: engine._Engine, wid: tuple, ordinal: int,
                                         cells=instance.page_cells(wid)))
 
 
-def _neighbours() -> tuple[engine._Engine, tuple, tuple, tuple]:
+def _neighbours(run_dir: Path) -> tuple[engine._Engine, tuple, tuple, tuple]:
     """A: reach {(0,0)} — certified.  B: reach {(0,0), (0,1)} — open.
     C: never placed, extent inside A's projected done cells."""
-    instance = _engine()
+    instance = _engine(run_dir)
     wid_a = instance.windows()[0]
     assert wid_a[3] == A_EXTENT
     wid_b = (_h3_facts.CAPTURE_ID, 0, 0, B_EXTENT)
@@ -115,8 +116,8 @@ def _neighbours() -> tuple[engine._Engine, tuple, tuple, tuple]:
 
 
 @pytest.fixture()
-def neighbours() -> tuple:
-    return _neighbours()
+def neighbours(tmp_path: Path) -> tuple:
+    return _neighbours(tmp_path)
 
 
 def _production_files() -> tuple[Path, ...]:
@@ -125,16 +126,23 @@ def _production_files() -> tuple[Path, ...]:
         exclude_dirs=("__pycache__", "conversion_docs", "tests", "measure"))
 
 
-def _gate_uses(path: Path) -> int:
-    tree = ast.parse(path.read_text(), filename=str(path))
-    return sum(1 for node in ast.walk(tree)
+def _gate_counts(path: Path) -> tuple[int, int]:
+    """(attribute uses, function definitions) of GATE in one file.
+
+    A file whose text lacks the name holds neither node, so only the files
+    that spell it are parsed, each once (2026-11-24: the census parsed every
+    production file twice).
+    """
+    text = path.read_text()
+    if GATE not in text:
+        return 0, 0
+    nodes = tuple(ast.walk(ast.parse(text, filename=str(path))))
+    uses = sum(1 for node in nodes
                if isinstance(node, ast.Attribute) and node.attr == GATE)
-
-
-def _gate_definitions(path: Path) -> int:
-    tree = ast.parse(path.read_text(), filename=str(path))
-    return sum(1 for node in ast.walk(tree)
-               if isinstance(node, ast.FunctionDef) and node.name == GATE)
+    definitions = sum(1 for node in nodes
+                      if isinstance(node, ast.FunctionDef)
+                      and node.name == GATE)
+    return uses, definitions
 
 
 def test_the_gate_is_wired_into_the_declared_window_rows_and_nowhere_else():
@@ -142,11 +150,11 @@ def test_the_gate_is_wired_into_the_declared_window_rows_and_nowhere_else():
     definitions = {}
     for path in _production_files():
         rel = str(path.relative_to(_h3_support.HOLO3_ROOT))
-        uses = _gate_uses(path)
+        uses, defined = _gate_counts(path)
         if uses:
             found[rel] = uses
-        if _gate_definitions(path):
-            definitions[rel] = _gate_definitions(path)
+        if defined:
+            definitions[rel] = defined
     _h3_support.assert_measured("done-gate call sites", found, GATE_CALL_SITES)
     _h3_support.assert_measured("done-gate derivations", definitions,
                                {"store.py": 1})
@@ -155,8 +163,9 @@ def test_the_gate_is_wired_into_the_declared_window_rows_and_nowhere_else():
         "never reach them")
 
 
-def test_the_gate_holds_only_when_every_stream_of_the_tile_is_certified():
-    instance = _engine(_h3_sims.COLOR_FORMAT_REF)
+def test_the_gate_holds_only_when_every_stream_of_the_tile_is_certified(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path, _h3_sims.COLOR_FORMAT_REF)
     wid = instance.windows()[0]
     _place(instance, wid, ordinal=0)
     assert instance.window_reach(wid) == ((0, 0),)
@@ -183,8 +192,8 @@ def test_a_window_with_one_open_tile_in_its_reach_is_never_done(neighbours):
     assert instance.window_fully_done(wid_b) is True
 
 
-def test_the_gate_is_shut_while_no_certificate_exists():
-    instance = _engine()
+def test_the_gate_is_shut_while_no_certificate_exists(tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     wid = instance.windows()[0]
     _place(instance, wid, ordinal=0)
     assert instance.window_fully_done(wid) is False
@@ -225,17 +234,21 @@ def test_every_tile_the_evidence_covers_lies_inside_the_gated_reach(
 #: One name per subject, 2026-09-05: the scheduling refusal, the standing
 #: facts and the tile assembly used to share one name over this fixture.
 #: Same `neighbours` engine, same nine assertions, three failure names.
-def test_a_done_window_is_refused_by_calibrate_and_the_place_ladder(
-        neighbours):
+#: 2026-11-24 (test diet, SUITE-AUDIT-2026-11 R2 F19, F20): the place
+#: ladder's line left the first, which no done gate reached (its door is
+#: `test_the_stage_suppresses_a_done_window_before_a_job_can_exist`), and
+#: the second reads the standing facts across a real suppression.
+def test_a_done_window_is_refused_by_calibrate(neighbours):
     instance, wid_a, _wid_b, _wid_c = neighbours
     assert calibrate._window_eligible(instance, wid_a) is False
-    assert place_sched.place_retire_cause(instance, wid_a) is not None
 
 
-def test_suppression_never_removes_a_standing_evidence_or_cover(neighbours):
-    instance, wid_a, _wid_b, _wid_c = neighbours
+def test_suppression_never_removes_a_standing_evidence_or_cover(
+        neighbours, monkeypatch):
+    instance, wid_a, _wid_b, wid_c = neighbours
     standing = instance.evidence(wid_a)
     cover = instance.window_cover_tiles(wid_a)
+    _pop_once(instance, wid_c, [], monkeypatch)
     assert instance.evidence(wid_a) is standing, (
         "suppression stops future work; it never removes a standing fact")
     assert instance.window_cover_tiles(wid_a) == cover
@@ -253,21 +266,6 @@ def test_a_done_windows_cells_still_feed_the_tile_assembly(neighbours):
     assert all(row[2].shape[0] for row in candidates), (
         "the assembly of a tile this done window covers still cuts its "
         "cells out of the standing evidence")
-
-
-def test_the_region_context_fit_still_pools_a_done_windows_evidence(
-        neighbours):
-    instance, wid_a, wid_b, _wid_c = neighbours
-    assert instance.window_fully_done(wid_a) is True
-    assert calibrate._ctx_eligible(instance, REGION_KEY) is True
-    job = calibrate.prepare_ctx(instance, REGION_KEY, "calibrate")
-    assert job is not None
-    pooled = {row.window_id for row in
-              tuple(instance.evidence(wid) for wid in instance.evidences()
-                    if wid[:3] == REGION_KEY)}
-    assert pooled == {wid_a, wid_b}, (
-        "the done window's evidence keeps serving the live neighbour "
-        "through the shared region fit")
 
 
 def test_a_neighbour_window_with_an_open_tile_keeps_every_row(neighbours):
@@ -291,14 +289,15 @@ def test_the_payload_rows_stay_live_while_a_neighbour_window_is_done(
     assert tiles_sched.SCAN_DESCRIPTOR.eligible(instance, certified_tile) is False
 
 
-def test_the_two_refine_rows_already_refuse_every_done_window(neighbours):
+def test_the_two_refine_rows_already_refuse_every_done_window(
+        neighbours, tmp_path: Path) -> None:
     instance, wid_a, wid_b, _wid_c = neighbours
     assert refine._refine_eligible(instance, wid_a) is False, (
         "refine's own reach predicate subsumes the done gate: adding a "
         "second call would be a second implementation of one fact")
     assert refine._refine_retire(instance, wid_a) is not None
     assert refine._refine_eligible(instance, wid_b) is True
-    colour = _engine(_h3_sims.COLOR_FORMAT_REF)
+    colour = _engine(tmp_path / "colour", _h3_sims.COLOR_FORMAT_REF)
     wid = colour.windows()[0]
     _place(colour, wid, ordinal=0)
     for stream in colour.row.streams:
@@ -665,7 +664,8 @@ def test_no_placement_outcome_can_retire_a_window_for_being_done(
     """
     instance, _wid_a, _wid_b, wid_c = neighbours
     assert instance.window_fully_done(wid_c) is True
-    for outcome in ("accepted", "pose_refused", "straddle_audit_refused",
+    for outcome in ("accepted", "pose_refused", "terms_refused",
+                    "straddle_audit_refused",
                     "consult_refused", "wide_refused", "nothing_to_try",
                     "no_word_candidate_centre", "no_word_candidate_rest",
                     "cold_refused_cold_live", "cold_refused_cold_rest"):

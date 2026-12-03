@@ -1,0 +1,813 @@
+{
+  "capture_facts": [
+    {
+      "calibrate": {
+        "adopted": 3,
+        "refusals": {},
+        "seen": 3
+      },
+      "capture": "4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc",
+      "channels": 3,
+      "dpi": 2400.0,
+      "levels_ppc": [
+        "2",
+        "4",
+        "8"
+      ],
+      "live_windows": 132,
+      "ordinal": 0,
+      "pitch_fallback": {
+        "declared_pitch_in": "1/300",
+        "n_regions": 8,
+        "pitch_px": 8.0
+      },
+      "placements": {
+        "0": 797
+      },
+      "regions": [
+        {
+          "origin_yx": [
+            882,
+            682
+          ],
+          "pitch_px": 8.0,
+          "region_index": 0,
+          "shape_cells": [
+            3270,
+            2316
+          ],
+          "step_px": 8,
+          "support_cells": 7375051
+        },
+        {
+          "origin_yx": [
+            928,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 1,
+          "shape_cells": [
+            152,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 207
+        },
+        {
+          "origin_yx": [
+            3392,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 2,
+          "shape_cells": [
+            136,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 197
+        },
+        {
+          "origin_yx": [
+            11136,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 3,
+          "shape_cells": [
+            88,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 127
+        },
+        {
+          "origin_yx": [
+            25600,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 4,
+          "shape_cells": [
+            76,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 113
+        },
+        {
+          "origin_yx": [
+            13696,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 5,
+          "shape_cells": [
+            80,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 112
+        },
+        {
+          "origin_yx": [
+            1696,
+            608
+          ],
+          "pitch_px": 8.0,
+          "region_index": 6,
+          "shape_cells": [
+            72,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 104
+        },
+        {
+          "origin_yx": [
+            12640,
+            19008
+          ],
+          "pitch_px": 8.0,
+          "region_index": 7,
+          "shape_cells": [
+            72,
+            28
+          ],
+          "step_px": 32,
+          "support_cells": 85
+        }
+      ],
+      "settled_causes": {
+        "consult_refused": 1700,
+        "no_word_candidate_centre": 175,
+        "no_word_candidate_rest": 158,
+        "nothing_to_try": 10,
+        "pose_refused": 11,
+        "wide_refused": 148
+      },
+      "shape_yx": [
+        28064,
+        20416
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "ordinal": 0,
+      "sha12": "4c0d2a128a15"
+    }
+  ],
+  "close": {
+    "blocks": [
+      {
+        "block": 0,
+        "groups": [
+          {
+            "group": 0,
+            "needed": 11529,
+            "rank": null,
+            "rows": 880,
+            "solved": false
+          },
+          {
+            "group": 1,
+            "needed": 11529,
+            "rank": null,
+            "rows": 882,
+            "solved": false
+          },
+          {
+            "group": 2,
+            "needed": 11529,
+            "rank": null,
+            "rows": 894,
+            "solved": false
+          },
+          {
+            "group": 3,
+            "needed": 11529,
+            "rank": null,
+            "rows": 899,
+            "solved": false
+          },
+          {
+            "group": 4,
+            "needed": 11529,
+            "rank": null,
+            "rows": 892,
+            "solved": false
+          },
+          {
+            "group": 5,
+            "needed": 11529,
+            "rank": null,
+            "rows": 892,
+            "solved": false
+          },
+          {
+            "group": 6,
+            "needed": 11529,
+            "rank": null,
+            "rows": 895,
+            "solved": false
+          },
+          {
+            "group": 7,
+            "needed": 11529,
+            "rank": null,
+            "rows": 892,
+            "solved": false
+          },
+          {
+            "group": 8,
+            "needed": 11529,
+            "rank": null,
+            "rows": 907,
+            "solved": false
+          },
+          {
+            "group": 9,
+            "needed": 11529,
+            "rank": null,
+            "rows": 907,
+            "solved": false
+          },
+          {
+            "group": 10,
+            "needed": 11529,
+            "rank": null,
+            "rows": 903,
+            "solved": false
+          },
+          {
+            "group": 11,
+            "needed": 11529,
+            "rank": null,
+            "rows": 912,
+            "solved": false
+          },
+          {
+            "group": 12,
+            "needed": 11529,
+            "rank": null,
+            "rows": 902,
+            "solved": false
+          },
+          {
+            "group": 13,
+            "needed": 11529,
+            "rank": null,
+            "rows": 903,
+            "solved": false
+          },
+          {
+            "group": 14,
+            "needed": 11529,
+            "rank": null,
+            "rows": 907,
+            "solved": false
+          },
+          {
+            "group": 15,
+            "needed": 11529,
+            "rank": null,
+            "rows": 906,
+            "solved": false
+          },
+          {
+            "group": 16,
+            "needed": 11529,
+            "rank": null,
+            "rows": 904,
+            "solved": false
+          },
+          {
+            "group": 17,
+            "needed": 11529,
+            "rank": null,
+            "rows": 900,
+            "solved": false
+          },
+          {
+            "group": 18,
+            "needed": 11529,
+            "rank": null,
+            "rows": 891,
+            "solved": false
+          },
+          {
+            "group": 19,
+            "needed": 11529,
+            "rank": null,
+            "rows": 880,
+            "solved": false
+          },
+          {
+            "group": 20,
+            "needed": 11529,
+            "rank": null,
+            "rows": 875,
+            "solved": false
+          }
+        ],
+        "groups_open": 21,
+        "have": 1031,
+        "n_groups": 21,
+        "needed": 11529,
+        "rank": null,
+        "short": 10654,
+        "solved": false,
+        "stream_id": null
+      },
+      {
+        "block": 1,
+        "groups": [
+          {
+            "group": 0,
+            "needed": 11529,
+            "rank": null,
+            "rows": 896,
+            "solved": false
+          },
+          {
+            "group": 1,
+            "needed": 11529,
+            "rank": null,
+            "rows": 895,
+            "solved": false
+          },
+          {
+            "group": 2,
+            "needed": 11529,
+            "rank": null,
+            "rows": 899,
+            "solved": false
+          },
+          {
+            "group": 3,
+            "needed": 11529,
+            "rank": null,
+            "rows": 903,
+            "solved": false
+          },
+          {
+            "group": 4,
+            "needed": 11529,
+            "rank": null,
+            "rows": 897,
+            "solved": false
+          },
+          {
+            "group": 5,
+            "needed": 11529,
+            "rank": null,
+            "rows": 898,
+            "solved": false
+          },
+          {
+            "group": 6,
+            "needed": 11529,
+            "rank": null,
+            "rows": 896,
+            "solved": false
+          },
+          {
+            "group": 7,
+            "needed": 11529,
+            "rank": null,
+            "rows": 882,
+            "solved": false
+          },
+          {
+            "group": 8,
+            "needed": 11529,
+            "rank": null,
+            "rows": 889,
+            "solved": false
+          },
+          {
+            "group": 9,
+            "needed": 11529,
+            "rank": null,
+            "rows": 896,
+            "solved": false
+          },
+          {
+            "group": 10,
+            "needed": 11529,
+            "rank": null,
+            "rows": 889,
+            "solved": false
+          },
+          {
+            "group": 11,
+            "needed": 11529,
+            "rank": null,
+            "rows": 903,
+            "solved": false
+          },
+          {
+            "group": 12,
+            "needed": 11529,
+            "rank": null,
+            "rows": 900,
+            "solved": false
+          },
+          {
+            "group": 13,
+            "needed": 11529,
+            "rank": null,
+            "rows": 899,
+            "solved": false
+          },
+          {
+            "group": 14,
+            "needed": 11529,
+            "rank": null,
+            "rows": 907,
+            "solved": false
+          },
+          {
+            "group": 15,
+            "needed": 11529,
+            "rank": null,
+            "rows": 899,
+            "solved": false
+          },
+          {
+            "group": 16,
+            "needed": 11529,
+            "rank": null,
+            "rows": 889,
+            "solved": false
+          },
+          {
+            "group": 17,
+            "needed": 11529,
+            "rank": null,
+            "rows": 889,
+            "solved": false
+          },
+          {
+            "group": 18,
+            "needed": 11529,
+            "rank": null,
+            "rows": 883,
+            "solved": false
+          },
+          {
+            "group": 19,
+            "needed": 11529,
+            "rank": null,
+            "rows": 882,
+            "solved": false
+          },
+          {
+            "group": 20,
+            "needed": 11529,
+            "rank": null,
+            "rows": 891,
+            "solved": false
+          }
+        ],
+        "groups_open": 21,
+        "have": 1028,
+        "n_groups": 21,
+        "needed": 11529,
+        "rank": null,
+        "short": 10647,
+        "solved": false,
+        "stream_id": null
+      }
+    ],
+    "certified": 2059,
+    "consulted": true,
+    "counting": false,
+    "k_total": 23058,
+    "metadata_n_unique": 2059,
+    "metadata_rank": 24,
+    "status": "open",
+    "symbols_used": 2059,
+    "verified": null
+  },
+  "contradictions": 0,
+  "fold_errors": 0,
+  "ladder_isolation": null,
+  "last": "tiles.local \u00b7 (6, 38, 2, 4) \u00b7 +0 certs \u00b7 1.9s",
+  "now": [],
+  "pages": [
+    0,
+    6
+  ],
+  "pane_revs": {
+    "capture": 86054,
+    "field": 2062,
+    "page": 1599,
+    "payload": 77488,
+    "pose": 798
+  },
+  "panes": {
+    "capture": [
+      0
+    ],
+    "field": [
+      6
+    ],
+    "page": [
+      0,
+      6
+    ],
+    "payload": [
+      0,
+      6
+    ],
+    "pose": [
+      0,
+      6
+    ]
+  },
+  "plane_certs": [
+    [
+      "C",
+      837
+    ],
+    [
+      "M",
+      232
+    ],
+    [
+      "Y",
+      990
+    ]
+  ],
+  "plane_fields": [
+    {
+      "block_tiles_yx": [
+        3,
+        2
+      ],
+      "converged": true,
+      "page": 6,
+      "passes": 119,
+      "planes": [
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 0.42860668638096755,
+          "median_uncertainty_dots": 1.7346530030846967,
+          "n_captures": 1,
+          "n_observations": 1788,
+          "plane": 0,
+          "plane_name": "C",
+          "support_tiles": 1788
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 0.43657847263881144,
+          "median_uncertainty_dots": 1.7407766000608804,
+          "n_captures": 1,
+          "n_observations": 1840,
+          "plane": 1,
+          "plane_name": "M",
+          "support_tiles": 1840
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 0.25433877839005414,
+          "median_uncertainty_dots": 2.3101940627288093,
+          "n_captures": 1,
+          "n_observations": 1777,
+          "plane": 2,
+          "plane_name": "Y",
+          "support_tiles": 1777
+        }
+      ],
+      "residual_by_capture_plane": [
+        {
+          "capture": "4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc",
+          "capture_label": "0",
+          "energy": 139.37744839152134,
+          "expected": 191.64436996867974,
+          "n_observations": 1788,
+          "plane": 0,
+          "plane_name": "C"
+        },
+        {
+          "capture": "4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc",
+          "capture_label": "0",
+          "energy": 154.2294451928151,
+          "expected": 190.32257424517906,
+          "n_observations": 1840,
+          "plane": 1,
+          "plane_name": "M"
+        },
+        {
+          "capture": "4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc",
+          "capture_label": "0",
+          "energy": 88.63323772613087,
+          "expected": 131.55302110368157,
+          "n_observations": 1777,
+          "plane": 2,
+          "plane_name": "Y"
+        }
+      ],
+      "revision": 2646,
+      "tiles_yx": [
+        52,
+        36
+      ]
+    }
+  ],
+  "replayed": null,
+  "revision": 186436,
+  "rows": [
+    "format   c2-cmy8-r0775x0850x0700@52x36 \u00b7 52x36 tiles \u00b7 7 possible \u00b7 streams C,M,Y \u00b7 PROVISIONAL",
+    "capture  1 ingested \u00b7 4c0d2a128a15\u2026 \u00b7 regions 8 \u00b7 support 7375996 cells \u00b7 calibrated 3/3",
+    "frontier queued 16868 [color 3 \u00b7 fields.collect 1 \u00b7 place 158 \u00b7 refine.color 11 \u00b7 tiles.local 3785 \u00b7 tiles.planek 8648 \u00b7 tiles.swim 4256 \u00b7 tiles.uplift 6] \u00b7 in flight 0 \u00b7 workers 8",
+    "work     jobs 55998 \u00b7 cpu 10654.9s \u00b7 certs by plugin [color:0 \u00b7 fields:0 \u00b7 fields.collect:0 \u00b7 place:0 \u00b7 refine.color:0 \u00b7 steps:0 \u00b7 survey:0 \u00b7 tiles.local:262 \u00b7 tiles.retry:92 \u00b7 tiles.scan:1705]",
+    "tiles    UNKNOWN 5628 \u00b7 ADDRESSED 3 \u00b7 FLOOR 86 \u00b7 ATTEMPTED 3456 \u00b7 CERTIFIED 2059 [C 837 \u00b7 M 232 \u00b7 Y 990]",
+    "close    open \u00b7 K 2059/23058 \u00b7 metadata rank 24/24 \u00b7 equations 2059/48 \u00b7 blocks 0/2",
+    "fields   page 6 \u2014 C 0.43\u00b11.73 M 0.44\u00b11.74 Y 0.25\u00b12.31 dots, support 96% \u00b7 rev 2646 \u00b7 passes 119 \u00b7 worst M 0.81x"
+  ],
+  "run_done": {
+    "certified": 2059,
+    "n_bytes": null,
+    "payload_sha256": null,
+    "status": "open"
+  },
+  "scheduler": {
+    "attempts_hist": [
+      [
+        "1",
+        4244
+      ],
+      [
+        "2",
+        5823
+      ],
+      [
+        "3-5",
+        8828
+      ],
+      [
+        "6-10",
+        849
+      ],
+      [
+        ">10",
+        148
+      ]
+    ],
+    "available": true,
+    "churn": "color: 3.44 cpu-s/fire at price 21 \u00b7 42.0 fires/subject; place: 0.136 cpu-s/fire at price 49 \u00b7 3.1 fires/subject; refine.color: 0.308 cpu-s/fire at price 200 \u00b7 3.4 fires/subject; steps: 249 cpu-s/fire at price 10 \u00b7 1.0 fires/subject; tiles.scan: 0.109 cpu-s/fire at price 22 \u00b7 3.2 fires/subject",
+    "consult_cpu_s": 0.572,
+    "plugins": [
+      {
+        "certificates": 0,
+        "cpu_s": 433.792,
+        "inflight": 0,
+        "jobs": 126,
+        "plugin": "color",
+        "poses": 0,
+        "queued": 3,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 81.768,
+        "inflight": 0,
+        "jobs": 2,
+        "plugin": "fields",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 127.655,
+        "inflight": 0,
+        "jobs": 2,
+        "plugin": "fields.collect",
+        "poses": 0,
+        "queued": 1,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 408.837,
+        "inflight": 0,
+        "jobs": 2999,
+        "plugin": "place",
+        "poses": 797,
+        "queued": 158,
+        "words": 4
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 822.78,
+        "inflight": 0,
+        "jobs": 2669,
+        "plugin": "refine.color",
+        "poses": 605,
+        "queued": 11,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 248.596,
+        "inflight": 0,
+        "jobs": 1,
+        "plugin": "steps",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 11.238,
+        "inflight": 0,
+        "jobs": 1,
+        "plugin": "survey",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 262,
+        "cpu_s": 2340.311,
+        "inflight": 0,
+        "jobs": 2238,
+        "plugin": "tiles.local",
+        "poses": 0,
+        "queued": 3785,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.planek",
+        "poses": 0,
+        "queued": 8648,
+        "words": 0
+      },
+      {
+        "certificates": 92,
+        "cpu_s": 4377.273,
+        "inflight": 0,
+        "jobs": 31361,
+        "plugin": "tiles.retry",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 1705,
+        "cpu_s": 1802.653,
+        "inflight": 0,
+        "jobs": 16599,
+        "plugin": "tiles.scan",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.swim",
+        "poses": 0,
+        "queued": 4256,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 0.0,
+        "inflight": 0,
+        "jobs": 0,
+        "plugin": "tiles.uplift",
+        "poses": 0,
+        "queued": 6,
+        "words": 0
+      }
+    ],
+    "retire_causes": [
+      [
+        "certified",
+        3374
+      ],
+      [
+        "placed",
+        797
+      ]
+    ],
+    "retired": 4171,
+    "stale_skips": 1854,
+    "wakes": 601235
+  }
+}

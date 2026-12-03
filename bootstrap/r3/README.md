@@ -147,7 +147,7 @@ tiles.
 ## Verification
 
 All results below are byte-exact: the SHA-256 of `payload.bin` equals the
-truth. Wall times are for the whole session on machine 1 (Apple M1 Max, CPython
+truth. Wall times are for the whole session on machine 1 (CPython
 3.14.8 free-threaded).
 
 **Fix round, 2026-10-20.** The refuter found two blockers in the close
@@ -324,7 +324,7 @@ From `measure.py`.
 
 ## Runtime per c3 page
 
-Pure Python on machine 1 (M1 Max, CPython 3.14.8t), from `scan_stats.py`, with
+Pure Python on machine 1 (CPython 3.14.8t), from `scan_stats.py`, with
 every placed tile decoded.
 
 | scan | read | lattice | placement | sampling + LLR | payload scramble (AES) | slot map | LDPC + CRC | fountain (page alone) | total |
@@ -464,7 +464,7 @@ every placed tile decoded.
   - the lattice checks (ratio 2, the 0.35 slip guard, 12 points, 6 %, 2°).
 
   The production receiver itself is PROVISIONAL.
-- **Speed is one machine's.** The runtimes are an M1 Max. A deep-time
+- **Speed is one machine's.** The runtimes are machine 1's. A deep-time
   "Python-class" machine could be 10–100× slower, which would mean 7–70 min
   a page, mostly AES. The whole PGM is held in memory: 158 MB at 1200,
   631 MB at 2400.
@@ -511,7 +511,7 @@ every placed tile decoded.
    simulated fossil sheet byte-exact: the refuter's `vf_fossil` case,
    80,000 B in 19 s. The c4 fossil is untested even in simulation. Scanning
    the printed sheets needs your go (hardware rule).
-5. **Runtime target.** Is about 40 s a page on an M1 (25 s of it AES)
+5. **Runtime target.** Is about 40 s a page on machine 1 (25 s of it AES)
    acceptable for the finder? If not, the next cut is algorithmic: bitsliced
    AES on 4096-bit Python ints. It is not obviously faster in CPython; the
    estimate is 15–20 ms a tile against 28.

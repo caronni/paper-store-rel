@@ -273,8 +273,7 @@ def test_open_after_streams_the_ledgers_it_reads(tmp_path, monkeypatch):
     import inspect
     from analyzer import ledger as ledger_mod
     source = inspect.getsource(ub)
-    assert "ledger_mod.iter_rows" in source
-    assert "ledger_mod.read_rows" not in source
+    assert "ledger_mod.read_rows" not in source   # the spy cannot see it
 
     seen: list[str] = []
     original = ledger_mod.iter_rows
@@ -290,8 +289,8 @@ def test_open_after_streams_the_ledgers_it_reads(tmp_path, monkeypatch):
 
 
 def test_the_cli_targets_route_reaches_open_after(tmp_path):
-    from analyzer import cli
+    from analyzer.commands import _shared
     rows = [_census_row(0, 0, "C"), _census_row(0, 1, "C")]
     path = _ledger(tmp_path / "a.jsonl", [(0, 0, 0, "C")])
-    assert [row.key for row in cli._targets(rows, f"open-after {path}")] == [
-        (0, 0, 1, "C")]
+    assert [row.key for row in _shared._targets(
+        rows, f"open-after {path}")] == [(0, 0, 1, "C")]

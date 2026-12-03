@@ -6,8 +6,15 @@ from holo.receiver import data
 from holo.receiver.plugins import place
 from holo.receiver.tests import _h3_sims, _h3_support
 from holo.receiver.tests import _h3_fixture_build
-from holo.receiver.tests import test_h3_e2e_sims as sims_pins
+from holo.receiver.tests import _h3_e2e_audit as audit
 
+# PIN LEDGER -- the measured (`assert_measured`) pins of this module,
+# measured since 2026-09-20 (6941033e); the dates their values were set.
+# 2026-08-29 (the committed suite): K_EXHAUSTIVE_CERTIFICATES 49, every
+# tile of the K sim's domain; unchanged since.  The metadata-rank pin
+# reads `_h3_e2e_audit.K_METADATA_RANK`, as the certificate counts read
+# its K_SERIAL_CERTIFICATES (their home since 2026-11-27); both are dated
+# in test_h3_e2e_sims's ledger.
 K_TILE_DOMAIN = 49
 K_EXHAUSTIVE_CERTIFICATES = 49
 
@@ -54,14 +61,14 @@ def test_worker_count_never_forks_a_certificate(decode_k_w1, decode_k_w8):
     serial = certificate_bits(decode_k_w1)
     pooled = certificate_bits(decode_k_w8)
     shared = sorted(set(serial) & set(pooled))
-    assert len(shared) >= sims_pins.K_SERIAL_CERTIFICATES - 1
+    assert len(shared) >= audit.K_SERIAL_CERTIFICATES - 1
     checks = _h3_support.Checks(
         "certificates minted by both the serial and the pooled K run")
     for key in shared:
         checks.equal(f"tile {key} user bits", pooled[key], serial[key])
     checks.assert_clean()
-    assert len(serial) == sims_pins.K_SERIAL_CERTIFICATES
-    assert len(pooled) >= sims_pins.K_SERIAL_CERTIFICATES
+    assert len(serial) == audit.K_SERIAL_CERTIFICATES
+    assert len(pooled) >= audit.K_SERIAL_CERTIFICATES
     assert len(set(serial) | set(pooled)) <= K_TILE_DOMAIN
 
 
@@ -118,7 +125,7 @@ def test_no_close_run_still_reaches_count_readiness(decode_k_no_close):
                for row in final.blocks)
     _h3_support.assert_measured("--no-close metadata rank",
                                 final.metadata_rank,
-                                sims_pins.K_METADATA_RANK)
+                                audit.K_METADATA_RANK)
     _h3_support.assert_measured("--no-close metadata equations",
                                 final.metadata_n_unique,
                                 K_EXHAUSTIVE_CERTIFICATES)
@@ -132,10 +139,7 @@ def test_complete_defers_the_close_to_the_end_of_the_harvest(
     assert statuses.count("verified") == 1
     assert set(statuses[:-1]) == {"deferred"}
     assert decode_k_complete.exit_code == 0
-    _h3_support.assert_measured("--complete certificates",
-                                decode_k_complete.certified,
-                                K_EXHAUSTIVE_CERTIFICATES)
-    assert decode_k_complete.certified > sims_pins.K_SERIAL_CERTIFICATES
+    assert decode_k_complete.certified > audit.K_SERIAL_CERTIFICATES
     assert decode_k_complete.payload == sim_k.payload_data
     _h3_support.assert_golden("--complete recovered payload sha256",
                               decode_k_complete.payload_sha256,
@@ -156,13 +160,11 @@ def test_complete_harvest_covers_every_tile_of_the_page(decode_k_complete,
 
 def test_complete_harvest_mints_zero_wrong_certificates(decode_k_complete,
                                                         sim_k):
-    page_cells = (sims_pins.k_page_cells(sim_k)
-                  < sims_pins.GT_INK_BELOW).astype(np.uint8)
-    checks = sims_pins.audit_k_certificates(decode_k_complete, sim_k,
+    page_cells = (audit.k_page_cells(sim_k)
+                  < audit.GT_INK_BELOW).astype(np.uint8)
+    checks = audit.audit_k_certificates(decode_k_complete, sim_k,
                                             page_cells)
-    _h3_support.assert_measured("--complete certificates audited",
-                                checks.n_total,
-                                K_EXHAUSTIVE_CERTIFICATES)
+    assert checks.n_total == decode_k_complete.certified
     checks.assert_clean()
 
 

@@ -18,9 +18,6 @@ products call this one function rather than carrying a copy each.
 
 from __future__ import annotations
 
-import ast
-import pathlib
-
 import numpy as np
 import pytest
 
@@ -185,19 +182,6 @@ def test_both_products_fit_through_this_module_and_agree():
     assert mine["fit"] == harmonic.FIT_NAME
 
 
-def test_harmonic_imports_no_analyzer_module_at_all():
-    """PLAN §0's import rule, at its strongest for this module.
-
-    `passfiles` is on the blind run path and the sweep reads
-    `analyzer.truth`, so the shared helper may not reach a sweep — and
-    the cheapest way to be sure of that forever is to import nothing of
-    the analyzer's whatsoever, which is also all a pure fit needs.
-    """
-    tree = ast.parse(pathlib.Path(harmonic.__file__).read_text("utf-8"))
-    named: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            named.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            named.add("." * node.level + (node.module or ""))
-    assert named == {"__future__", "numpy"}, sorted(named)
+#: 2026-11-24, the whole-lane review: PLAN §0's import rule at its
+#: strongest for this module (it imports no analyzer module at all) is the
+#: empty-edge-set row of test_analyzer_fixedpoint.py's BANNED_EDGES table.

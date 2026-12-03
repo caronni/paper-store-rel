@@ -59,6 +59,28 @@ def rescale_pixels(terms: tuple[float, ...],
             float(d * scale), float(e * scale), float(f * scale + shift))
 
 
+#: The same level rule in whole numbers, for a scale p/q: level pixel j
+#: covers native pixels [j*p/q, (j+1)*p/q) by pixel edge.  Integer
+#: arithmetic throughout, so the answer is exact at every rational
+#: scale; a float would make it depend on rounding at the coarsest
+#: level, where a level pixel is widest.  At a whole scale s the first
+#: is n // s and the second is j*s + s//2, the higher of the two middle
+#: pixels at an even s.
+def level_pixel_containing(native_px: int | np.ndarray,
+                           scale: Fraction) -> int | np.ndarray:
+    """The level pixel that holds native pixel n's leading edge, a corner
+    such as a region's origin.  At a scale that is not whole, native
+    pixel n can straddle two level pixels; this is the first of them."""
+    return native_px * scale.denominator // scale.numerator
+
+
+def native_pixel_at_level_centre(level_px: int | np.ndarray,
+                                 scale: Fraction) -> int | np.ndarray:
+    """The native pixel that holds level pixel j's centre, (j + 1/2)*p/q
+    by pixel edge."""
+    return (2 * level_px + 1) * scale.numerator // (2 * scale.denominator)
+
+
 def compose_to_native(terms: tuple[float, ...],
                       source_per_output: Fraction) -> tuple[float, ...]:
     if source_per_output == 1:
@@ -100,6 +122,34 @@ def site_hash(y: np.ndarray, x: np.ndarray) -> np.ndarray:
 
 def site_parity(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return site_hash(y, x) & 1
+
+
+#: THE QUARTER TURN, in its two coded views; `np.rot90(a, rot_k)` is the
+#: third, on arrays.  One sense for all three: the local cell (y, x) of a
+#: window of shape (height, width) sits at index `rotated_points(...)` of
+#: `np.rot90(window, rot_k)`, and `rotation_affine` is the same map as a
+#: matrix R and a translation t, rotated = R @ cell + t.  Two tests tie
+#: the three views:
+#: test_h3_plugins_pose.test_rotation_affine_agrees_with_the_lib_rotated_points
+#: test_h3_mapping_ties.test_np_rot90_has_the_index_sense_of_rotated_points
+#: `rotation_affine` reduces rot_k modulo 4; `rotated_points` reads
+#: anything but 0, 1 and 2 as 3.  The literals stay as they are spelled:
+#: the arrays are stored as given (`RegionWindow.rotation`), and
+#: -np.eye(2) has -0.0 off its diagonal, which shows in a product only
+#: where every term of it is zero.
+def rotation_affine(rot_k: int,
+                    shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    height, width = shape
+    rot_k = int(rot_k) % 4
+    if rot_k == 0:
+        return np.eye(2), np.zeros(2)
+    if rot_k == 1:
+        return (np.array([[0.0, -1.0], [1.0, 0.0]]),
+                np.array([width - 1.0, 0.0]))
+    if rot_k == 2:
+        return -np.eye(2), np.array([height - 1.0, width - 1.0])
+    return (np.array([[0.0, 1.0], [-1.0, 0.0]]),
+            np.array([0.0, height - 1.0]))
 
 
 def rotated_points(points_yx: np.ndarray, shape_yx: tuple[int, int],

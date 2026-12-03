@@ -1,0 +1,8 @@
+check cmy: render shape (7016, 4960, 3), colours [((0, 176, 255), 7819472), ((35, 31, 32), 33376), ((240, 0, 192), 7600812), ((255, 255, 0), 7627432), ((255, 255, 255), 11718268)]
+check cmy: perturbed one cell at cell (1000,1000) -> {'n': 0} (expect 4 pixels at x 2176..2177, y 2180..2181)
+check cmy8: render shape (7016, 4960, 3), colours [((0, 166, 80), 3749112), ((0, 174, 239), 3748612), ((35, 31, 32), 38664), ((46, 48, 146), 4114104), ((54, 54, 57), 3747624), ((236, 0, 140), 3744732), ((237, 28, 36), 3746016), ((255, 242, 0), 3744232), ((255, 255, 255), 8166264)]
+check cmy8: perturbed one cell at cell (1000,1000) -> {'n': 4, 'bbox_xy': [2176, 2180, 2177, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2176..2177, y 2180..2181)
+check k: render shape (7016, 4960, 3), colours [((35, 31, 32), 15369252), ((255, 255, 255), 19430108)]
+check k: perturbed one cell at cell (1000,1000) -> {'n': 4, 'bbox_xy': [2176, 2180, 2177, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2176..2177, y 2180..2181)
+check cmy: cell (row, col) (1000, 1001) is white in all planes; C at the earlier cell (1000,1000): [False, True, False]
+check cmy: one white cell made C -> {'n': 4, 'bbox_xy': [2178, 2180, 2179, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2178.., y 2180..)

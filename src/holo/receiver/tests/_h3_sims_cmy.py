@@ -435,13 +435,28 @@ def capture_cmy_c2_crop(outdir: Path, shape: tuple[int, int], plant: str,
                                 cmy_c2_crop_tiff_name(shape, plant, drift))
 
 
+#: The c2 TIFFs' frozen digests by file name.  A c2 capture carries its
+#: frozen digest, as `_h3_sims.capture_k` does, instead of re-hashing a
+#: 2400-dpi TIFF per call: its only callers are conftest's fixtures, which
+#: `_materialise` (and so verify) the directory first (2026-11-24, the
+#: whole-lane review).  A crop outside the tested set is hashed.  The c3
+#: captures still hash: measure/cmy_calibration/evaluator_lanes.py reads
+#: their digest to find a stale render.
+CMY_C2_FROZEN_TIFF_SHA256: dict[str, str] = {
+    name: digest
+    for name, digest in {**EXPECTED_CMY_C2, **EXPECTED_CMY_C2_CROPS}.items()
+    if name.endswith(".tiff")}
+
+
 def _capture_cmy_c2_tiff(outdir: Path, name: str,
                          tiff_name: str) -> SimCapture:
     outdir = Path(outdir)
     target = outdir / tiff_name
+    frozen = CMY_C2_FROZEN_TIFF_SHA256.get(tiff_name)
     return SimCapture(
         name=name, format_ref=CMY_C2_FORMAT_REF, dpi=CMY_C2_DPI, rot_k=0,
-        tiff=target, tiff_sha256=sha256_file(target),
+        tiff=target,
+        tiff_sha256=frozen if frozen is not None else sha256_file(target),
         payload=outdir / CMY_C2_PAYLOAD_NAME,
         payload_sha256=CMY_C2_PAYLOAD_SHA256,
         payload_bytes=CMY_C2_PAYLOAD_BYTES,

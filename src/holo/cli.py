@@ -1,4 +1,5 @@
-"""The holo CLI: registry | fit | capacity | generate | decode | discover.
+"""The holo CLI: registry | fit | capacity | generate | decode | discover |
+sawtooth.
 
 Generation is the production surface here.  ``decode`` is a door: since the v1
 receiver's retirement (2026-09-05) it forwards its argument vector to holo3's
@@ -116,6 +117,13 @@ def main(argv: list[str] | None = None) -> int:
         # Intercepted here beside `discover` so that no holo1 parser stands
         # between the operator and holo3's own options and errors.
         return cmd_decode(effective_argv[1:])
+    if effective_argv and effective_argv[0] == "sawtooth":
+        # The sawtooth tool measures a scan's print steps and scanner
+        # joints into the file a decode takes with --sawtooth; it imports
+        # the receiver, never the reverse.
+        from holo.sawtooth.__main__ import main as sawtooth_main
+
+        return sawtooth_main(effective_argv[1:], prog="holo sawtooth")
 
     ap = argparse.ArgumentParser(
         prog="holo",
@@ -123,7 +131,9 @@ def main(argv: list[str] | None = None) -> int:
                     "field for a sheet; `capacity` plans volumes; "
                     "`generate` writes printable PostScript; "
                     "`decode` forwards scans to the holo3 receiver; "
-                    "`discover` characterizes a print/scan path.")
+                    "`discover` characterizes a print/scan path; "
+                    "`sawtooth` measures a scan's print steps and scanner "
+                    "joints for `decode --sawtooth`.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def add_selection(p: argparse.ArgumentParser) -> None:
@@ -221,9 +231,16 @@ def main(argv: list[str] | None = None) -> int:
         "discover",
         help="emit and analyze printer/scanner characterization sheets")
 
+    sub.add_parser(
+        "sawtooth",
+        help="measure a scan's dropped or repeated dot lines and scanner "
+             "joints into a sawtooth file for `decode --sawtooth`; see "
+             "`sawtooth --help`")
+
     args = ap.parse_args(effective_argv)
-    # `decode` and `discover` never reach here: both are intercepted above,
-    # and their subparsers exist only so `--help` lists every verb.
+    # `decode`, `discover` and `sawtooth` never reach here: they are
+    # intercepted above, and their subparsers exist only so `--help` lists
+    # every verb.
     return {"registry": cmd_registry, "fit": cmd_fit,
             "capacity": cmd_capacity,
             "generate": cmd_generate}[args.cmd](args)

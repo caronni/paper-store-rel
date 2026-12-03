@@ -25,10 +25,11 @@ TEXT = (34, 34, 34)
 MUTED = (122, 126, 130)
 GREEN = (0, 158, 62)
 ORANGE = (238, 106, 0)
-#: BLUE, CYAN and AMBER are unreferenced carries: nothing paints
-#: evidence blue or active-focus cyan yet, and the below-floor amber
-#: reaches the page as CHIP_AMBER's outline (the §10.3.4 table).  Kept
-#: so a new mark takes the ruled colour instead of inventing one.
+#: CYAN and AMBER are unreferenced carries: nothing paints active-focus
+#: cyan yet, and the below-floor amber reaches the page as CHIP_AMBER's
+#: outline (the §10.3.4 table).  Kept so a new mark takes the ruled
+#: colour instead of inventing one.  BLUE, the evidence blue, is the
+#: sawtooth file's lines on pane A (panes_sawtooth.STEPS_LINE).
 BLUE = (0, 94, 224)
 PURPLE = (128, 62, 208)
 CYAN = (0, 168, 200)
@@ -70,6 +71,9 @@ TILE_CHIPS = {
 }
 
 CAPTURE_PANE_WIDTH = 900
+#: Pane A's text rows under the capture: their left inset and font size.
+CAPTURE_TEXT_X = 8
+CAPTURE_TEXT_SIZE = 11
 PAGE_PANE_MIN_WIDTH = 700
 PAGE_PANE_MAX_WIDTH = 2200
 REPLAY_FOOTER_H = 22
@@ -363,12 +367,19 @@ def _paint_region_mask(canvas: np.ndarray, mark: object, scale: float,
     target[mask_edge(piece)] = hue
 
 
-def _capture_text(model: DiagModel, capture_id: str
+def _capture_text(model: DiagModel, capture_id: str,
+                  steps_failure: str | None = None
                   ) -> list[tuple[str, tuple[int, int, int]]]:
+    # Imported inside the call, not at the top: panes_sawtooth imports this
+    # module at module level, so hoisting this makes the import circular.
+    from . import panes_sawtooth
+
     lines: list[tuple[str, tuple[int, int, int]]] = []
     replay = readout.replay_line(model)
     if replay is not None:
         lines.append((replay, MUTED))
+    lines.extend(panes_sawtooth.steps_text_lines(model, capture_id,
+                                                 steps_failure))
     causes = model.settle_causes.get(capture_id, {})
     if causes:
         ranked = sorted(causes.items(), key=lambda item: (-item[1], item[0]))
@@ -445,7 +456,8 @@ def _certified_scrap_boxes(model: DiagModel, pose: PoseCommitted,
     return tuple(boxes)
 
 
-def _capture_raster(model: DiagModel, ordinal: int) -> np.ndarray | None:
+def _capture_raster(model: DiagModel, ordinal: int,
+                    full_steps: bool = False) -> np.ndarray | None:
     capture_id = model.ordinals.get(int(ordinal))
     if capture_id is None:
         return None
@@ -473,10 +485,20 @@ def _capture_raster(model: DiagModel, ordinal: int) -> np.ndarray | None:
             wash[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = True
     if wash.any():
         _blend_mask(canvas, wash, GREEN, 0.35)
-    text_lines = _capture_text(model, capture_id)
+    # The file's marks under the windows and labels, clipped to the scrap;
+    # the capture's bottom edge is the pane's only where the height is not
+    # clamped.
+    # Imported inside the call, as in _capture_text.
+    from . import panes_sawtooth
+
+    scrap = Image.fromarray(canvas)
+    steps_failure = panes_sawtooth.paint_steps(
+        scrap, model.steps.get(capture_id), scale, float(width),
+        min(float(draw_h), shape_y * scale), full_steps)
+    text_lines = _capture_text(model, capture_id, steps_failure)
     text_h = 12 + len(text_lines) * 16
     pane = Pane(width, draw_h + text_h)
-    pane.image.paste(Image.fromarray(canvas), (0, 0))
+    pane.image.paste(scrap, (0, 0))
     for mark in marks:
         hue = region_hue(ordinal, int(mark.region_index))
         ly = int(round(mark.origin_yx[0] * scale))
@@ -516,7 +538,8 @@ def _capture_raster(model: DiagModel, ordinal: int) -> np.ndarray | None:
         pane.text((6, draw_h - 15), "preview omitted by the survey",
                   MUTED, 10)
     pane.draw.line((0, draw_h, width, draw_h), fill=RULE)
-    pane.rows(8, draw_h + 6, text_lines, size=11)
+    pane.rows(CAPTURE_TEXT_X, draw_h + 6, text_lines,
+              size=CAPTURE_TEXT_SIZE)
     return pane.array()
 
 
@@ -699,9 +722,13 @@ def _pose_raster(model: DiagModel, page: int) -> np.ndarray | None:
     return pane.array()
 
 
-def render_pane(model: DiagModel, pane: str, selector: int) -> bytes | None:
+def render_pane(model: DiagModel, pane: str, selector: int,
+                full_steps: bool = False) -> bytes | None:
+    """One pane's PNG, None for an unknown pane or selector.  `full_steps`
+    is pane A's switch: the sawtooth file's full lines and joints
+    (DIAG-DESIGN §3A); the other panes ignore it."""
     if pane == "capture":
-        raster = _capture_raster(model, selector)
+        raster = _capture_raster(model, selector, full_steps)
     elif pane == "page":
         raster = _page_raster(model, selector)
     elif pane == "payload":

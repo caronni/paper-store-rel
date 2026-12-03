@@ -30,7 +30,7 @@ taken on the wrong identity, and **v0.3**, the W7 review's pass, are
 
 **Scope.** WHERE: `src/holo/receiver`
 (holo3) is the producer and the production reader; `analyzer/` reads the
-receiver's field and keeps its own furniture-only fit as the blind
+receiver's field and keeps its own pilot-only fit as the blind
 cross-check. This document supersedes, for this object only:
 `docs/PLANE-FIELDS.md` §3 (representation, hierarchy) and §6.5 (scope
 items), `docs/COMPOSITE-POSE-DESIGN.md` §2 row (a), §4.1 and §7
@@ -65,7 +65,7 @@ coordinate into a raster position.
 
 The identity was ruled four times before this document — the v0.2 origin
 (`docs/REASONING-LOG.md:46-48`), 2026-08-19/22
-(`docs/PLANE-FIELDS.md:311-313`, `docs/COMPOSITE-POSE-DESIGN.md:40-48`),
+(`docs/PLANE-FIELDS.md:311-313`, `docs/COMPOSITE-POSE-DESIGN.md:51-59`),
 2026-09-03 (`analyzer/field2.py:43-59`), 2026-09-05 ("aren't they
 identical?") — and built the other way three times: v1 per (capture,
 lane), holo3 per (capture, level, page, plane), holo4's draft data model
@@ -82,8 +82,8 @@ the archived facts:
   The level axis of a key is empirically void.
 - **Frame regression.** holo3 stored the vector in the placement's local
   axes (rotation composed into the window 2×2,
-  `plugins/color_region.py:617-619`, applied at
-  `plugins/color_region_anchor.py:58-68`); v1 rotated at every crossing.
+  `plugins/color_region.py:642-644`, applied at
+  `plugins/color_region_anchor.py:67-77`); v1 rotated at every crossing.
   Every sheet-J confetti lane-page mixes all four rotations, so those
   fields were frame-scrambled averages. Un-rotated deltas measured 2.6×
   worse than none (`analyzer/DESIGN.md:376-391`).
@@ -176,7 +176,7 @@ poses. That boundary
 is measured, not stylistic: the common mode of the field's own
 measurements is not the decode optimum, and the pose writer that tried to
 adopt it measured −5 certificates and +2.1 pp
-(`docs/COMPOSITE-POSE-DESIGN.md:197-219`). If a pose is wrong, the pose
+(`docs/COMPOSITE-POSE-DESIGN.md:208-230`). If a pose is wrong, the pose
 row fixes it on its own held-out gate.
 
 The two statements together are the point of the amendment: **no rule
@@ -243,7 +243,7 @@ it, so the three-plane centroid refused above never forms. `fields.moved`
 stays one decision per page (R1). A cmy template correlates one channel
 per plane — R for C, G for M, B for Y — and the cells whose ink darkens
 that channel without printing the plane are weighted out of it,
-furniture and certified templates alike
+pilot and certified templates alike
 (`plugins/field_tiers.CROSS_TALK_STATES`; §2.5's floors count what is
 left): M's template zero-weights the C cells (C darkens G by 48 % of M;
 Y's 6 % is kept), Y's the C and the M cells (19 % and 77 % of Y in B),
@@ -671,7 +671,7 @@ this line has ever exercised it. Two template sources, and no third:
    invalidates one. A tile the swim wins enters exactly this way — the win
    mints the certificate and the correlation measures it on the next
    solve; the swim's own affine is not kept.
-2. **The furniture of that plane.** Word and dust sites at their known
+2. **The pilots of that plane.** Word and dust sites at their known
    values, per plane, by weighted NCC around the pose (dust carries Y;
    word sites do not). Truth-free, available the moment a window is
    addressed.
@@ -688,12 +688,12 @@ all. Measured on the existing fixture: with C certified the projection
 exposes **[4096, 120, 120]** known C/M/Y cells and the collector retained
 **120**; with C and M certified and Y unfinished it exposes **[4096, 4096,
 120]** and the collector again retained 120 and refused the certified
-tier — **3,976 authoritative payload cells discarded per certified
+tier — **3,976 authoritative data cells discarded per certified
 plane**, at exactly the moment they are most useful, because strong C and
 M evidence is what stabilises the frame that Y is then measured in. Under
 this section the tier is chosen per (tile, plane) against that plane's own
 known mask: a certified C correlates its whole template while M and Y are
-still on furniture, and the source is attributed per row.
+still on pilots, and the source is attributed per row.
 
 **RETIRED HERE: the blind tier** (the held-out log-loss sweep on the
 plane's own labels, `field_tiers.blind_offset` and
@@ -719,7 +719,7 @@ the same noise to an uncalibrated second one.
 
 **What retiring it costs, honestly.** The blind tier was the only source
 that needed no template, so it was the only path to a field on a plane
-that carries neither certificates nor readable furniture — which is
+that carries neither certificates nor readable pilots — which is
 exactly the M281's starved Y (e030: C 620 / M 43 / Y 0 certificates).
 Those pages now publish **no Y field at all**, their readers sample Y at
 the pose, and that is what the receiver did before this line existed: the
@@ -872,12 +872,12 @@ Three rules, one of them amended:
   bookkeeping anywhere.
 - **Sources are attributed per row and never double-counted.** AMENDED
   2026-09-08 (W8): the three-way parity partition of
-  `plugins/field_tiers.py` (certified cells; furniture at even parity;
-  furniture at odd parity) existed so that the blind tier's evidence was
+  `plugins/field_tiers.py` (certified cells; pilots at even parity;
+  pilots at odd parity) existed so that the blind tier's evidence was
   independent of the anchor tier's. With the blind tier retired there are
   two sources per (tile, plane) and they are disjoint by construction —
-  payload cells against furniture sites — so the furniture template is
-  that plane's WHOLE furniture set at that tile and the parity split has
+  data cells against pilot sites — so the pilot template is
+  that plane's WHOLE pilot set at that tile and the parity split has
   no consumer. The arithmetic consequence is stated, not claimed as a
   yield: the template doubles, the size-aware floor falls as 1/sqrt(S),
   and Y's minority class — the population the per-class floor refuses on
@@ -999,7 +999,7 @@ buy nothing. Three consequences, and each is a rule:
 
 - **Collections coalesce.** Ten certificates arriving on a page between
   two admissions of the collect row advance the revision ten times and
-  cause ONE collection, when the ladder next admits the row. The revision
+  cause ONE collection, when the price ladder next admits the row. The revision
   says what the collection would be measuring, not when to measure.
 - **A collection re-measures only what moved.** The tiles whose inputs
   changed — a new or moved pose, a new certificate — are re-measured; the
@@ -1085,10 +1085,15 @@ when the evidence changed".
 
 ### 2.8 Application (unchanged at W8 but for one reachability rule)
 
-There is ONE mapping and its inverse, and nothing else connects page
-space to the raster. Forward: page cell → field → pose → pixel. Inverse:
+There is ONE mapping, in two directions, and nothing else connects page
+space to the raster. Inverse: page cell → field → pose → pixel. Forward:
 pixel → pose inverse → subtract the field at the estimate (one Newton
-step; the field is small and smooth). Cells, tiles, windows and regions
+step; the field is small and smooth). (The two direction names were turned
+by the owner on 2026-11-13: forward is "from the scan to the logical cell
+in the grid", inverse "from the logical cell coordinate to the 'physical'
+pixels on the scan and paper". Until that day this paragraph named them
+the other way round, and the record before it still does; docs/GLOSSARY.md,
+forward.) Cells, tiles, windows and regions
 are page-space objects and all go through it; a window pose is the pose
 for that window's cells. The survey is the only stage outside it, because
 it has no page coordinates yet — it generates the hypotheses the mapping
@@ -1096,6 +1101,9 @@ is built on.
 
 - **Per cell.** The field is evaluated at each cell's own page coordinate,
   never once per tile or window (§1, the gradient).
+  AMENDED 2026-11-14: that coordinate is the cell's centre, so cell index
+  U is read on the tile grid at (U + 1/2)/64 - 1/2, where it was read at
+  its corner, U/64 - 1/2.
 - **No floor, no gate, no adoption granularity.** The field applies
   everywhere; it is zero where nothing has been seen and better than the
   pose where something has. Consumers that can afford a search (the swim,
@@ -1169,7 +1177,7 @@ this one, not a different one.
 | I4 | One observation per (capture, tile, plane); a second level of the same capture adds none. |
 | I5 | The gauge is the ONLY coupling between planes, and it couples C and M by definition — they are the two halves of one differential (measured on sheet H: M = −0.970·C − 0.0008 on x, §7). Y takes no part of it, and no plane ever reads another's field: a plane with no evidence fades to the pose under the prior (I6) and is marked unknown (I13). |
 | I6 | The field always exists for a colour family, and away from evidence it fades to the pose. AMENDED 2026-09-08 (W8 R-B, replacing W7 R3's clip): the prior, not a bound, governs the unmeasured region — a curvature penalty at `SMOOTHING_LENGTH_MM`, which BRIDGES a hole inside measured territory, and a pull toward zero at `FADE_LENGTH_MM`, its half-value length, so a tile twice that far from every measurement keeps at most a quarter of the nearest one and reads the pose; every tile publishes its uncertainty beside its value (§2.4). |
-| I7 | Every application of a standing field to a page coordinate goes through the one mapping — `lib/page_map` is the only module that calls `plane_field.evaluate` or binds it (pinned, `test_h3_page_map.test_only_the_mapping_turns_a_standing_field_into_dots`). AMENDED 2026-09-08 (W7): the earlier wording, "every reader of raster pixels from page coordinates … the survey is the only exception", was broader than both what W6 verified and what the tree gates. W6's gap hunt classifies raster reads into THREE categories, two of them allowed: (a) the pose's own cell→pixel reads with no field (`calibrate`, `refine`, `pose`'s four samplers, `color_region_anchor`'s point primitives, `color_region.region_window`, `color_refine.revised_native_affine`), (b) the survey, which holds no page coordinate yet, and (c) a field application outside the mapping — of which there are none. The invariant is (c); (a) is a named category, not an exception. |
+| I7 | Every application of a standing field to a page coordinate goes through the one mapping — `lib/page_map` is the only module that calls `plane_field.evaluate` or binds it (pinned, `test_h3_page_map.test_only_the_mapping_turns_a_standing_field_into_dots`). AMENDED 2026-09-08 (W7): the earlier wording, "every reader of raster pixels from page coordinates … the survey is the only exception", was broader than both what W6 verified and what the tree gates. W6's gap hunt classifies raster reads into THREE categories, two of them allowed: (a) the pose's own cell→pixel reads with no field (`calibrate`, `refine`, `pose`'s four samplers, `color_region_anchor`'s point primitives, `color_region.region_window`, `color_refine.revised_native_affine`), (b) the survey, which holds no page coordinate yet, and (c) a field application outside the mapping — of which there are none. The invariant is (c); (a) is a named category, not an exception. AMENDED 2026-11-14 (the mapping's plan, src/holo/receiver/docs/MAPPING-PLAN.md, steps 1a to 3b): the pose and its conversions now live in `lib/page_map`, and most of category (a) reads its points through one function there, `to_pixels` (pinned, `test_h3_page_map.test_only_the_mapping_applies_a_pose_to_cells`). What is left of (a) is listed in that plan's section 4. The invariant is still (c). |
 | I8 | No publish floor, no precision gate, and — AMENDED 2026-09-08 (W8 R-B) — no clip: what the solve produces is what the readers sample through. CLARIFIED 2026-09-12 (the R1 ruling, §7.1): "no floor" is about the field's MAGNITUDE — no displacement is too small to publish or to sample through; §2.7's duplicate suppression, which asks whether the joint solve MOVED against the standing field by more than the measurement's own resolution (`FIELD_NOISE_DOTS`, the anchor step) or changed any plane's support presence, is not a floor, and it decides for all three planes at once. The per-plane per-axis publication bound of W7 R3 is RETIRED: it was derived in the raw measurement's coordinates and applied to the gauged quantity, so it clipped legitimate differentials (external review F7 — raw C −2, M −2, Y +2 all inside the radius, gauged Y +4, clipped to 2.24), and the runaway it was hired to stop is the prior's job (I6). Uncertainty is published and gates nothing. |
 | I9 | A certificate is never invalidated by the field; certified tiles are evidence by correlation, memoised on the pose version. |
 | I10 | The solved field is a durable fact and a cache; observations are derived and regenerate from placements, certificates and rasters. |
@@ -1247,7 +1255,7 @@ reinstate `MAX_DELTA_DOTS`.
 | # | bar | instrument |
 |---|---|---|
 | B1 | **Frame.** A synthetic page with one plane displaced by a known page-axis vector certifies the same set under rot 0, 1, 2 and 3 placements, and a confetti page whose windows mix all four rotations solves the same field as the un-rotated page to within 0.05 dots. AMENDED 2026-09-08 (W3b, measured): the agreement bar is `FIELD_NOISE_DOTS` (0.25 dots per tile, the design's own noise scale, §2.4) with the frame nulls — sign flip, axis swap, no field — at least 5× further off (RESTATED 2026-09-09, W8: the 7× was W3b's own measurement pinned as a floor with no room; the re-derived solve reads the no-field null at 6.94× at rot 2 with the sign flip at 13.9×, and the agreement bar itself is untouched); 0.05 was written before two placements had been compared and sits under their measured floor (C and M, no injected field, solve 0.06–0.07 apart; the estimator is 0.31–0.38 from the injected truth). Measured Y agreement 0.144 at rot 2, 0.093 on the confetti platen; nulls 7.9–15.8× off. Rot 1 and rot 3 are witnessed as confetti scraps, each quadrant against the un-cut page's field at its own turn (nulls 18–43× off), RULED to discharge the four-rotation wording. RESTATED 2026-09-08 (W8): PROVED BY `test_h3_e2e_field_frame.py`, kept whole — the rotations and the confetti platen are its four decode arms already. CORRECTED at the W8 spec review: that module gains nothing from the behaviour suite, and behaviour-suite line 16's OTHER clause — two captures at two decimation ladders solving one field — has no test anywhere. It is OWED, on the requalification list, and belongs to a decode arm, not to the library suite (B2). | receiver sims |
-| B2 | **Invariance.** Two captures of one synthetic page, at two decimation ladders, solve one field per plane; adding the second capture changes the field by less than the noise floor and the observation count by exactly one per covered tile. ON PAPER 2026-09-08 (W5 replays, sheet I): the field from one capture and from four (three more added) agree to 0.023 / 0.024 / 0.028 dots median per tile on C / M / Y, p90 ≤ 0.07, against frame nulls of 0.31–0.76 dots. QUALIFIED 2026-09-08 (W7): measured at TERMINAL facts, so through the certified tier alone — a replay of a finished run finds every tile certified, and `fields_collect.measure_window` then routes every per-tile observation to `measure_certified` while the window's furniture set (`fields_collect.py:588`, the tiles that are NOT certified) is empty, so no anchor and no blind row is taken. Sheet I is 1,952–1,961 of 1,961 tiles certified per plane. The mixed-tier regime production runs in while the field still matters is NOT what this number measures. RESTATED 2026-09-08 (W8), CORRECTED at the spec review: the TWO-CAPTURE half is PROVED BY behaviour-suite line 15 in `test_h3_field_estimator.py` — `test_agreeing_evidence_shrinks_the_uncertainty_it_covers` (renamed from `test_more_evidence_…` 2026-09-12: the test always added an AGREEING capture, and "more evidence" is the claim R9 disproved — `test_conflicting_evidence_can_raise_the_uncertainty_it_covers` is the counterexample) and `test_a_second_capture_moves_a_supported_tile_inside_its_uncertainty`, a second capture over the same tiles, one field. The TWO-LADDER half is NOT proved by the suite and no test asserts it: the nearest standing pin is `test_h3_plane_fields.test_a_second_level_of_one_capture_adds_no_observation`, which is I4 — one capture, two levels, no added weight — and a different claim. Two captures at two ladders is OWED to a decode arm at requalification. The terminal-fact qualification is discharged only by a replay that collects on an UNFINISHED page, also on the requalification list. ON PAPER AGAIN 2026-09-09 (W8 requalification, plan §5.1): one capture against four on sheet I agree to **0.020 / 0.020 / 0.065** dots median per tile on C / M / Y (W5 0.023 / 0.024 / 0.028; the Y maximum 0.29), and every replay collects exactly once per (capture, page) — 1, 4 and 7 on sheet I one, sheet I four and sheet H, 20 for 20 capture-pages on sheet J's ten loads under the fossil identity. The two-ladder half and the unfinished-page replay stay owed. | receiver sims |
+| B2 | **Invariance.** Two captures of one synthetic page, at two decimation ladders, solve one field per plane; adding the second capture changes the field by less than the noise floor and the observation count by exactly one per covered tile. ON PAPER 2026-09-08 (W5 replays, sheet I): the field from one capture and from four (three more added) agree to 0.023 / 0.024 / 0.028 dots median per tile on C / M / Y, p90 ≤ 0.07, against frame nulls of 0.31–0.76 dots. QUALIFIED 2026-09-08 (W7): measured at TERMINAL facts, so through the certified tier alone — a replay of a finished run finds every tile certified, and `fields_collect.measure_window` then routes every per-tile observation to `measure_certified` while the window's furniture set (`fields_collect.py:604`, the tiles that are NOT certified) is empty, so no anchor and no blind row is taken. Sheet I is 1,952–1,961 of 1,961 tiles certified per plane. The mixed-tier regime production runs in while the field still matters is NOT what this number measures. RESTATED 2026-09-08 (W8), CORRECTED at the spec review: the TWO-CAPTURE half is PROVED BY behaviour-suite line 15 in `test_h3_field_estimator.py` — `test_agreeing_evidence_shrinks_the_uncertainty_it_covers` (renamed from `test_more_evidence_…` 2026-09-12: the test always added an AGREEING capture, and "more evidence" is the claim R9 disproved — `test_conflicting_evidence_can_raise_the_uncertainty_it_covers` is the counterexample) and `test_a_second_capture_moves_a_supported_tile_inside_its_uncertainty`, a second capture over the same tiles, one field. The TWO-LADDER half is NOT proved by the suite and no test asserts it: the nearest standing pin is `test_h3_plane_fields.test_a_second_level_of_one_capture_adds_no_observation`, which is I4 — one capture, two levels, no added weight — and a different claim. Two captures at two ladders is OWED to a decode arm at requalification. The terminal-fact qualification is discharged only by a replay that collects on an UNFINISHED page, also on the requalification list. ON PAPER AGAIN 2026-09-09 (W8 requalification, plan §5.1): one capture against four on sheet I agree to **0.020 / 0.020 / 0.065** dots median per tile on C / M / Y (W5 0.023 / 0.024 / 0.028; the Y maximum 0.29), and every replay collects exactly once per (capture, page) — 1, 4 and 7 on sheet I one, sheet I four and sheet H, 20 for 20 capture-pages on sheet J's ten loads under the fossil identity. The two-ladder half and the unfinished-page replay stay owed. | receiver sims |
 | B3 | **Ground truth.** On sheet I's archived placements and certificates, the receiver's estimator reproduces the supervised Y sinusoid of `scratch/xerox-v1-20260818/regmap-gt/` (Spearman ≥ 0.99, period within 3 %, amplitude reported against 0.935 of v1's V0) and agrees with the analyzer's pooled sheet-H fit to ≤ 0.12 dots median on x. MEASURED 2026-09-08 (W5 replays): sheet H — Y 0.101 / C 0.101 dots median on x against the analyzer's pooled fit, PASSES; sheet I — period 17.5 vs 17.1 tiles (1.023×, PASSES), Spearman 0.986 with one capture / 0.988 with four against ≥ 0.99, NOT MET by 0.002–0.004 (the supervised reference's own sinusoid fit is r² 0.824 against the field's 0.858, so the reference's noise bounds the agreement; the bar stands as written), FITTED amplitude 0.898× / 0.916× of the supervised FITTED amplitude 0.5906 dots, reported — and beside it the like-for-like profile MAX, 0.8247 / 0.8281 against the supervised 0.8331 (0.990× / 0.994×), the statistic e033's 0.83 is (§7). QUALIFIED 2026-09-08 (W7): every real-sheet number in this row came through the certified tier alone, for B2's reason — H is 5,883/5,883 and I 5,880–5,883/5,883 tile-streams, so the replays collect at terminal facts and no anchor or blind row is taken. The tier flip is measured, not assumed: on the W5 sim, where both regimes exist, holding the certificates out gives 91 anchor + 88 blind rows in place of 92 certified ones and moves the field by C 0.0389 / M 0.0264 / Y 0.0804 dots against a 0.12-dot bar that H passes at 0.101. AMENDED 2026-09-08 (W8 R-E): the bar GAINS A Y STIMULUS. No sheet in this record carries supervised y ground truth, so the y half is pre-registered on the sims — an injected y displacement is recovered within the same tolerance as the injected x one, at c2 and at c3 (behaviour-suite line 13, `test_h3_field_estimator.py`, and the y twin of `test_h3_color_field_yield.py`; RETIRED 2026-09-20: `test_h3_color_field_yield.py` left the tree with the widened matrix's whole-page proofs — record in the receiver docs' `WIDENED-MATRIX-RETIREMENT-2026-09-20.md` — so the y half is owed on the estimator's own test alone, never as a whole-page decode) — while the sheet-I and sheet-H numbers above remain the x half. The M281's dominant term is y and nothing in this line has ever exercised it. REQUALIFIED 2026-09-09 (W8, the re-derived solve; plan §5.1): sheet I with four captures MEETS the bar IN FULL for the first time — Spearman **0.9903**, period **1.020×**, fitted amplitude **0.955×** of the supervised 0.591 dots, profile max 0.980× of e033's peak; with one capture it is NOT met — Spearman 0.9874 and period 1.047× (over the 3 %), amplitude 0.893× — the sharper prior on one capture's noise. Sheet H against the analyzer's pooled fit: C 0.109 passes, **Y 0.122 is over the 0.12 bar by 0.002** (W5 0.101 for both), recorded and NOT moved — the derived length passes the noise its gain bar buys (pass-through 0.059 dots against 0.030 at the copied length), and whether `GAIN_BAR` sits at 0.95 or 0.90 is Germano's ruling with these two numbers in hand (§7.1) — RULED 2026-09-12: 0.95 stays, one-engine evidence, reopened only by a second engine's field. | `measure/page_field/` harness |
 | B4 | **Gauge.** On the in-register colour sim the solved C and M fields are zero to 0.03 dots and Y's is zero; on the displaced sim the solved differential equals the injected one. RESTATED 2026-09-08 (W8 R-A): PROVED BY behaviour-suite lines 11 and 12 in `test_h3_field_gauge.py` — windows that saw C only, M only or both, at any weights, yield the SAME Y field, and a window's own pose error appears in its nuisance and in no plane's field while a plane-common shift of every window is absorbed entirely. | receiver sims |
 | B5 | **Loop.** A swim win's certificate appears as a certified-tile observation in the next solve and as known cells for the pose refinement of its owning windows. RESTATED 2026-09-08 (W8): PROVED BY behaviour-suite line 7 in `test_h3_field_evidence.py` (a certified C contributes its whole template while M and Y are uncertified) together with the swim existence module, which is where the win is minted. | receiver sims |
@@ -1785,7 +1793,7 @@ R1–R11 with nine reproduction scripts, all reproducing on the branch tip
 (`CLAUDE-IMPLEMENTATION-HANDOFF.md`); the lead's assessment of it
 (twelve bounded readers and refuters, 2026-09-11 — findings real,
 restraint genuine, two instructions not handed on as written); Germano's
-sheet-J chain on that tip (plan §5.2, machine 4 archive mined by seven
+sheet-J chain on that tip (plan §5.2, the machine 4 archive mined by seven
 readers and re-derived by four refuters); the W9 wave (plan §2's W9
 block: nine owned builders, nine adversarial reviews, the lead's edits,
 commits 8b8d68f3, 4d714282, cbd3801d and their records); the replays and

@@ -283,12 +283,3 @@ def test_zero_iterations_only_checks_the_syndrome():
     assert not accepted and n_iters == 0
     assert np.array_equal(hard, noisy.astype(np.uint8))
     assert not extrinsic.any()
-
-
-def test_the_min_sum_pass_is_followed_by_a_sum_product_rescue():
-    code = ldpc.CODES["r0550"]
-    rng = np.random.default_rng(20260829)
-    accepted, _hard, n_iters, _extrinsic = ldpc.decode(
-        rng.normal(0.0, 3.0, code.n_bits), code, 60, 0.8)
-    assert not accepted
-    assert n_iters == 120

@@ -1,24 +1,26 @@
 """THE ONLY DOOR to a window pose in fixtures, tests and instruments.
 
-WHY THIS MODULE EXISTS.  ``anchor.Affine`` is one bare
-``tuple[float, ...]`` alias serving TWO conventions that differ by half a
-cell:
+WHY THIS MODULE EXISTS.  A window's geometry is held in TWO conventions
+that differ by half a cell, and until 2026-11-14 both were one bare
+``tuple[float, ...]`` alias, ``anchor.Affine``:
 
 * ``Placement.native_affine`` maps the PAGE's cell INDEX to pixels and
   must NOT carry the half cell, because every consumer adds it
-  (``color_region.region_window`` composes ``M @ (page_cell + 0.5) + t``;
-  ``calibrate.scan_points_yx`` does the same);
-* the affine a ``RegionWindow`` carries, and that ``anchor.pose_points``
-  is handed, maps a WINDOW-LOCAL cell index straight to the pixel it
-  samples, so it MUST already carry the half cell — ``pose_points`` is a
-  plain ``M @ local + t`` and adds nothing.
+  (``color_region.region_window`` and ``calibrate.scan_points_yx`` both
+  read at ``M @ (page_cell + 0.5) + t``, through ``page_map.from_native``,
+  which puts the half cell into the pose's origin);
+* the pose a ``RegionWindow`` carries (``RegionWindow.pose``; a tuple of
+  six until 2026-11-14) maps a WINDOW-LOCAL cell index straight to the
+  pixel it samples, so its origin MUST already carry the half cell —
+  ``Pose.points`` is a plain ``M @ local + t`` and adds nothing.
 
-Nothing in the name or the type separates them.  An author copying
-either one had even odds of being wrong, and the wrong half is SILENT: a
-plane-common offset hides from every plane-relative comparison, and the
-sampler's box aperture turns it into a clean loss of contrast rather
-than into anything that looks like a bug.  THREE fixtures were carrying
-the corner form on 2026-08-31 — ``measure/uplift_fixture.py``,
+Until then nothing in the name or the type separated them.  An author
+copying either one had even odds of being wrong, and the wrong half is
+SILENT: a plane-common offset hides from every plane-relative
+comparison, and the sampler's box aperture turns it into a clean loss of
+contrast rather than into anything that looks like a bug.  THREE
+fixtures were carrying the corner form on 2026-08-31 —
+``measure/uplift_fixture.py``,
 ``measure/planek_fixture.py`` and
 ``src/holo/receiver/tests/test_h3_plugins_color.py`` — and each read every plane at
 a QUARTER of its true contrast (measured: 31.5% cell error and fitted
@@ -56,6 +58,10 @@ from holo.receiver.plugins import color_region
 
 Extent = tuple[int, int, int, int]
 WindowId = tuple[str, int, int, Extent]
+#: The four quarter turns (``rot_k``) a pose test places at; moved here
+#: from ``test_h3_aperture_centre`` on 2026-11-27 so that
+#: ``test_h3_probe_centre`` imports no test module.
+TURNS = (0, 1, 2, 3)
 
 
 def page_native_affine(pitch_px: float,
@@ -63,12 +69,28 @@ def page_native_affine(pitch_px: float,
     """The PAGE's cell-index -> pixel map, for ``native_affine``.
 
     NO HALF CELL, and no per-window origin: both belong to the composer.
-    A page laid down as ``margin_px + cell * pitch_px`` blocks has its
-    cell (0, 0) block STARTING here, and ``window_pose`` is what aims at
-    the centre of it.
+    A page laid down as blocks whose cell (0, 0) block STARTS at pixel
+    index ``margin_px``, cell ``c`` at ``margin_px + c * pitch_px``, and
+    ``window_pose`` is what aims at the centre of it.  A native affine
+    maps page cells by edge to pixels by centre, and pixel ``m`` spans
+    ``m - 1/2`` to ``m + 1/2``, so the block's edge, the affine's offset,
+    is ``margin_px - 1/2``.  RE-DERIVED 2026-11-14 with the aperture's
+    centre (src/holo/receiver/docs/MAPPING-PLAN.md, section 4): the
+    offset was ``margin_px``, half a pixel late, which an even-width read
+    hid because its filter's samples lie half a pixel early
+    (`lib/aperture`).
     """
-    return (float(pitch_px), 0.0, float(margin_px),
-            0.0, float(pitch_px), float(margin_px))
+    edge = float(margin_px) - 0.5
+    return (float(pitch_px), 0.0, edge, 0.0, float(pitch_px), edge)
+
+
+def affine_alone(native_affine: tuple[float, ...]) -> SimpleNamespace:
+    """A native affine that stands for no placement, as
+    ``page_map.pose_for`` reads one (it is duck-typed to a placement's
+    ``native_affine``, ``print_steps`` and ``scan_joints``): the affine with
+    empty slices, so the pose it gives carries no term."""
+    return SimpleNamespace(native_affine=tuple(float(v) for v in native_affine),
+                           print_steps=(), scan_joints=())
 
 
 def window_placement(window_id: WindowId, native_affine: tuple[float, ...],

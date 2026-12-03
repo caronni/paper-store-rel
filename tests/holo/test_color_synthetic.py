@@ -193,9 +193,9 @@ def test_crop_is_exact_and_preserves_geometry_masks() -> None:
     assert cropped.rgb.shape == (4, 5, 3)
     expected_support = np.zeros((4, 5), dtype=np.bool_)
     expected_support[:, 1:] = True
-    for channel in range(3):
+    for plane in range(3):
         np.testing.assert_array_equal(
-            cropped.truth.support_masks[..., channel], expected_support)
+            cropped.truth.support_masks[..., plane], expected_support)
     np.testing.assert_array_equal(
         cropped.truth.output_forward_affines_xy[0],
         ((1.0, 0.0, 1.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),

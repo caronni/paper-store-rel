@@ -40,7 +40,7 @@ PY = 'env/bin/python'
 JOBS = int(os.environ.get('W4_JOBS', '5'))
 sys.path.insert(0, os.path.join(ROOT, 'loader'))
 sys.path.insert(0, os.path.join(ROOT, 'typed'))
-import make_typed  # noqa: E402
+import make_typed_v3 as make_typed  # noqa: E402  (loader's; named make_typed.py until 2026-11-08)
 import cm2_enc  # noqa: E402
 
 try:                                   # make_typed v3 (cm2 v2): typed(N, C, R)

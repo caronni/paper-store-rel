@@ -413,16 +413,25 @@ git at d60ec72b.
 
 ## What is not measured yet
 
-- A second typist, a second printer, a second scanner; a phone or photo
-  route for the archive pages. One print, one typist (the designer).
-- The archive pages at 1200 or 2400 dpi on paper, out of order, partial,
-  damaged or aged; turns other than 180 on paper; tilt beyond 0.5°.
+- A second typist, a second printer, a second scanner; one typist (the
+  designer). The phone route for the archive pages is measured since
+  2026-11-05 (the stage-4 sheets closed the volume from eight phone-camera DNGs)
+  and again on 2026-11-07
+  (two 50-Mpixel pictures; docs/EXPERIMENT-LOG.md; experiments/047's
+  appendix); a stage-4 page closing the volume by itself from one phone
+  picture is not.
+- The stage-4 archive pages at 1200 or 2400 dpi on paper (stage 5's nine
+  c2-cmy pages were read at 1200 dpi on 2026-11-07, holo3 VERIFIED); archive
+  pages out of order, partial, damaged or aged; turns other than 180 on
+  paper; tilt beyond 0.5°.
 - Where the unplaced tile of d-05 and d-08 sits (beside the header strip
   or not).
 - The release tree with its data files and requirements: its strong2 size,
   page count and simulated round trip; holo's receiver closing the volume
   from the release tree (the 10-26 run was stopped).
-- The printed QR codes read by a phone (only renders were decoded); how
+- The printed qr-a read from paper (until 2026-11-07 only renders were
+  decoded; on 2026-11-07 the data sheet's lines 31 to 54 were pasted from
+  the printed data QR, qr-d at the prompts, experiments/047's appendix); how
   sheets 1-2 were entered on 10-26 is not stated.
 - The repaired c.py on the review's rough channel and at scale ±1.5 %
   (rough1200 p0/p1/p3, rough600 T1, A s0985/s1015), the c4 and `_os`

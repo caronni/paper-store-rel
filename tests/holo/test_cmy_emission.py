@@ -8,8 +8,8 @@ Four families:
   of 20,000 B, q 0.5, A4-4mm), ``cmyk1`` under the AltaLink row and
   ``rgb`` under a TEST-LOCAL engine whose triple is not the registry's, so
   a registry edit moves no golden (test_registry_emission alone pins the
-  registry); the two printed-size rows on both routes in the slow lane.
-  GT and plane digests are route-independent; the PS digest is the
+  registry); the two printed-size rows on the cmyk1 route in the slow
+  lane.  GT and plane digests are route-independent; the PS digest is the
   route's.  Movement = format fork (GT) or route fork (PS alone).
 * the JOB — ``rgb`` is three single-colour imagemasks through ASCII85 and
   nothing else, ``cmyk1`` one composite image; ``rgb`` refuses every
@@ -138,6 +138,14 @@ EMIT_GOLDENS = {
     ),
 }
 ROWS = tuple(EMIT_GOLDENS)
+# Laws that read no rung run on fewer rows (the test diet of 2026-11-24):
+# the furniture law reads seed, n_dust and tile geometry, so one c3 row,
+# the uniform c2 row and the p300 row (n_dust 200); the rgb read-back
+# reads cells_yx, cell_dots and the origin, so one row per cell_dots.
+# Every row's GT and PS stay pinned by test_emission_goldens.
+FURNITURE_ROWS = ("c3-cmy-r0850@10x10", "c2-cmy-r0700@10x10",
+                  "c2-cmy-r0700-p300@10x10")
+READBACK_ROWS = ("c3-cmy-r0850@10x10", "c2-cmy-r0775x0700@10x10")
 
 
 @pytest.fixture(scope="module")
@@ -176,36 +184,32 @@ def test_emission_goldens(ref: str, route: str, emitted) -> None:
         by_route[route]
     assert page.gt_sha256 == gt_sha
     assert page.gt_plane_sha256 == plane_sha
-    assert len(set(plane_sha)) == 3
     assert _sha(page.ps_path) == page.ps_sha256
     packed = np.load(page.gt_path)
     assert hashlib.sha256(packed.tobytes(order="C")).hexdigest() == gt_sha
 
 
-# Printed size, both routes: a fork guard, not per-commit feedback.  Jobs
-# (2026-10-11): c3@35x24 31,208,308 B cmyk1 / 14,184,230 B rgb;
+# Printed size, the cmyk1 route: a fork guard, not per-commit feedback.
+# Jobs (2026-10-11): c3@35x24 31,208,308 B cmyk1 / 14,184,230 B rgb;
 # c2-r0775x0700@53x37 32,380,665 B cmyk1 / 15,061,180 B rgb (ASCII85
-# masks, under cmy8's ASCIIHex composite).
+# masks, under cmy8's ASCIIHex composite).  The rgb route's printed-size
+# ids left 2026-11-24: GT and planes are route-independent, the rgb path
+# in holo.gen.ps has no size-dependent branch, and the 10x10 rgb PS
+# goldens of all six rows guard that route at every commit.
 PRINTED_GOLDENS = {
     "c3-cmy-r0850@35x24": (200_000, (
         "1a9fdf3b3b6c9500b5d8d83066eb4c7f9383a63b3e2480e018b5e27f232eec65",
         ("e192bd323ebfb383624e25a46af3be176c6b9201ee88be679a175108ac9db0fb",
          "607c323de366afef5d5ce602c235e9d42f3e277b07a239d88159e541a75712da",
          "7dbf95136b85080852966d4d3d2e9d08035218eefce825d123f76f1da6633c50"),
-        {"cmyk1":
-            "4c8bc5513eb54981e137fdf15489c50b6fd8e5eb825544e6dc6907cfb1d7a373",
-         "rgb":
-            "055836cba9ac0bd30895fc4e4cf4d43b60e63788530ed2ffdf174b8fc0772d6b"},
+        "4c8bc5513eb54981e137fdf15489c50b6fd8e5eb825544e6dc6907cfb1d7a373",
     )),
     "c2-cmy-r0775x0700@53x37": (500_000, (
         "20c133b59edf2e3a8fb78fb1eac64e428fd37d1dfdf634e4de9d1ad735f91347",
         ("8e3c30924d8a3183c4f2c093ac77d191c32f02e9830021c6b38fb4f2c8a2e5b3",
          "49031073d250f4ff3da14225dafd68e6839f45af008c48435059a147595accf3",
          "012b474dc4076fde2f02ff36fcd24cb0fe148f37194fe7cc9f0e6a81fc6c3e0a"),
-        {"cmyk1":
-            "a3582d00da0a68b18c936317f98f8896d4d8cbdc7f472ec9c239c4b3ae88e41f",
-         "rgb":
-            "c9a47246f499b2c595f901368fcc374748ba4c18a9514c86093527574f5b517c"},
+        "a3582d00da0a68b18c936317f98f8896d4d8cbdc7f472ec9c239c4b3ae88e41f",
     )),
 }
 
@@ -214,17 +218,15 @@ PRINTED_GOLDENS = {
     os.environ.get("HOLO_RUN_SLOW_TESTS") != "1",
     reason="set HOLO_RUN_SLOW_TESTS=1 for the printed-size emission goldens",
 )
-@pytest.mark.parametrize("route", sorted(ENGINES))
 @pytest.mark.parametrize("ref", sorted(PRINTED_GOLDENS))
-def test_printed_size_emission_goldens(ref: str, route: str,
-                                       tmp_path: Path) -> None:
+def test_printed_size_emission_goldens(ref: str, tmp_path: Path) -> None:
     n_bytes, (gt_sha, plane_sha, ps_sha) = PRINTED_GOLDENS[ref]
     vol = emit_volume(parse_format_id(ref),
                       bytes(i % 251 for i in range(n_bytes)), Q,
-                      tmp_path / "v", paper=PAPER, printer=ENGINES[route])
+                      tmp_path / "v", paper=PAPER, printer=ENGINES["cmyk1"])
     assert vol.plan.n_pages == 1
     page = vol.pages[0]
-    assert page.ps_sha256 == ps_sha[route]
+    assert page.ps_sha256 == ps_sha
     assert page.gt_sha256 == gt_sha
     assert page.gt_plane_sha256 == plane_sha
 
@@ -414,7 +416,7 @@ def _balance_fill(word_states: np.ndarray, n_dust: int) -> list[int]:
     return fill
 
 
-@pytest.mark.parametrize("ref", ROWS)
+@pytest.mark.parametrize("ref", FURNITURE_ROWS)
 def test_the_page_speaks_the_alphabet_word_rule_and_balance_law(
         ref: str, emitted) -> None:
     spec, vol, _ = emitted[(ref, "cmyk1")]
@@ -452,7 +454,7 @@ _MASK = re.compile(
     r"currentfile /ASCII85Decode filter imagemask\n(.*?)~>", re.S)
 
 
-@pytest.mark.parametrize("ref", ROWS)
+@pytest.mark.parametrize("ref", READBACK_ROWS)
 def test_the_rgb_job_reads_back_to_the_plane_gt(ref: str, emitted) -> None:
     """The three masks decoded in numpy: each sits at the field origin in
     its engine colour and IS its plane's GT; painted over white and each

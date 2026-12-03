@@ -3,6 +3,12 @@
 Truth is the OFFLINE scorer's input since 2026-09-04: `metadata_bit`
 moved to `analyzer.inputs` (it was always blind), and a generation dir
 became optional so a payload a CLOSE recovered can be scored against.
+
+PIN LEDGER 2026-11-24 (the whole-lane review): no measured pin here.
+The 300 certificates gate 1 checked on the TIER S decode (pinned
+2026-10-09, 20e4968d) were the same count test_analyzer_inputs.py pins
+on the same decode; that is its one home now, and gate 1 here asserts
+only that it checked more than none with no mismatch.
 """
 
 from __future__ import annotations
@@ -83,15 +89,6 @@ def test_load_truth_refuses_above_max_pages(tmp_path: Path):
 
 
 
-def test_the_metadata_bit_left_this_module_for_inputs():
-    """It was BLIND all along; a blind driver may not import truth."""
-    from analyzer import inputs as inputs_mod
-    assert not hasattr(truth, "metadata_bit")
-    assert not hasattr(truth, "metadata_bits")
-    assert callable(inputs_mod.metadata_bit)
-    assert callable(inputs_mod.metadata_bits)
-
-
 def test_a_payload_without_a_generation_dir_still_reconstructs():
     """The `close`-recovered-payload case (RULED 2026-09-04).
 
@@ -158,13 +155,12 @@ def test_the_gates_bookkeeping_on_the_emitted_volume():
 def test_the_three_gates_pass_on_every_receiver_certificate():
     """Gate 1 where it is not a tautology: the holo3 RECEIVER's
     certificates from the decoded sim against holo1's re-encoding of the
-    emitted payload (TIER S)."""
-    from holo.receiver.tests._h3_support import assert_measured
+    emitted payload (TIER S).  How many it checks is inputs' pin (this
+    module's PIN LEDGER): here only that gate 1 checked some."""
     run = sim_run()
     report = truth.validate_truth(sim_truth(), run, run.geometry)
     assert report["certificates"]["mismatches"] == 0
-    assert_measured("gate 1 over the --complete sim decode",
-                    report["certificates"]["checked"], 300)
+    assert report["certificates"]["checked"] > 0
     assert report["projection"]["tiles"] == 96
     assert report["projection"]["cells"] == 96 * 64 * 64 * 3
     assert report["block_constant"]["cells_probed"] == 4096

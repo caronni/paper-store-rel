@@ -3,18 +3,18 @@ every band's lookup and field, the bars in their zones, the lean job, and (gs, H
 the plan dot for dot."""
 from __future__ import annotations
 
-import importlib.util
 import io
 import os
 import shutil
-import sys
 from pathlib import Path
 from types import ModuleType
 
 import numpy as np
 import pytest
 
-PROBE3 = Path(__file__).resolve().parents[2] / "experiments" / "043-m281-cmy-probe" / "probe_sheet3.py"
+from _e043_sheets import EXPERIMENT_043, assert_lean_job, load_experiment_script
+
+PROBE3 = EXPERIMENT_043 / "probe_sheet3.py"
 
 # §10's table: (pitch, C, M (R, B)); Y is (255, 255, 0) throughout
 TABLE = ((2, 176, (240, 192)), (3, 176, (240, 192)), (2, 178, (240, 192)), (3, 178, (240, 192)),
@@ -27,13 +27,7 @@ ZONES_DOTS = {"left": (283, 1110), "middle": (2291, 3094), "right": (3732, 4299)
 
 
 def _load() -> ModuleType:
-    name = "e043c_probe_sheet3"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, PROBE3)
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    return load_experiment_script(PROBE3, "e043c_probe_sheet3")
 
 
 @pytest.fixture(scope="module")
@@ -119,13 +113,10 @@ def test_bars_in_their_zones(built) -> None:
 def test_job_is_lean(built) -> None:
     p, job, *_ = built
     text = job.decode("ascii")
-    assert text.startswith("%!PS-Adobe-3.0\n%%Title: e043c M281 cmy probe 3 J=")
-    assert "PJL" not in text and "\x1b" not in text and "/HP" not in text and " where " not in text
+    assert_lean_job(text, title="e043c M281 cmy probe 3 J=",
+                    absent=("PJL", "/HP", " where ", "RunLengthDecode", "FlateDecode", "LZWDecode", "DCTDecode",
+                            "sethalftone", "setscreen", "colorimage", " image\n"))
     assert text.count("setpagedevice") == 1 and text.index("setpagedevice") < text.index("%%Page: 1 1")
-    assert text.count("showpage") == 1 and text.rstrip().endswith("%%EOF")
-    for word in ("RunLengthDecode", "FlateDecode", "LZWDecode", "DCTDecode", "sethalftone", "setscreen",
-                 "colorimage", " image\n"):
-        assert word not in text
     assert text.count("imagemask") == len(p.paints) == 5 + 15 * 3 + 27
     assert text.count("ASCII85Decode") == 15 * 3 + 27 and text.count("ASCIIHexDecode") == 5
 

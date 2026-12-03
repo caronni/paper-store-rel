@@ -1,12 +1,18 @@
 """W2 — `analyzer.controls`: a run without these is not a result.
 
 The synthetic half checks the bookkeeping (exact intervals, a
-deterministic stratified draw, the empty-withhold refusal, the wall
-clock kept out of the permutation comparison).  The other half runs
+deterministic stratified draw, the empty-withhold refusal).  The other
+half runs
 the controls themselves at reduced n on the receiver's colour sim
 decoded into a run dir (TIER S), so the numbers here are a regression
 pin rather than the campaign's own measurement; sheet I's are records
 (PAGE-FIELD-PLAN A1b).
+
+PIN LEDGER 2026-10-09 (bccf8bbe, the frame null with power): on the NOISY
+TIER S derivative, `sum`/L0, the frame null's power and the positive
+control's recoveries are both 3, every key of `FRAME_NULL_KEYS`
+("frame-null power on the noisy sim", "positive control on the noisy
+sim").  2026-11-24: the ledger written down; no value moved.
 """
 
 from __future__ import annotations
@@ -269,8 +275,6 @@ def test_holdout_selection_ignores_uncertified_rows():
     assert rows[0].key not in keys and len(keys) == 2
 
 
-# ------------------------------------------------------- the wall clock
-
 # ------------------------------------------------ the legs, on the sim
 
 @needs_sim
@@ -281,8 +285,16 @@ def test_the_parity_sample_re_derives_with_the_default_arm():
     read C 12/12, M 12/12, Y 11/12 at this n, the record).
     """
     run, rows = sim_run(), sim_census()
-    out = controls.parity_sample(run, rows,
-                                 AnalyzerConfig(workers=4), n_per_stream=12)
+    # The default row alone (2026-11-24, the whole-lane review): the
+    # assertions read only it, and the three REPORTED rows were each a
+    # full `fp.run` over the same 36 keys.  What left with them: a raise
+    # inside `fp.run` under subtract+committed/ctx-none, head+offset or
+    # patch+offset on real pixels fails no test now (commands/controls.py's
+    # `--parity` still runs all four rows; test_analyzer_gaps_fix.py drives
+    # all four through a faked `fp.run`).
+    out = controls.parity_sample(
+        run, rows, AnalyzerConfig(workers=4), n_per_stream=12,
+        configurations=controls.PARITY_CONFIGURATIONS[:1])
     print("\nQ1.3-lite parity:")
     for name, body in out["configurations"].items():
         rates = {stream: f"{cell['re_derived']}/{cell['n']}"

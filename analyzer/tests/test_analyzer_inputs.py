@@ -1,4 +1,12 @@
-"""analyzer.inputs — the run dir, typed (PLAN §1.2, W1a)."""
+"""analyzer.inputs — the run dir, typed (PLAN §1.2, W1a).
+
+PIN LEDGER 2026-10-09: the TIER S decode (`--complete`) certifies 300
+certificates (20e4968d, "certificates of the --complete sim decode")
+and places on three lanes, frames 3, 2 and 1 (bccf8bbe, "lanes of the
+--complete sim decode").  2026-11-24: this module is the one home of
+the 300; test_analyzer_truth.py's copy of it left (the whole-lane
+review), no value moved.
+"""
 
 from __future__ import annotations
 

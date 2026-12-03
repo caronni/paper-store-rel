@@ -52,6 +52,8 @@ import numpy as np
 import tifffile
 from scipy import ndimage
 
+from measure import _evidence
+
 PRINT_DPI = 600.0
 MM_PER_IN = 25.4
 BLOCK_MM = 0.34
@@ -73,7 +75,6 @@ SPIKE_Z = 12.0
 SPIKE_MED_MM = 0.5
 SPIKE_TOL_PX = 2
 LATTICE_MIN_SEAMS = 3
-ARCHIVE = Path("<home>/src/evidence/paper-store-evidence-holo-2026-10")
 Rec = dict[str, Any]
 
 
@@ -401,8 +402,8 @@ def detect(scan: Path, label: str, cell_dots: str, dpi_arg: float | None, meta: 
             "fold_profile_mm_px": fold_prof, "seams": seams, "seconds_load": t_load, "seconds": time.time() - t0}
 
 
-def manifest_row(published: str) -> Rec:
-    with open(ARCHIVE / "MANIFEST.tsv") as fh:
+def manifest_row(published: str, archive: Path) -> Rec:
+    with open(archive / "MANIFEST.tsv") as fh:
         lines = [ln for ln in fh if not ln.startswith("#")]
     rows = csv.DictReader(lines, delimiter="\t")
     for r in rows:
@@ -411,13 +412,13 @@ def manifest_row(published: str) -> Rec:
     raise SystemExit(f"{published}: not in MANIFEST.tsv")
 
 
-def rebuild(published: str, tmp: Path) -> Path:
+def rebuild(published: str, tmp: Path, archive: Path) -> Path:
     """The capture's raw TIFF under tmp (the archive's unpack.sh), sha256 checked against sha256_raw."""
-    r = manifest_row(published)
+    r = manifest_row(published, archive)
     tmp.mkdir(parents=True, exist_ok=True)
     out = tmp / Path(published).name.removesuffix(".jxl")
-    hdr = ARCHIVE / "headers" / (published.removesuffix(".jxl").replace("/", "__") + ".tiffhdr")
-    subprocess.run(["sh", str(ARCHIVE / "tools" / "unpack.sh"), str(ARCHIVE / published), str(hdr), r["raw_bytes"],
+    hdr = archive / "headers" / (published.removesuffix(".jxl").replace("/", "__") + ".tiffhdr")
+    subprocess.run(["sh", str(archive / "tools" / "unpack.sh"), str(archive / published), str(hdr), r["raw_bytes"],
                     str(out)], check=True)
     h = hashlib.sha256()
     with open(out, "rb") as fh:
@@ -617,6 +618,7 @@ def main() -> None:
         else:
             p.add_argument("--capture", required=True, help="published_path in the archive's MANIFEST.tsv")
             p.add_argument("--tmp", type=Path, default=Path("/tmp/e045-seams"), help="where the TIFF is rebuilt")
+            _evidence.add_argument(p)
         p.add_argument("--label", required=True, help="output name (<out>/<label>.json)")
         p.add_argument("--out", required=True, type=Path, help="output directory")
         p.add_argument("--cell-dots", default="auto", help="printed dots per cell, or auto")
@@ -642,7 +644,7 @@ def main() -> None:
     meta = {"date": a.date, "orientation": a.orientation, "notes": a.notes}
     if a.cmd == "archive":
         t0 = time.time()
-        path = rebuild(a.capture, a.tmp)
+        path = rebuild(a.capture, a.tmp, _evidence.resolve(a.evidence_root, tool="seams archive") / _evidence.HOLO_2026_10)
         print(f"rebuilt {path} ({time.time() - t0:.0f} s), sha256 ok", flush=True)
         try:
             rec = detect(path, a.label, a.cell_dots, a.dpi, {**meta, "capture": a.capture})

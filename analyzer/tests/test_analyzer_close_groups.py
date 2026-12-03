@@ -17,13 +17,13 @@ from dataclasses import replace
 import numpy as np
 
 from analyzer import close as close_mod
-from holo.receiver.tests.test_h3_format_column_groups import _mixed_volume
+from holo.receiver.tests._h3_format_fixtures import mixed_volume
 
 
 def _volume(seed_int: int):
     payload = np.random.default_rng(seed_int).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, k_total, code, certs, row = _mixed_volume(payload)
+    _k_meta, k_total, code, certs, row = mixed_volume(payload)
     assert code.groups.n_groups == 4
     return payload, k_total, code, tuple(certs), row
 

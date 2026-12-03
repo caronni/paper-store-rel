@@ -4,11 +4,17 @@ The fast tests here are about the command line the harness hands holo3.
 The slow one is the qualification: a real cmy8 volume is emitted by the
 production generator, its C plane alone is rendered as an ordinary grey
 page, and the PRODUCTION receiver decodes it through the plane-view row
-and the seven seams.  MEASURED 2026-09-03 on `c3-cmy8-r0550@7x7`:
-49/49 tile-streams certified, every one byte-exact against the emitted
-user bits, metadata rank 24/24 over the true POOLED equations, ~4 minutes
-wall at 4 workers, holo3 exit 2 (the close is deferred).  It is behind `HOLO_RUN_SLOW_TESTS=1` because of that
-wall, not because it is flaky.
+and the seven seams.  ASSERTED on `c3-cmy8-r0550@7x7`: 49/49 tile-streams
+certified on stream C from the plane view's own source, every one
+byte-exact against the emitted user bits, holo3 exit 2 (the close is
+deferred).  RECORDED, not asserted: metadata rank 24/24 over the true
+POOLED equations (2026-09-03; the decode's own summary line said 24/24
+again on 2026-11-24).  The decode runs under `--max-pages 1` since
+2026-11-24 (analyzer/PLAN.md's bound for every plane-view run): measured
+alone that day, 260.3 s without the bound (place 321 cpu-s over 5,349
+possible pages) and 7.2 s with it (place 4 cpu-s, one page).  It is
+behind `HOLO_RUN_SLOW_TESTS=1` because a real decode is not a fast-lane
+test, not because it is flaky.
 """
 
 from __future__ import annotations
@@ -26,8 +32,8 @@ SMALL_REF = "c3-cmy8-r0550@7x7"
 
 slow = pytest.mark.skipif(
     os.environ.get("HOLO_RUN_SLOW_TESTS") != "1",
-    reason="the synthetic plane-view decode takes ~4 minutes "
-           "(HOLO_RUN_SLOW_TESTS=1)")
+    reason="the synthetic plane-view decode, a real holo3 decode of "
+           "about 7 s (HOLO_RUN_SLOW_TESTS=1)")
 
 
 def test_the_argv_is_a_holo3_decode_with_no_close():
@@ -80,24 +86,13 @@ def test_the_plan_checks_the_row_before_it_builds_a_command_line():
 
 # --------------------------------------------------------------- the e2e
 
-def _generation_reason() -> str | None:
-    import importlib
-
-    for module_name in ("holo.format.resolve", "holo.gen.emit"):
-        try:
-            importlib.import_module(module_name)
-        except Exception as error:                  # pragma: no cover
-            return f"src/holo generator unavailable: {module_name}: {error!r}"
-    return None
+#: 2026-11-24: the generator-availability skip (`_generation_reason`) is
+#: gone; `holo.format.resolve` and `holo.gen.emit` are in-tree and the
+#: fast F-tier fixtures import both unguarded, so it could never fire.
 
 
 @slow
 def test_the_plane_view_certifies_a_synthetic_page_byte_exactly(tmp_path):
-    reason = _generation_reason()
-    if reason is not None:                          # pragma: no cover
-        pytest.skip(reason)
-    import shutil
-
     import tifffile
     from scipy import ndimage
 
@@ -111,8 +106,6 @@ def test_the_plane_view_certifies_a_synthetic_page_byte_exactly(tmp_path):
     spec = holo_resolve(SMALL_REF)
     payload = bytes((index * 37 + 11) % 256 for index in range(4000))
     emit_dir = tmp_path / "emit"
-    if emit_dir.is_dir():                           # pragma: no cover
-        shutil.rmtree(emit_dir)
     emit_volume(spec, payload, 0.5, emit_dir)
     (tmp_path / "payload.bin").write_bytes(payload)
 
@@ -132,9 +125,13 @@ def test_the_plane_view_certifies_a_synthetic_page_byte_exactly(tmp_path):
     tifffile.imwrite(capture, image)
 
     run_dir = tmp_path / "run"
+    #: one page bound (2026-11-24, analyzer/PLAN.md's prescription for
+    #: every plane-view run): under --no-close the receiver never learns
+    #: k, so without it the page domain stays every addressable page of
+    #: the row.  The volume is one page and every key below is page 0.
     code = drive_mod.run(SMALL_REF, "C", [capture], [1200.0],
                          out=tmp_path / "out.bin", run_dir=run_dir,
-                         workers=4)
+                         workers=4, extra=("--max-pages", "1"))
     # holo3 reports NOT RECOVERED (2) because --no-close defers the
     # close by construction; that is this harness's success code.
     assert code == drive_mod.EXPECTED_NO_CLOSE_CODE

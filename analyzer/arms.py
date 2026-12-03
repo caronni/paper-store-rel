@@ -228,9 +228,9 @@ _check_field_source()
 def to_page_frame(delta_dots_xy: Any, rot_k: int) -> np.ndarray:
     """A WINDOW-LOCAL dot delta, in the PAGE frame.
 
-    A displacement applied through ``pose_linear(window.affine)``
-    (whose linear part is ``level_terms[:, :2] @ R`` with
-    ``R = pose.rotation_affine(rot_k, shape)[0]``, the window's own
+    A displacement applied through ``window.pose.matrix()``
+    (which is ``level_terms[:, :2] @ R`` with
+    ``R = geometry.rotation_affine(rot_k, shape)[0]``, the window's own
     local frame) equals ``e_yx = R @ d_yx`` applied through
     ``level_terms[:, :2]``, which is what this module samples in; in the
     (x, y) spelling both functions use that is a quarter-turn of the
@@ -450,7 +450,7 @@ def _field_delta(field: Any, lfp: LaneFootprint,
     by up to 0.0142 dots).
     Exact zero stays exact zero — no near-zero threshold
     — and the row says which cells decided it
-    (`field_collapse_over`).  Reachable only at halo >= 34, since a
+    (`field_collapse_over`).  Reachable only at halo >= 33, since a
     narrower footprint cannot pass the next tile centre; the published
     fields on the record have no exactly-zero tile at all, so the
     widening costs the twin reuse nothing that was ever paid.

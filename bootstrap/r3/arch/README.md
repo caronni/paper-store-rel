@@ -71,7 +71,7 @@ python3 ../receiver_arch.py
 scan (PGM file [dpi]; empty line ends): page07.pgm 1200
 ...
 volume 1 complete: 1648660 bytes, SHA-256 78d9a4b4..., written to payload.bin
-archive: decoding                              (about 13 minutes for T1 on an M1 Max)
+archive: decoding                              (about 13 minutes for T1 on machine 1)
 CLAUDE.md
 docs/BOOTSTRAP-DESIGN.md
 ...

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Mapping
 
 import numpy as np
@@ -36,10 +37,8 @@ from ..format.identity import (
     FormatRow,
     SiteGeometry,
 )
-from ..lib import geometry as lib_geometry
-from ..lib import page_map
+from ..lib import aperture, page_map
 from . import color_model
-from . import pose as pose_plugin
 from . import color_region_anchor as anchor
 from . import color_region_ctx as ctx
 from .color_region_head import (
@@ -57,12 +56,21 @@ PLUGIN: str = "color"
 STAGE_COLOR: str = "calibrate"
 STAGE_COLOR_REFIT: str = "color_refit"
 #: Assembly fires in the calibrate class (15+rung) applying the STANDING
-#: head; only a re-fit pays 160 x head fits performed, floored at one.
+#: head; only a re-fit pays 160 x head fits performed, floored at one, and
+#: the growth fits of 2026-11-22 share the assembly price.
 #: Splitting the two moved colour certificate latency from 95.2% to
 #: 10.6% of placement.  conversion_docs/ARMS-2026-08-31.md:147-154.
 COLOR_COST: int = 15
 COLOR_REFIT_COST: int = 160
 RUNG_COST: int = 2
+#: The growth rule (2026-11-22, the owner's ruling on the study
+#: docs/COLOUR-HEAD-2026-11-21.md): while the lane has assembly debt, a
+#: wake refits the head over the whole lane-page instead of assembling
+#: once the lane's placed windows number at least this factor times the
+#: windows the lane's last fit covered. About log2(N) fits at
+#: first-work price, their total cpu about twice the last one's; the head is
+#: measured saturated by about 64 windows on page 7 (§9 there).
+GROWTH_FACTOR: int = 2
 PRICES: tuple[tuple[str, int], ...] = ((STAGE_COLOR, COLOR_COST),
                                        (STAGE_COLOR_REFIT, COLOR_REFIT_COST))
 TILE: int = pilots.TILE_CELLS
@@ -74,13 +82,25 @@ Projection = tuple[np.ndarray, np.ndarray]
 class RegionWindow:
     """One placed window's pose, in both frames it is ever read in.
 
-    `affine` maps this window's LOCAL cell index to the pixel at that
-    cell's centre.  `rotation` is the local-cell -> page-cell
-    quarter-turn the placement stands at, and `page_linear` is the
-    PAGE-cell -> pixel 2x2 — `pose_linear(affine) @ rotation.T`, the
-    matrix `lib/page_map` displaces a page-axis field through.  Both
-    are composed once here rather than re-derived per consumer: a
-    reader that re-composed one would be re-deciding the frame.
+    `pose` is the `Pose` that `map_window` gets from
+    `page_map.pose_for` for this window's placement, the very object: it
+    maps the window's LOCAL cell index to the pixel at that cell's
+    centre, with the placement's terms.  `scan_points_yx` is
+    computed from it once, through `page_map.to_pixels`;
+    `anchor.window_points` takes the corners of a crop from it; the
+    colour refinement starts from it.  `rotation` is the local-cell ->
+    page-cell quarter-turn the placement stands at, and `page_linear`
+    is the PAGE-cell -> pixel 2x2 — `pose.matrix() @ rotation.T`, the
+    matrix `lib/page_map` displaces a page-axis field through.  All
+    three are composed once here rather than re-derived per consumer:
+    a reader that re-composed one would be re-deciding the frame.
+
+    Two pitches ride here and differ in general.  `pitch_px` is the
+    placement's own over the level's scale as a float (the placement's
+    is `page_map.native_pitch_px` of its native affine, written at birth
+    and at every revision), and is what the halo and the read aperture
+    take.  `pose.pitch_px` is `page_map.pitch_of` the pose's 2 x 2, and
+    no reader of the window uses it.
 
     `local_cells_yx` is the placement's own list narrowed to the cells
     that land on the page, and it is int64 where the stored pose is
@@ -96,10 +116,32 @@ class RegionWindow:
     page_cells_yx: np.ndarray
     scan_points_yx: np.ndarray
     shape_yx_cells: tuple[int, int]
-    affine: anchor.Affine
+    pose: page_map.Pose
     pitch_px: float
     rotation: np.ndarray
     page_linear: np.ndarray
+
+
+@dataclass(frozen=True)
+class PlacedWindow:
+    """What `map_window` reads to make a window's `RegionWindow`, taken
+    from the store on the engine thread at a prepare (`placed_window`):
+    the placement standing at the pop, its level's scale and the page's
+    shape in cells, references and numbers only.  A placement is a frozen
+    fact a revision replaces and never writes, so the job that maps this
+    later maps the pose the pop saw (2026-11-27, MAIN-THREAD-2026-11-27
+    section 4.5: the mapping left the engine thread for the jobs)."""
+
+    window_id: WindowId
+    placement: Placement
+    scale: Fraction
+    page_shape_yx_cells: tuple[int, int]
+
+
+#: A plan's window as a prepare captured it, or already mapped where an
+#: instrument or a test hands `RegionWindow`s in; `window_of` makes either
+#: a `RegionWindow`, and a job calls it as its first work.
+WindowSource = RegionWindow | PlacedWindow
 
 
 from .color_sites import (
@@ -283,8 +325,8 @@ def build_label_rows(
 def region_job(
     row: FormatRow,
     geometry: SiteGeometry,
-    windows: tuple[RegionWindow, ...],
-    label_windows: tuple[RegionWindow, ...],
+    windows: tuple[WindowSource, ...],
+    label_windows: tuple[WindowSource, ...],
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster],
     certificates: Mapping[TileKey, Certificate],
     config: StackConfig,
@@ -297,8 +339,11 @@ def region_job(
     pooled: ctx.ContextHead | None = None,
     plane_fields: PlaneFields | None = None,
     offsets_of: OffsetsOf | None = None,
+    growth: bool = False,
 ) -> JobResult:
     started = time.thread_time()
+    windows = windows_of(windows)
+    label_windows = windows_of(label_windows)
     covered = tuple(window.patch_ordinal
                     for window in windows + label_windows)
     inputs = build_region_inputs(
@@ -312,7 +357,7 @@ def region_job(
             capture=capture_id, pool_id=pool_id, adopted=True,
             reason="fully_certified_pruned")
         pruned = ColorLaneFit(capture_id, level_index, page, covered,
-                              False, None)
+                              False, None, growth)
         return JobResult((pruned,), (event,),
                          time.thread_time() - started)
     payload_rows = inputs.payload_rows
@@ -326,7 +371,7 @@ def region_job(
             capture=capture_id, pool_id=pool_id, adopted=False,
             reason=stack.refusal_reason)
         refused = ColorLaneFit(capture_id, level_index, page, covered,
-                               True, None)
+                               True, None, growth)
         return JobResult((refused,), (event,),
                          time.thread_time() - started)
     fit = stack.selected
@@ -367,10 +412,12 @@ def region_job(
     facts.append(ColorLaneFit(
         capture_id, level_index, page, covered, True,
         LaneHead(fit, inputs.pitch_px, inputs.divisor, stack.adopted,
-                 field_revision_of(plane_fields))))
+                 field_revision_of(plane_fields)),
+        growth))
+    reason = "pooled_head" if stack.pooled_adopted else "accepted"
     event = CalibrateAdopted(
         capture=capture_id, pool_id=pool_id, adopted=True,
-        reason="pooled_head" if stack.pooled_adopted else "accepted")
+        reason=reason + "_growth" if growth else reason)
     return JobResult(
         tuple(facts), (event,), time.thread_time() - started)
 
@@ -465,28 +512,26 @@ def build_region_inputs(
     plane_arrays: anchor.Planes = (
         planes[0].open(), planes[1].open(), planes[2].open())
     halo = anchor.window_halo(pitch_px)
+    width = aperture.width_px(pitch_px)
     crop_windows = {
         window.patch_ordinal: window
         for window in ordered + labels_ordered
     }
     # One divisor probe for the whole region: 255 if any crop exceeds 1.5,
     # else 1 (u8 in, reflectance out).  A per-window probe would split one
-    # region's photometric scale.  10-colour-heads.md:414-415.
+    # region's photometric scale.  10-colour-heads.md:414-415.  The probe
+    # cuts the read's own crops, so it takes their lookup coordinates.
     divisor = anchor.native_divisor(tuple(
         anchor.crop_maximum(
             plane_arrays,
-            anchor.window_points(window.shape_yx_cells, window.affine),
+            aperture.lookup_yx(
+                anchor.window_points(window.shape_yx_cells, window.pose),
+                width),
             halo)
         for window in crop_windows.values()))
     base_tuple = tuple(
-        anchor.crop_features(
-            anchor.native_crop(
-                plane_arrays,
-                anchor.window_points(
-                    crop_windows[rows.patch_ordinal].shape_yx_cells,
-                    crop_windows[rows.patch_ordinal].affine),
-                halo),
-            rows.scan_points_yx, pitch_px, divisor)
+        base_features(plane_arrays, crop_windows[rows.patch_ordinal],
+                      rows.scan_points_yx, pitch_px, divisor)
         for rows in row_tuple)
     cell_dots = cell_dots_of(row)
     # The corrected arm IS the field-corrected read: where no plane of
@@ -540,24 +585,44 @@ def head_features(head: LaneHead, planes: anchor.Planes,
         return anchor.features_at(
             planes, rows, window.page_linear, offsets, cell_dots,
             head.pitch_px, head.divisor)
+    return base_features(planes, window, rows.scan_points_yx,
+                         head.pitch_px, head.divisor)
+
+
+def base_features(planes: anchor.Planes, window: RegionWindow,
+                  scan_points_yx: np.ndarray, pitch_px: float,
+                  divisor: float) -> np.ndarray:
+    """The base arm: one window's scan points read at its pose.
+
+    The crop is cut around the window's own points with
+    `anchor.window_halo`, and both the crop and the read take lookup
+    coordinates at the read aperture of `pitch_px` (`lib/aperture`).
+    The fit (`build_region_inputs`) and the assembly (`head_features`)
+    read the base arm through this one call.
+    """
+    width = aperture.width_px(pitch_px)
     return anchor.crop_features(
         anchor.native_crop(
             planes,
-            anchor.window_points(window.shape_yx_cells, window.affine),
-            anchor.window_halo(head.pitch_px)),
-        rows.scan_points_yx, head.pitch_px, head.divisor)
+            aperture.lookup_yx(
+                anchor.window_points(window.shape_yx_cells, window.pose),
+                width),
+            anchor.window_halo(pitch_px)),
+        aperture.lookup_yx(scan_points_yx, width), pitch_px, divisor)
 
 
 def assembly_job(
     row: FormatRow,
     geometry: SiteGeometry,
     head: LaneHead,
-    windows: tuple[RegionWindow, ...],
+    windows: tuple[WindowSource, ...],
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster],
     certificates: Mapping[TileKey, Certificate],
     capture_id: str,
     level_index: int,
     plane_fields: PlaneFields | None = None,
+    *,
+    reason: str = "assembled",
 ) -> JobResult:
     """First evidence for windows the lane has never assembled.
 
@@ -572,8 +637,14 @@ def assembly_job(
     A fire that fits nothing has no context population to publish and
     no pooled head to weigh: both belong to the fit, and every fit
     still does them.
+
+    ``reason`` is the success event's: ``assembled``, or
+    ``assembled_after_refused_growth`` when the fire is the fallback of
+    a refused growth fit (`prepare_color`), so the record tells the two
+    apart. A fully certified batch says ``assembled_fully_certified``.
     """
     started = time.thread_time()
+    windows = windows_of(windows)
     page = windows[0].page
     ordered = tuple(sorted(
         windows, key=lambda window: window.patch_ordinal))
@@ -641,37 +712,39 @@ def assembly_job(
     facts.append(lane_fit)
     event = CalibrateAdopted(
         capture=capture_id, pool_id=pool_id, adopted=True,
-        reason="assembled")
+        reason=reason)
     return JobResult(
         tuple(facts), (event,), time.thread_time() - started)
 
 
-def region_window(store: object, wid: WindowId) -> RegionWindow:
+def placed_window(store: object, wid: WindowId) -> PlacedWindow:
+    """The engine thread's half of the mapping: what `map_window` reads,
+    off the store as it stands at this prepare.  An unplaced window is
+    refused here, on the engine thread, as the mapping refused it when
+    it ran in the prepare."""
     placement = store.placement(wid)
+    if placement is None:
+        raise ValueError(f"window {wid!r} has no placement to map")
+    return PlacedWindow(wid, placement,
+                        store.level(wid[0], wid[1]).scale,
+                        store.row.cells_yx)
+
+
+def map_window(placed: PlacedWindow) -> RegionWindow:
+    """The job's half: the window's cells on the page and in scan
+    pixels, a pure function of what `placed_window` captured."""
+    placement = placed.placement
+    wid = placed.window_id
     extent = wid[3]
     shape = (extent[2] - extent[0], extent[3] - extent[1])
-    local = np.asarray(placement.local_cells_yx, np.int64)
-    mapped = lib_geometry.rotated_points(local, shape, placement.rot_k) \
-        + np.asarray(placement.page_origin_yx, np.int64)
-    height, width = store.row.cells_yx
-    inside = ((mapped[:, 0] >= 0) & (mapped[:, 0] < height)
-              & (mapped[:, 1] >= 0) & (mapped[:, 1] < width))
-    page_cells = mapped[inside]
-    local_cells = local[inside]
-    scale = store.level(wid[0], wid[1]).scale
-    level_terms = np.asarray(lib_geometry.compose_from_native(
-        tuple(placement.native_affine), scale), np.float64).reshape(2, 3)
-    rotation, translation = pose_plugin.rotation_affine(
-        placement.rot_k, shape)
-    linear = level_terms[:, :2] @ rotation
-    offset = (level_terms[:, :2]
-              @ (translation
-                 + np.asarray(placement.page_origin_yx, np.float64)
-                 + 0.5)
-              + level_terms[:, 2])
-    centre = (float(linear[0, 0]), float(linear[0, 1]), float(offset[0]),
-              float(linear[1, 0]), float(linear[1, 1]), float(offset[1]))
-    points = anchor.pose_points(centre, local_cells)
+    frame = page_map.CellFrame.window_cells(placement.rot_k, shape,
+                                            placement.page_origin_yx)
+    page_cells, local_cells = frame.on_page(placement.local_cells_yx,
+                                            placed.page_shape_yx_cells)
+    scale = placed.scale
+    level_terms = page_map.level_affine(placement.native_affine, scale)
+    pose = page_map.pose_for(placement, frame, scale)
+    points = page_map.to_pixels(pose, local_cells)
     return RegionWindow(
         patch_ordinal=placement.patch_ordinal,
         window_id=wid,
@@ -680,10 +753,25 @@ def region_window(store: object, wid: WindowId) -> RegionWindow:
         page_cells_yx=page_cells,
         scan_points_yx=points,
         shape_yx_cells=shape,
-        affine=centre,
+        pose=pose,
         pitch_px=placement.pitch_px / float(scale),
-        rotation=rotation,
+        rotation=frame.turn_matrix(),
         page_linear=level_terms[:, :2])
+
+
+def region_window(store: object, wid: WindowId) -> RegionWindow:
+    """One window mapped off the store at once, for the instruments and
+    the tests; the rows' prepares capture (`placed_window`) and their
+    jobs map (`window_of`)."""
+    return map_window(placed_window(store, wid))
+
+
+def window_of(source: WindowSource) -> RegionWindow:
+    return map_window(source) if isinstance(source, PlacedWindow) else source
+
+
+def windows_of(sources: Sequence[WindowSource]) -> tuple[RegionWindow, ...]:
+    return tuple(window_of(source) for source in sources)
 
 
 def pooled_head_of(store: object,
@@ -720,42 +808,88 @@ def prepare_color(store: object, subject: Subject,
     fields = store.page_plane_fields(page)
     head = store.color_lane_head(lane)
     debt = store.color_lane_debt(lane) if stage == STAGE_COLOR else ()
+    fit_windows = int(store.color_lane_fit_windows(lane))
     # Trace only (sched_trace, DEFAULT OFF), never acted on: a PROXY,
     # not the fit's real input -- the lane shape, its debt, the head-fit
-    # ordinal, the field revision and the label population.  What a
-    # refit is fitted to is the whole certificate set, which cannot be
-    # digested on the engine thread at this price.
+    # ordinal, the field revision, the label population and the fit
+    # basis.  What a refit is fitted to is the whole certificate set,
+    # which cannot be digested on the engine thread at this price.
     if sched_trace.TRACE.enabled:
         sched_trace.TRACE.note_input(
             "color_lane", (stage, repr(lane), len(wids), len(debt),
                            int(store.color_lane_head_fits(lane)),
                            int(store.field_revision(page)),
-                           len(certificates)))
+                           len(certificates), fit_windows))
+    growth = False
+    assemble: Callable[..., JobResult] | None = None
     if head is not None and debt and not refit_owed(
             head, store.field_revision(page)):
-        owed = tuple(region_window(store, wid) for wid in debt)
+        # The growth rule: a head fitted on few windows is first work
+        # still, and the lane refits it at this price once its placed
+        # windows have doubled since the last fit; below that, the
+        # standing head is applied.
+        growth = growth_owed(fit_windows, len(wids))
+        owed = tuple(placed_window(store, wid) for wid in debt)
 
-        def assemble() -> JobResult:
+        def assemble(reason: str = "assembled") -> JobResult:
             return assembly_job(
                 row, site_geometry, head, owed, plane_rasters,
                 certificates, capture_id, level_index,
-                plane_fields=fields)
+                plane_fields=fields, reason=reason)
 
-        return assemble
-    windows = tuple(region_window(store, wid) for wid in wids)
+        if not growth:
+            return assemble
+    windows = tuple(placed_window(store, wid) for wid in wids)
     config = StackConfig()
     pools = pools_this_lane(store)
     pool_rung = pooled_key(store, subject)[1] if pools else None
     pooled = pooled_head_of(store, subject) if pools else None
 
     def job() -> JobResult:
-        return region_job(
+        result = region_job(
             row, site_geometry, windows, (), plane_rasters,
             certificates, config, capture_id, level_index,
             pool_rung=pool_rung, pooled=pooled,
-            plane_fields=fields)
+            plane_fields=fields, growth=growth)
+        if assemble is None or not fit_refused(result):
+            return result
+        # A refused growth fit may not leave the debt windows unread: the
+        # standing head reads them as the assembly it displaced would
+        # have.  Both facts fold: the refusal sets the lane's fit basis,
+        # the assembly covers the debt and writes its rows under a
+        # reason of its own, so the record never shows it as a plain one.
+        fallback = assemble("assembled_after_refused_growth")
+        return JobResult(result.facts + fallback.facts,
+                         result.events + fallback.events,
+                         result.cpu_s + fallback.cpu_s)
 
     return job
+
+
+def fit_refused(result: JobResult) -> bool:
+    """Did this fire run the fit and come back with no head?"""
+    return any(isinstance(fact, ColorLaneFit) and fact.head_fitted
+               and fact.head is None for fact in result.facts)
+
+
+def growth_owed(fit_windows: int, placed_windows: int) -> bool:
+    """Has the lane outgrown its last fit?
+
+    True once the lane-page's placed windows number at least
+    `GROWTH_FACTOR` times ``fit_windows``, the FIT BASIS: the store's
+    count of the windows the lane's last fit covered
+    (`color_lane_fit_windows`), zero before any fit (then the lane has
+    no head and fits anyway), and set by every fit, so a refused fit of
+    either kind moves it and no growth fit is owed again before the next
+    doubling. The fire this decides is a `region_job` over the whole
+    lane-page at the assembly price, with `ColorLaneFit.growth` set,
+    which the fold keeps out of the re-fit ordinal
+    (`store_folds_color._fold_color_lane_fit`).  A lane whose every tile
+    is certified prunes its growth fit before any raster is read, at
+    every wake, which is what its assembly would have done.
+    """
+    return (fit_windows > 0
+            and placed_windows >= GROWTH_FACTOR * fit_windows)
 
 
 def _color_subjects(store: object, fact: object) -> tuple[Subject, ...]:
@@ -776,7 +910,7 @@ def _color_reads(store: object, subject: Subject) -> tuple[FactKey, ...]:
 
 def _color_eligible(store: object, subject: Subject) -> bool:
     capture_id, level_index, page = subject
-    return bool(store.lane_page_windows(capture_id, level_index, page))
+    return bool(store.lane_page_window_count(capture_id, level_index, page))
 
 
 def _color_never_retire(store: object, subject: Subject) -> str | None:

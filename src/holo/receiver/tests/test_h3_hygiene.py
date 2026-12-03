@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import ast
+import functools
 import importlib.util
 import sys
 from pathlib import Path
-
-from pyflakes import messages as pyflakes_messages
-from pyflakes.api import checkPath
 
 from holo.receiver.tests import _h3_support
 
@@ -18,6 +16,11 @@ from holo.receiver.tests import _h3_support
 # `test_the_pose_gate_allowlist_is_exactly_the_declared_table`.
 # 2026-10-12 (CMY-RECEIVER-PLAN A2): the firewall allowlist gains
 # `_h3_sims_cmy.py`, the cmy stimuli, built with the same generator.
+# 2026-11-21 (STEP-TERMS-PLAN, the stepped pages): the firewall allowlist
+# gains `_h3_sims_steps.py`, built with the same generator.
+# 2026-11-24 (the whole-lane review B6): the firewall allowlist gains
+# `test_h3_format_column_groups.py`, whose holo.core reach became a plain
+# top-level import in place of five importorskip calls.
 
 WORKTREE_ROOT = _h3_support.WORKTREE_ROOT
 HOLO3_ROOT = _h3_support.HOLO3_ROOT
@@ -38,20 +41,22 @@ def is_foreign(module: str) -> bool:
         return False
     return module.split(".")[0] in FOREIGN_TREES
 
-EXCLUDED_DIRS = ("__pycache__", "conversion_docs", "docs")
 PRODUCTION_EXCLUDED_DIRS = ("__pycache__", "conversion_docs", "docs", "tests")
 
 # test_h3_drift_receiver.py left this table 2026-09-05 with the v1 receiver
 # (`src/holo/receive` deleted at 284ae3e): its oracle was the receiver
 # numerics, and the two legs that outlived it moved into
-# test_h3_drift_format.py.  Every other entry still reaches across, so
-# nothing else shrinks.
+# test_h3_drift_format.py; of those, one retired 2026-11-24 and the other
+# is in test_h3_drift_declared.py since the drift re-cut of that day.
+# Every other entry still reaches across, so nothing else shrinks.
 FIREWALL_ALLOWLIST: dict[str, str] = {
     "_h3_sims.py": "builds the sim captures with the src/holo generator",
     "_h3_sims_cmy.py": "the cmy stimuli (CMY-RECEIVER-PLAN A2), built with "
                        "the same generator and a measured channel mix",
     "_h3_sims_field.py": "the page-field stimuli, split out of _h3_sims at "
                          "W6 and built with the same generator",
+    "_h3_sims_steps.py": "the stepped pages of STEP-TERMS-PLAN "
+                         "(2026-11-21), built with the same generator",
     "_h3_sims_p_axis.py": "the two p300 furniture-density stimuli, split "
                           "out of _h3_sims 2026-09-16 and built with the "
                           "same generator",
@@ -60,7 +65,13 @@ FIREWALL_ALLOWLIST: dict[str, str] = {
                               "imports from",
     "test_h3_drift_kernels.py": "cross-tree kernel equivalence",
     "test_h3_drift_format.py": "cross-tree printed-format equivalence",
-    "test_h3_drift_declared.py": "the declared-divergence table",
+    "test_h3_drift_declared.py": "the declared-divergence and constant "
+                                 "tables, and identity, grammar, layout "
+                                 "and page emission (the drift re-cut of "
+                                 "2026-11-24)",
+    "test_h3_format_column_groups.py": "the column-group law, slot map and "
+                                       "encoder against holo.core (fast; "
+                                       "whole-lane review B6, 2026-11-24)",
 }
 
 WALL_CLOCK_NAMES = ("perf_counter", "monotonic", "time_ns",
@@ -70,7 +81,10 @@ CLOCK_NAMES = METER_NAMES + WALL_CLOCK_NAMES
 
 TIME_FREE_ROOTS = ("lib", "format")
 TIME_FREE_MODULES = ("data.py", "descriptor.py", "schedule.py",
-                     "store.py", "store_folds.py", "cli.py")
+                     "store.py", "store_folds.py", "store_folds_color.py",
+                     "store_folds_steps.py",  # STEP-TERMS-PLAN F1, 2026-11-21
+                     "data_steps.py",  # split from data.py, 2026-11-21
+                     "cli.py")
 
 # meter-vs-clock law (user ruling 2026-08-30): measuring a thread's own
 # CPU consumption is a METER, not a clock — it cannot order or gate
@@ -86,7 +100,10 @@ METER_SITES = {
     "plugins/fields.py": 2, "plugins/fields_collect.py": 2,
     "plugins/local_ctx.py": 2,
     "plugins/plane_k.py": 2, "plugins/plane_label.py": 2,
-    "plugins/swim.py": 2, "plugins/uplift.py": 4}
+    "plugins/swim.py": 2, "plugins/uplift.py": 4, "sched_trace_clock.py": 2}
+# plugins/steps.py held two (STEP-TERMS-PLAN F5, 2026-11-21) until
+# 2026-11-26 (SAWTOOTH-SPLIT step 2b): the detector's measuring half left
+# the receiver for holo.sawtooth.measure, which reads no meter.
 # place_sched keeps FOUR since 2026-09-21: the ring pass's job starts
 # the meter and reads it once at the end, and the `subdivide` rung's job
 # -- the quartering, which used to happen inside a fold -- does the same.
@@ -103,18 +120,18 @@ METER_SITES = {
 # engine.py's until 2026-09-17, when the operator doors left the engine
 # at the 1000-line seam and took the cadence with them; engine.py is now
 # wall-free and keeps only the consult METER below.
-# sched_trace.py is the SCHEDULER INSTRUMENT (2026-09-17): a wall-clock
-# measurement module, DEFAULT OFF, armed only by HOLO3_SCHED_TRACE for
-# the one costly sheet-H run.  Its ten wall sites are the measurement
-# itself -- an exclusive main-thread category clock, the per-callback
-# gauges, the fire wall durations, the timeline and dump cadences.  (It
-# was eleven until the review's `timed()` fix hoisted the epilogue's
-# clock read out of both arms of the callback ledger.)  The
-# meter-vs-clock ruling stands: nothing here can order or gate anything,
-# because no scheduling decision reads the trace back (the redundancy
-# digest is recorded and never acted on), and with the env unset the
-# module is one null object holding no clock at all.
-WALL_LICENSED = {"diag/server.py": 2, "operator.py": 1, "sched_trace.py": 10}
+# sched_trace.py is the SCHEDULER INSTRUMENT (2026-09-17): wall-clock
+# measurement, DEFAULT OFF, armed only by HOLO3_SCHED_TRACE.  Its wall
+# sites are the measurement itself: two here (the start, `wall_s`) and
+# six in sched_trace_clock.py, split off 2026-11-27 at the 1000-line seam
+# (the exclusive category clock, and `mark`/`since`, the inclusive
+# meters' reading less the tracer's own work); that module's two
+# thread_time reads are the engine thread's CPU.  The meter-vs-clock
+# ruling stands: no scheduling decision reads the trace back (the
+# redundancy digest is recorded and never acted on), and with the env
+# unset the module is one null object holding no clock at all.
+WALL_LICENSED = {"diag/server.py": 2, "operator.py": 1, "sched_trace.py": 2,
+                 "sched_trace_clock.py": 6}
 
 LEGACY_RNG_NAMES = (
     "rand", "randn", "seed", "randint", "random_sample", "choice",
@@ -123,20 +140,18 @@ LEGACY_RNG_NAMES = (
 
 LINE_CAP = 1000
 
-LANDMINE_SOURCE = (
-    "def only_a_landmine() -> int:\n"
-    "    return h3_undefined_landmine_symbol\n")
-LANDMINE_SYMBOL = "h3_undefined_landmine_symbol"
-
-UNDEFINED_MESSAGES = (
-    pyflakes_messages.UndefinedName,
-    pyflakes_messages.UndefinedExport,
-    pyflakes_messages.UndefinedLocal,
-)
+# The undefined-name sweep (pyflakes over this tree and measure/) left this
+# module 2026-11-24 with the whole-lane review: its one holder is
+# tests/holo/test_trust_boundaries.py, which sweeps all of src/holo at
+# every commit and measure/ in the default slow lane.
 
 
 def _production_files() -> tuple[Path, ...]:
-    return _h3_support.source_files(HOLO3_ROOT, exclude_dirs=EXCLUDED_DIRS)
+    """The receiver's production files, its tests excluded: since
+    2026-11-24 the import firewall holds production here and the suite in
+    the allowlist sweep, each once."""
+    return _h3_support.source_files(HOLO3_ROOT,
+                                    exclude_dirs=PRODUCTION_EXCLUDED_DIRS)
 
 
 def _measure_files() -> tuple[Path, ...]:
@@ -159,17 +174,18 @@ def test_the_conversion_docs_archive_is_not_an_importable_package():
     archive = HOLO3_ROOT / "docs" / "conversion_docs"
     assert archive.is_dir()
     assert not list(archive.rglob("__init__.py")), (
-        "conversion_docs is excluded from the firewall and the pyflakes "
-        "sweep only because nothing can import it")
+        "conversion_docs is excluded from the firewall only because "
+        "nothing can import it")
 
 
 def test_the_firewall_allowlist_is_exactly_the_declared_table():
     _h3_support.assert_measured(
         "firewall allowlist", tuple(sorted(FIREWALL_ALLOWLIST)),
         ("_h3_sims.py", "_h3_sims_cmy.py", "_h3_sims_field.py",
-         "_h3_sims_p_axis.py", "conftest.py", "test_h3_conventions.py",
-         "test_h3_drift_declared.py", "test_h3_drift_format.py",
-         "test_h3_drift_kernels.py"))
+         "_h3_sims_p_axis.py", "_h3_sims_steps.py", "conftest.py",
+         "test_h3_conventions.py", "test_h3_drift_declared.py",
+         "test_h3_drift_format.py", "test_h3_drift_kernels.py",
+         "test_h3_format_column_groups.py"))
     for name, reason in sorted(FIREWALL_ALLOWLIST.items()):
         assert reason, name
 
@@ -177,9 +193,11 @@ def test_the_firewall_allowlist_is_exactly_the_declared_table():
 def test_no_holo3_module_imports_v1_v2_or_the_session_scratch():
     _h3_support.skip_unless_slow_lane("the whole-tree import firewall sweep")
     checks = _h3_support.Checks("import firewall")
-    for path in _production_files():
-        if path.name in FIREWALL_ALLOWLIST:
-            continue
+    files = _production_files()
+    assert len(files) > 30, (
+        f"the import firewall swept {len(files)} production files: a sweep "
+        "that found nothing reads GREEN, so the sweep is part of the law")
+    for path in files:
         foreign = sorted(
             f"line {lineno}: {module}"
             for module, _level, lineno in _imported_modules(path)
@@ -210,59 +228,6 @@ def test_only_the_allowlisted_test_modules_reach_across_trees():
         reaching - set(FIREWALL_ALLOWLIST))
 
 
-class _Collector:
-
-    def __init__(self) -> None:
-        self.undefined: list[str] = []
-        self.broken: list[str] = []
-
-    def unexpectedError(self, filename: str, message: str) -> None:
-        self.broken.append(f"{filename}: {message}")
-
-    def syntaxError(self, filename: str, message: str, lineno: int,
-                    offset: int, text: str) -> None:
-        self.broken.append(f"{filename}:{lineno}: {message}")
-
-    def flake(self, message: object) -> None:
-        if isinstance(message, UNDEFINED_MESSAGES):
-            self.undefined.append(str(message))
-
-
-def _pyflakes_files() -> tuple[Path, ...]:
-    covered = _production_files() + _measure_files()
-    assert len(covered) > 60, (
-        f"the undefined-name gate swept {len(covered)} files: a sweep that "
-        "found nothing reads GREEN, so the sweep is part of the law")
-    # the receiver lives under src/holo/receiver since the 2026-09-05 move
-    assert {path.relative_to(WORKTREE_ROOT).parts[0]
-            for path in covered} == {"src", "measure"}, (
-        "the gate must see both trees: the production tree and the "
-        "instruments")
-    return covered
-
-
-def _pyflakes_undefined(paths: tuple[Path, ...]) -> _Collector:
-    collector = _Collector()
-    for path in paths:
-        checkPath(str(path), collector)
-    return collector
-
-
-def test_no_undefined_name_survives_anywhere_the_gate_can_see(tmp_path):
-    _h3_support.skip_unless_slow_lane("the whole-tree pyflakes sweep")
-    landmine = tmp_path / "h3_landmine.py"
-    landmine.write_text(LANDMINE_SOURCE)
-    armed = _pyflakes_undefined((landmine,))
-    assert len(armed.undefined) == 1, armed.undefined
-    assert LANDMINE_SYMBOL in armed.undefined[0], (
-        "the undefined-name gate has stopped detecting anything: a clean "
-        "sweep from a disarmed gate is worth nothing")
-
-    swept = _pyflakes_undefined(_pyflakes_files())
-    assert swept.broken == []
-    assert swept.undefined == []
-
-
 def _unseeded_rng_sites(path: Path) -> tuple[str, ...]:
     tree = ast.parse(path.read_text(), filename=str(path))
     found: list[str] = []
@@ -285,8 +250,9 @@ def _unseeded_rng_sites(path: Path) -> tuple[str, ...]:
 def test_every_draw_in_the_tree_flows_from_an_explicit_seed():
     _h3_support.skip_unless_slow_lane("the whole-tree determinism sweep")
     checks = _h3_support.Checks("determinism")
-    for path in _h3_support.source_files(HOLO3_ROOT,
-                                         exclude_dirs=("__pycache__",)):
+    # and the sawtooth tool's tests, in the lane since 2026-11-27
+    for path in sorted({*_h3_support.source_files(HOLO3_ROOT),
+                        *_h3_support.lane_test_files()}):
         checks.equal(
             f"{path.relative_to(WORKTREE_ROOT)} seeds every draw",
             _unseeded_rng_sites(path), ())
@@ -424,6 +390,50 @@ def _foreign_interpreter(head: str, path: Path) -> bool:
     return subtree in path.relative_to(MEASURE_ROOT).parts[:-1]
 
 
+# Drivers that put a directory OUTSIDE measure/ on sys.path themselves and
+# import from it by bare name, keyed by the driver's path under measure/.
+# Their sys.path lines are computed Path expressions this gate cannot read,
+# so the table declares them: the directories (relative to the worktree
+# root) and the reason.  A row is a decision, not a workaround: the gate
+# then trusts that directory for that one driver, as it trusts a study's
+# own tree, and nothing more.  The self-test below retires a row whose
+# driver, directory or need is gone.  2026-11-24 (the owner: "do it"), after
+# the row's one driver had kept this gate red since 2026-10-22
+# (docs/SUITE-AUDIT-2026-11.md, section 0).
+DRIVER_EXTRA_ROOTS: dict[str, tuple[tuple[str, ...], str]] = {
+    "evidence_regen/clean_decode_e018b.py": (
+        ("experiments/018b-payload-sheet",),
+        "re-emits the published e018b job through the experiment's own "
+        "generator (gen_e018b), which the driver puts on sys.path itself"),
+}
+
+
+def _driver_extra_roots(path: Path) -> tuple[Path, ...]:
+    try:
+        key = path.relative_to(MEASURE_ROOT).as_posix()
+    except ValueError:
+        return ()
+    entry = DRIVER_EXTRA_ROOTS.get(key)
+    if entry is None:
+        return ()
+    directories, _reason = entry
+    return tuple(WORKTREE_ROOT / directory for directory in directories)
+
+
+def _root_holds(root: Path, head: str) -> bool:
+    return ((root / f"{head}.py").is_file()
+            or (root / head / "__init__.py").is_file())
+
+
+@functools.cache
+def _study_tree(study: Path) -> tuple[Path, ...]:
+    # one walk per study per run (2026-11-24): the import sweep asks for
+    # every bare import of every driver, and rung-ladder alone is 36 dirs
+    return tuple(sorted(
+        d for d in study.rglob("*")
+        if d.is_dir() and "__pycache__" not in d.parts))
+
+
 def _study_dirs(path: Path) -> tuple[Path, ...]:
     # A retired study harness under measure/<study>/ puts its own
     # directories (and util/) on sys.path at run time instead of being a
@@ -436,10 +446,7 @@ def _study_dirs(path: Path) -> tuple[Path, ...]:
         return ()
     if not study.is_dir():
         return ()
-    inside = tuple(sorted(
-        d for d in study.rglob("*")
-        if d.is_dir() and "__pycache__" not in d.parts))
-    return (study, *inside, WORKTREE_ROOT / "util")
+    return (study, *_study_tree(study), WORKTREE_ROOT / "util")
 
 
 def _resolves(module: str, level: int, path: Path) -> bool:
@@ -457,9 +464,9 @@ def _resolves(module: str, level: int, path: Path) -> bool:
         return True
     if _foreign_interpreter(head, path):
         return True
-    for root in (MEASURE_ROOT, path.parent, *_study_dirs(path)):
-        if ((root / f"{head}.py").is_file()
-                or (root / head / "__init__.py").is_file()):
+    for root in (MEASURE_ROOT, path.parent, *_study_dirs(path),
+                 *_driver_extra_roots(path)):
+        if _root_holds(root, head):
             return True
     try:
         return importlib.util.find_spec(head) is not None
@@ -468,6 +475,9 @@ def _resolves(module: str, level: int, path: Path) -> bool:
 
 
 def test_every_import_in_the_by_path_instrument_drivers_still_resolves():
+    _h3_support.skip_unless_slow_lane(
+        "the measure/ import sweep (slow lane since the 2026-11-24 "
+        "test diet, beside the production sweeps)")
     checks = _h3_support.Checks("instrument rot")
     files = _measure_files()
     assert files, "no instrument drivers found under measure/"
@@ -492,15 +502,64 @@ def test_the_instrument_rot_gate_still_catches_a_planted_dead_import(
     assert missing == ["h3_module_that_never_existed"]
 
 
+def test_a_drivers_declared_extra_root_is_excused_only_for_that_driver():
+    assert tuple(sorted(DRIVER_EXTRA_ROOTS)) == (
+        "evidence_regen/clean_decode_e018b.py",)
+    for key, (directories, reason) in DRIVER_EXTRA_ROOTS.items():
+        assert reason, key
+        assert directories, key
+        driver = MEASURE_ROOT / key
+        assert driver.is_file(), f"{key} is excused but is gone: drop its row"
+        for directory in directories:
+            assert (WORKTREE_ROOT / directory).is_dir(), (
+                f"{key} is excused for {directory}, which does not exist")
+        # Self-retiring: the row must be what makes at least one of the
+        # driver's bare imports resolve -- held by a declared directory and
+        # by none of the gate's ordinary roots, nor importable here.
+        ordinary = (MEASURE_ROOT, driver.parent, *_study_dirs(driver))
+        needed = []
+        for module, level, _lineno in _imported_modules(driver):
+            head = module.split(".")[0]
+            if level or head in sys.builtin_module_names:
+                continue
+            if any(_root_holds(root, head) for root in ordinary):
+                continue
+            try:
+                if importlib.util.find_spec(head) is not None:
+                    continue
+            except (ImportError, ValueError):
+                pass
+            if any(_root_holds(WORKTREE_ROOT / directory, head)
+                   for directory in directories):
+                needed.append(module)
+        assert needed, (
+            f"{key} imports nothing only its declared roots hold: drop its row")
+        for module in needed:
+            assert _resolves(module, 0, driver)
+            # the declaration excuses no other driver
+            assert not _resolves(module, 0,
+                                 MEASURE_ROOT / "somewhere_else" / "driver.py")
+            assert not _resolves(module, 0, driver.parent / "sibling.py")
+
+
+@functools.cache
+def _parsed(path: Path) -> ast.Module:
+    # one parse per file per run (2026-11-24): a driver is read by its
+    # import map and its attribute walk, a target by every driver it serves
+    return ast.parse(path.read_text(), filename=str(path))
+
+
 # An import that still resolves is not the same as a NAME that still
 # resolves: `from holo.receiver.tests import conftest` survived the W6
 # split of `conftest`, and `conftest._cache_key` did not.  The rot the
 # gate above was written for arrives as an attribute, so the attribute
 # is swept too.
+@functools.cache
 def _bound_module_targets(path: Path) -> dict[str, Path]:
-    """Local name -> file, for each in-tree module a driver imports."""
+    """Local name -> file, for each in-tree module a driver imports.
+    Cached: the floor and the sweep both ask; neither mutates it."""
     targets: dict[str, Path] = {}
-    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+    for node in ast.walk(_parsed(path)):
         if isinstance(node, ast.ImportFrom) and node.level == 0:
             package = (node.module or "").split(".")
             for alias in node.names:
@@ -517,9 +576,10 @@ def _bound_module_targets(path: Path) -> dict[str, Path]:
     return targets
 
 
+@functools.cache
 def _module_level_names(path: Path) -> frozenset[str]:
     names: set[str] = set()
-    for node in ast.parse(path.read_text(), filename=str(path)).body:
+    for node in _parsed(path).body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
                              ast.ClassDef)):
             names.add(node.name)
@@ -542,7 +602,7 @@ def _dead_attributes(path: Path) -> tuple[str, ...]:
     published = {name: _module_level_names(target)
                  for name, target in targets.items()}
     dead: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+    for node in ast.walk(_parsed(path)):
         if (isinstance(node, ast.Attribute)
                 and isinstance(node.value, ast.Name)
                 and node.value.id in published
@@ -552,6 +612,9 @@ def _dead_attributes(path: Path) -> tuple[str, ...]:
 
 
 def test_every_name_the_instrument_drivers_read_off_an_in_tree_module_lives():
+    _h3_support.skip_unless_slow_lane(
+        "the measure/ attribute sweep (slow lane since the 2026-11-24 "
+        "test diet, beside the production sweeps)")
     checks = _h3_support.Checks("instrument attribute rot")
     files = _measure_files()
     reached = {path: _bound_module_targets(path) for path in files}
@@ -591,14 +654,16 @@ def test_a_foreign_interpreter_import_is_excused_only_in_its_own_subtree():
         assert not _foreign_interpreter(name, MEASURE_ROOT / "driver.py")
 # --- the hand-built-pose gate ---------------------------------------
 #
-# `anchor.Affine` is one bare `tuple[float, ...]` alias serving TWO
-# conventions half a cell apart: a `Placement.native_affine` must NOT
-# carry the half cell (every consumer adds it), while the affine a
-# `RegionWindow` carries and `anchor.pose_points` is handed MUST, because
-# `pose_points` is a plain `M @ local + t`.  Nothing in the name or the
-# type separates them, so copying either had even odds of being wrong —
-# and THREE fixtures were found carrying the corner form on one day
-# (2026-08-31), each reading every plane at a quarter of its contrast.
+# Until 2026-11-14 `anchor.Affine`, one bare `tuple[float, ...]` alias,
+# served TWO conventions half a cell apart: a `Placement.native_affine`
+# must NOT carry the half cell (every consumer adds it), while the affine
+# a `RegionWindow` carried and `anchor.pose_points` was handed MUST,
+# because `pose_points` was a plain `M @ local + t`.  Nothing in the
+# name or the type separated them, so copying either had even odds of
+# being wrong — and THREE fixtures were found carrying the corner form
+# on one day (2026-08-31), each reading every plane at a quarter of its
+# contrast.  Today the window carries a `Pose` (`RegionWindow.pose`),
+# whose origin carries the half cell for the same reason.
 #
 # The fix is unrepresentability, not a fourth guard: no fixture composes
 # a pose by hand any more.  This gate keeps the deleted form deleted.
@@ -610,17 +675,26 @@ def test_a_foreign_interpreter_import_is_excused_only_in_its_own_subtree():
 # area-vs-index pixel convention, not a half cell).  What this gate bans
 # is the POSE convention — the one that samples a raster.
 #
-# `lib/page_map`'s movers are NOT sinks and are deliberately absent from
-# the table below: they take a 2x2 LINEAR part and a delta, never a
+# `lib/page_map`'s movers (`raster_points`, `raster_point_grid`,
+# `page_axes`, `local_axes`) are NOT sinks and are deliberately absent
+# from the table below: they take a 2x2 LINEAR part and a delta, never a
 # six-term affine, so the half cell is not a thing they can carry.  The
 # matrices they run on ride the `RegionWindow` the production composer
 # built (`page_linear`, `rotation`), which POSE_CARRIERS already covers.
+# `page_map.to_pixels` is different: it takes a `Pose`, whose origin
+# does carry the half cell, and the table does not hold it (see the note
+# on the table).
 POSE_DOORS = (
     "`color_region.region_window(store, wid)` (production, from a store)",
     "`src/holo/receiver/tests/_h3_fixture_geometry.window_pose(row, placement)` "
     "(the same composer, from a Placement a fixture can build)")
 
-#: callee name -> which argument is the pose affine
+#: callee name -> which argument is the pose affine.  Since 2026-11-14
+#: the colour window carries a `Pose`, not a tuple of six:
+#: `anchor.pose_points` is gone, so its entry guards only code that
+#: brings it back, and `window_points` takes the `Pose`.  A hand-built
+#: `Pose` with a computed origin is not caught by this table; the rule
+#: for it is owed (src/holo/receiver/docs/MAPPING-PLAN.md, step 3b's record).
 POSE_AFFINE_SINKS: dict[str, int] = {"pose_points": 0, "window_points": 1}
 
 #: python's own name scopes, for resolving a pose affine's binding
@@ -804,8 +878,9 @@ def _hand_built_pose_sites_in(source: str, filename: str) -> tuple[str, ...]:
 
 
 def _pose_gate_files() -> tuple[Path, ...]:
+    # both of the receiver lane's test trees since 2026-11-27
     covered = tuple(sorted(_measure_files()
-                           + _h3_support.source_files(TESTS_DIR)))
+                           + _h3_support.lane_test_files()))
     assert len(covered) > 40, (
         f"the pose gate swept {len(covered)} files: a sweep that found "
         "nothing reads GREEN, so the sweep is part of the law")
@@ -856,10 +931,6 @@ def test_the_pose_gate_pre_filter_names_every_rule_it_short_circuits():
     also the one way to disarm the gate by accident: a third rule keyed
     on a name no trigger mentions would never be reached."""
     assert set(POSE_TRIGGERS) == set(POSE_CARRIERS) | set(POSE_AFFINE_SINKS)
-    planted = ("from holo.receiver.plugins import color_region\n"
-               "w = color_region.RegionWindow(affine=(1, 2, x, 4, 5, y))\n")
-    assert any(name in planted for name in POSE_TRIGGERS)
-    assert _hand_built_pose_sites_in(planted, "planted.py")
 
 
 def test_the_pose_gate_still_catches_a_planted_corner_affine():

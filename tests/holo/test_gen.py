@@ -110,20 +110,18 @@ def test_plan_exact_budget_arithmetic():
     with pytest.raises(ValueError):
         capacity.q_fraction(0.1 + 0.2)   # dirty float dial refused
     # sweep payload sizes across page boundaries at the shipped dials —
-    # every plan must construct and honor the promise, never raise
+    # every plan must construct, never raise
     row = resolve_fossil_spec("c3-r0550@2240x1536")
     for q in (0.35, 0.5, 0.7, 0.75):
         for size in range(1000, 3_000_000, 32_069):
-            p = plan_volume(row, size, q)
-            assert p.k_total + 16 >= p.k_total  # touch fields
+            plan_volume(row, size, q)
 
 
 def test_emit_deterministic(tmp_path: Path):
     row = resolve_fossil_spec("c3-r0550@2240x1536")
+    # One emission: the frozen ps/gt and manifest digests entail its
+    # determinism (test diet 2026-11-24).
     v1 = emit.emit_volume(row, PAYLOAD, 0.35, tmp_path / "a")
-    v2 = emit.emit_volume(row, PAYLOAD, 0.35, tmp_path / "b")
-    assert [p.ps_sha256 for p in v1.pages] == [p.ps_sha256 for p in v2.pages]
-    assert [p.gt_sha256 for p in v1.pages] == [p.gt_sha256 for p in v2.pages]
     assert v1.plan.n_pages == 1
     page = v1.pages[0]
     assert page.ps_sha256 == \
@@ -237,7 +235,10 @@ def test_color_emit_is_composite_and_has_plane_ground_truth(
     assert manifest["pages"][0]["gt_plane_sha256"] == list(plane_sha)
 
 
-@pytest.mark.skipif(shutil.which("gs") is None, reason="ghostscript missing")
+@pytest.mark.skipif(
+    os.environ.get("HOLO_RUN_GS_TESTS") != "1" or shutil.which("gs") is None,
+    reason="gs gate needs HOLO_RUN_GS_TESTS=1 and ghostscript (test diet "
+           "2026-11-24: an 840-tile page render, 2.7 s)")
 def test_emission_gate_gs_render_equals_gt(tmp_path: Path):
     from PIL import Image
     row = resolve_fossil_spec("c3-r0550@2240x1536")
@@ -258,7 +259,11 @@ def test_emission_gate_gs_render_equals_gt(tmp_path: Path):
     assert not np.any(img < 128), "ink outside the field"
 
 
-def test_cli_surface(tmp_path: Path, capsys):
+# test_cli_surface split in three (test diet 2026-11-24): one CLI
+# subcommand per test; the 2026-10-12 wording tombstones of `registry -v`
+# went with it. The capacity third left the same day (below).
+def test_cli_registry_lists_rows_and_shows_word_detail_only_verbose(
+        capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["registry"]) == 0
     out = capsys.readouterr().out
     assert "c2-r0550" in out and "rocksolid" in out
@@ -266,19 +271,15 @@ def test_cli_surface(tmp_path: Path, capsys):
     assert cli.main(["registry", "-v"]) == 0
     out = capsys.readouterr().out
     assert "BCH(127,50,t=13)" in out             # word internals
-    # 2026-10-12 (cmy generator W2b, CMY-DESIGN R21): `registry -v` lost
-    # the per-printer "derived geometry" and the profiles' "promise-grade"
-    # pricing with make_spec — a printer is an emission engine, never a
-    # geometry; the profiles stay listed as documentation.
-    assert "derived geometry" not in out and "promise-grade" not in out
-    # 2026-10-12 (W2b, R21): `capacity --profile resilient` and `generate
-    # --profile rocksolid` became the profile's row as its L: fossil at
-    # the profile's dial; `--profile` itself is no option any more.
-    assert cli.main(["capacity", "--format", "L:c3-r0550@2240x1536",
-                     "--source-fraction", "0.5",
-                     "--payload-bytes", "100000"]) == 0
-    out = capsys.readouterr().out
-    assert "n_pages" in out
+
+
+# test_cli_capacity_prices_a_fossil_row left 2026-11-24 (whole-lane review
+# B2): its argv and its one assertion ("n_pages" in the output) live in
+# test_lattice_gen.py::test_cli_legacy_paths_still_resolve.
+
+
+def test_cli_generate_writes_refuses_overwrite_and_records_selection(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     payload_file = tmp_path / "p.bin"
     payload_file.write_bytes(PAYLOAD)
     out_dir = tmp_path / "out"

@@ -13,12 +13,10 @@ import os
 import re
 import signal
 import time
-from dataclasses import dataclass, field
-
-import numpy as np
-
 from analyzer import fixedpoint as fp
 from analyzer.types import AnalyzerConfig
+
+from ._shared_worlds import FakeRun, stubbed_driver
 
 
 # ------------------------------------------------------ the reporter
@@ -112,54 +110,13 @@ def test_no_sink_means_no_doors():
 
 # ------------------------------------------- the hooks in the driver
 
-@dataclass
-class _Capture:
-    capture_id: str = "cap-a"
-    dpi: int = 2400
-    shape_px: tuple = (10, 10)
-
-
-@dataclass
-class _FakeRun:
-    """Just what `fixedpoint.run` reads off the inputs when every decision
-    is stubbed: the header fields and the working certificates."""
-
-    certificates: dict = field(default_factory=dict)
-    format_ref: str = "fake"
-    run_dir: str = "fake-run"
-    captures: tuple = (_Capture(),)
-    provenance: dict = field(default_factory=dict)
-    tiles_yx: tuple = (4, 4)
-
-
-def _stubbed_driver(monkeypatch, *, certify: set, follow_ups: dict):
-    """`blind_key` certifies the keys in `certify`; `_retarget` hands each
-    fresh certificate its `follow_ups` (once); the metadata bit is 0."""
-
-    def fake_blind_key(_inputs, _certs, key, _config, _exposure, **_kw):
-        out: dict = {"seconds": 0.0, "n_lanes": 1}
-        if key in certify:
-            out["user_bits"] = np.zeros(4, np.uint8)
-            out["certifying_rule"] = "sum"
-            out["certifying_rung"] = "L0"
-        return out
-
-    def fake_retarget(_inputs, key, _certified, _seen, _working):
-        return list(follow_ups.pop(key, ()))
-
-    monkeypatch.setattr(fp, "blind_key", fake_blind_key)
-    monkeypatch.setattr(fp, "_retarget", fake_retarget)
-    monkeypatch.setattr(fp.inputs_mod, "metadata_bit",
-                        lambda _inputs, _key: 0)
-
-
 def test_the_driver_reports_each_generation_through_the_sink(monkeypatch):
     first = [(0, 0, 0, "C"), (0, 0, 1, "C"), (0, 0, 2, "C")]
     second = (0, 1, 0, "C")
-    _stubbed_driver(monkeypatch, certify={first[0], second},
-                    follow_ups={first[0]: (second,)})
+    stubbed_driver(monkeypatch, certify={first[0], second},
+                   follow_ups={first[0]: (second,)})
     seen: list[str] = []
-    ledger = fp.run(_FakeRun(), first, AnalyzerConfig(
+    ledger = fp.run(FakeRun(), first, AnalyzerConfig(
         workers=2, max_generations=4, rungs=("L0",), rules=("sum",)),
         progress=seen.append, progress_every=1)
     assert ledger.header["n_certified"] == 2
@@ -187,14 +144,14 @@ def test_the_driver_reports_each_generation_through_the_sink(monkeypatch):
 def test_the_driver_without_a_sink_arms_nothing_and_says_nothing(
         monkeypatch, capsys):
     keys = [(0, 0, 0, "C")]
-    _stubbed_driver(monkeypatch, certify=set(), follow_ups={})
+    stubbed_driver(monkeypatch, certify=set(), follow_ups={})
     originals = {signum: signal.getsignal(signum)
                  for signum in fp.STATUS_SIGNALS}
     armed: list = []
     real_arm = fp.Progress.arm
     monkeypatch.setattr(fp.Progress, "arm",
                         lambda self: armed.append(self) or real_arm(self))
-    ledger = fp.run(_FakeRun(), keys, AnalyzerConfig(
+    ledger = fp.run(FakeRun(), keys, AnalyzerConfig(
         workers=1, rungs=("L0",), rules=("sum",)))
     assert ledger.header["n_certified"] == 0
     assert armed == []

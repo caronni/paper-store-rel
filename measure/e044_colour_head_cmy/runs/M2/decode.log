@@ -1,0 +1,24 @@
+snapshot: 599 certificates written to <tmp>
+snapshot: 2929 certificates written to <tmp>
+format   c2-cmy-r0775x0700@53x37 · 53x37 tiles · 133 possible · streams hi,lo · PROVISIONAL
+capture  1 ingested · 2fd8430b3798… · regions 1 · support 8048260 cells · calibrated 3/3
+frontier queued 4004 [color 3 · fields.collect 1 · place 68 · refine.color 3 · tiles.cond 3 · tiles.local 405 · tiles.planek 2141 · tiles.swim 1380] · in flight 7 · workers 8
+work     jobs 66347 · cpu 22058.4s · certs by plugin [color:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · survey:0 · tiles.cond:75 · tiles.local:2875 · tiles.retry:3 · tiles.scan:182]
+tiles    UNKNOWN 0 · ADDRESSED 0 · FLOOR 0 · ATTEMPTED 787 · CERTIFIED 3135 [hi 1458 · lo 1677]
+close    VERIFIED sha 8682fe0a85cdb83e… · K 3135/2950 · metadata rank 24/24 · equations 3135/48 · blocks 1/1
+fields   page 0 — C 0 (gauge) M 1.00±2.34 Y 1.36±2.29 dots, support 71% · rev 1222 · passes 18 · worst Y 0.79x
+planes   certified [hi:1458 · lo:1677]
+churn    color: 0.625 cpu-s/fire at price 19 · 86.0 fires/subject; fields: 14.4 cpu-s/fire at price 40 · 2.0 fires/subject; fields.collect: 30.1 cpu-s/fire at price 180 · 2.0 fires/subject; refine.color: 0.253 cpu-s/fire at price 200 · 12.8 fires/subject; survey: 11.8 cpu-s/fire at price 10 · 1.0 fires/subject; tiles.local: 1.28 cpu-s/fire at price 221 · 3.4 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color           258    161.23      0      0      0
+fields            2     28.77      0      0      0
+fields.collect      2     60.12      0      0      0
+place          2130    804.49      0    922      8
+refine.color  11432   2886.95      0    888      0
+survey            1     11.84      0      0      0
+tiles.cond     1873    282.88     75      0      0
+tiles.local    9175  11734.54   2875      0      0
+tiles.retry   25575   4304.21      3      0      0
+tiles.scan    15899   1783.40    182      0      0
+run dir: <tmp>
+VERIFIED 1123545 bytes sha256 8682fe0a85cdb83ec39e035c27399b2c7a7533c9a304a743cba958553c9a2133

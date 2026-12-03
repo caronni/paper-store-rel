@@ -245,14 +245,16 @@ def tile_reasons(instance: object, seen: dict[str, object],
     rows.append({"open_tiles": int((~grid_done).sum()),
                  "open_tile_streams": dict(open_by_stream)})
     for wid in survivors[:limit]:
-        done = instance.done_cells(wid[:3])
+        # the gate's marks over this window's extent (2026-11-27: the
+        # store builds no region map any more, MAIN-THREAD 4.3)
+        done = instance.window_done_cells(wid)
         frame = instance.frame(wid[:3])
         if done is None or frame is None:
             rows.append({"window": wid, "done_cells": None})
             continue
         cy0, cx0, cy1, cx1 = wid[3]
         support = frame.support_cells[cy0:cy1, cx0:cx1]
-        covered = done[cy0:cy1, cx0:cx1][support]
+        covered = done[support]
         rows.append({
             "window": wid,
             "supported_cells": int(support.sum()),

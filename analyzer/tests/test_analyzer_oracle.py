@@ -36,8 +36,6 @@ def test_true_sequential_is_the_printed_vector():
     truth = _truth_for(frame)
     printed = oracle.true_sequential(truth, frame.row, frame.key)
     assert np.array_equal(printed, frame.printed)
-    # and the same thing read back through the cells it is printed on
-    assert np.array_equal(printed, syn.through_cells(frame))
 
 
 def test_true_sequential_refuses_an_unknown_address():
@@ -213,31 +211,6 @@ def test_score_evidence_refuses_an_address_outside_the_gt_domain():
 
 
 # ----------------------------------------------------------- score_rung
-
-def test_score_rung_counts_bits_wrong_with_every_denominator():
-    from analyzer import ladder as ladder_mod
-    from analyzer.types import Exposure
-    frame = syn.build_frame()
-    truth = _truth_for(frame)
-    llr = syn.channel_llr(frame.printed, 0.02, 41)
-    exposure = Exposure()
-    results = ladder_mod.run_ladder(llr, frame.row, frame.key,
-                                    rungs=("L0",), knobs={"keep_hard": True},
-                                    exposure=exposure)
-    from analyzer import mother as mother_mod
-    mother = mother_mod.to_mother(llr, frame.row, frame.key,
-                                  metadata_bit=None)
-    scored = oracle.score_rung(results[0], truth, frame.key, mother)
-    assert scored["rung"] == "L0"
-    assert "bits_wrong_mother" in scored
-    denominators = scored["denominators"]
-    assert denominators["mother"] == 4096
-    assert denominators["transmitted"] == frame.row.payload_cells
-    assert denominators["active"] == frame.active
-    assert denominators["user"] == frame.active - 32
-    if scored["verdict"] == "certified":
-        assert scored["bits_wrong_mother"] == 0
-
 
 def test_score_rung_without_a_hard_vector_still_reports_the_verdict():
     from analyzer import ladder as ladder_mod

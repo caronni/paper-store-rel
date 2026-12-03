@@ -21,9 +21,10 @@ hi certifies.  Knowledge (A4): one certified label stream knows only
 true zeros, never a plane as 1, and both know the state; the whole
 decode closes VERIFIED byte-exact, every certificate the generator's
 label bits and every projection the GT planes; and the one consistency
-rule leaves cmy8's projection byte-identical under every subset of the
-cmy8 decode's certified planes.  The page field (A5): one label stream
-gives no plane a certified template and both give every plane one,
+rule leaves cmy8's projection byte-identical under every subset of a
+tile's certified planes (seeded certificates of the colour sim's row).
+The page field (A5): one label stream gives no plane a certified
+template and both give every plane one,
 weighted by the cross-talk table, as the furniture templates are; the
 colour job reads the offset page at pose + F_p through its corrected arm;
 the offset page -- M and Y a dot right of C -- closes VERIFIED byte-exact with
@@ -38,7 +39,7 @@ render's pose every map qualifies in register and out of it; the three-way
 gate keeps the raw scores in register and wears the chain out of it, in the
 head slot, never as a detector, and the emitted bound then binds on no cell.
 
-LEDGER 2026-10-12 (A2), a record, not a test: the whole decode at one
+PIN LEDGER 2026-10-12 (A2), a record, not a test: the whole decode at one
 worker refused at `fit_detector` with 1 placement standing (the word
 route, level 1), in 5.3 s.
 2026-10-12 (A3), a record: the whole decode at one worker, `--max-pages
@@ -261,6 +262,35 @@ run-to-run numbers already showed); every row drains now, so the
 record always carries a solve.  The A4-A8 ledger numbers above for the
 offset record (48-62 certificates, which rows minted before and after
 the field) describe the non-complete runs and stay as history.
+2026-11-14 (the mapping's lead): the offset page's field pin reads whole
+dots, where A5 read the plant's half-dot quantum.  A5 measured Y's y
+0.055 dots inside that quantum's -0.25 boundary (-0.173..-0.195).  Over
+9 fresh-cache decodes of the tree before the mapping's last-bit steps it
+is -0.182..-0.302 (mean -0.228, sd 0.043), in two groups: six runs at
+-0.18..-0.22 with M's y within 0.03 of zero, three at -0.26..-0.30 with
+M's y at -0.08..-0.14, which of the two the eight workers' order of jobs
+picks.  The half-dot pin failed in those three; on the tree after the
+steps, in 2 of 8 (-0.176..-0.267).  A whole dot is the width of this
+render's correlation plateau, and the pin still tells a found plant from
+a missed one: M's x error is -0.098..-0.132 and Y's -0.066..-0.093 over
+all 17 runs, against the planted +1.0.  Not looked into: why the second
+group exists.
+2026-11-14 (the mapping's lead, the aperture's centre): the read pins of
+`test_the_colour_job_reads_the_offset_page_at_pose_plus_the_field` move.
+That test reads the page at the render's own pose, which is the true
+one.  This page is read at 6 ppc through an aperture of 4 px, an even
+width, and until this day such a read at a true pose sat half a level
+pixel early (a box filter of even width centres its sample i at i -
+1/2); since `lib/aperture` it is centred on the cell.  Measured on the
+tree with that fix, the same render: wrong (state, hi sign, lo sign)
+with no field (25257, 49025, 49), where the early read gave (43502,
+52160, 3522); through the plant 99196 each, where it gave 99185.
+Information, bit/cell (hi, lo): no field 0.752 and 0.964, from 0.740
+and 0.929; through the plant 0.499 each, from 0.498.  The centred read
+loses fewer states and carries more information on this page.  The
+slow lane's decode records did not move with that fix (46 of 46
+identical): a decode's poses were late by the same half pixel its reads
+were early.
 """
 from __future__ import annotations
 
@@ -403,13 +433,14 @@ def _gt_states(capture: _h3_sims.SimCapture,
 
 def _true_window(row: identity.FormatRow,
                  pitch_px: int) -> color_region.RegionWindow:
-    """The whole page as one window at the render's own pose: cell c
-    starts at BORDER_PX + pitch * c in the pixel-edge frame, half a pixel
-    later than the pixel-centre frame a native affine maps into."""
+    """The whole page as one window at the render's own pose: cell c's
+    block starts at pixel BORDER_PX + pitch * c, which
+    `page_native_affine` turns into the pixel-centre frame a native
+    affine maps into, half a pixel earlier."""
     cells_y, cells_x = row.cells_yx
     placement = _h3_fixture_geometry.window_placement(
         ("sim-cmy", 0, 0, (0, 0, cells_y, cells_x)),
-        _h3_fixture_geometry.page_native_affine(pitch_px, BORDER_PX - 0.5),
+        _h3_fixture_geometry.page_native_affine(pitch_px, BORDER_PX),
         _h3_fixture_geometry.grid_cells((0, 0), (cells_y, cells_x)))
     return _h3_fixture_geometry.window_pose(row, placement)
 
@@ -556,7 +587,9 @@ def test_the_colour_job_reads_the_offset_page_at_pose_plus_the_field(
     near-zero LLRs are not the measure -- A8's wrong labels sit at median
     |L| 0.017-0.12 -- information is: each label stream's bit/cell
     against the GT labels, pinned beside the signs at three decimals, no
-    field hi 0.740 lo 0.929 and through the plant 0.498 each, where the
+    field hi 0.752 lo 0.964 and through the plant 0.499 each (0.740, 0.929
+    and 0.498 until the read was centred on the cell, the ledger,
+    2026-11-14), where the
     raw scores (the chain forced off) read 0.311 / 0.314 and 0.455 /
     0.461 (the ledger, A8): in neither read does the chain lose
     information to the raw scores."""
@@ -596,12 +629,12 @@ def test_the_colour_job_reads_the_offset_page_at_pose_plus_the_field(
                 planted_px[::-1], moved_px.shape))
     _h3_support.assert_measured(
         "cmy offset page wrong (state, hi, lo) reads (no field, planted)",
-        (unfielded, fielded), ((43502, 52160, 3522), (99185, 99185, 99185)))
+        (unfielded, fielded), ((25257, 49025, 49), (99196, 99196, 99196)))
     _h3_support.assert_measured(
         "cmy offset page (hi, lo) information, bit/cell (no field, planted)",
         tuple(tuple(round(bits, 3) for bits in info_bits)
               for info_bits in (unfielded_info_bits, fielded_info_bits)),
-        ((0.740, 0.929), (0.498, 0.498)))
+        ((0.752, 0.964), (0.499, 0.499)))
 
 
 #: Score-space tile stimulus: each cell's true state carries log-
@@ -873,17 +906,27 @@ def _pre_a4_cmy8_projection(row, geometry, page, ty, tx, certificates
     return bits, known
 
 
-def test_the_one_rule_keeps_cmy8s_projection_byte_identical(
-        decode_color_w8, sim_color):
-    """Every certified tile of the cmy8 sim under every non-empty subset
-    of its certified planes: the decode certifies whole tiles, so the
-    partial-knowledge cases are its certificates with planes withheld."""
-    row = identity.resolve_format_ref(sim_color.format_ref)
+#: Tiles of the colour sim's own row the one-rule test projects: corners
+#: and an interior tile, each with its own seeded user bits.
+ONE_RULE_ADDRESSES = ((0, 0, 0), (0, 3, 5), (0, 9, 9))
+
+
+def test_the_one_rule_keeps_cmy8s_projection_byte_identical():
+    """Seeded certificates of every stream on tiles of the colour sim's
+    row (`_h3_sims.COLOR_FORMAT_REF`, its third stream on another rung)
+    under every non-empty subset of the tile's streams: the projection
+    reads only the certificates' keys and user bits, so seeded bits
+    exercise the arithmetic a decode's would.  2026-11-24, the whole-lane
+    review: moved to the fast lane from the cmy8 sim decode's
+    certificates."""
+    row = identity.resolve_format_ref(_h3_sims.COLOR_FORMAT_REF)
     geometry = identity.build_site_geometry(row)
-    certificates = decode_color_w8.certificates
-    addresses = sorted({key[:3] for key in certificates})
-    assert addresses
-    for address in addresses:
+    certificates: dict = {}
+    for seed, address in enumerate(ONE_RULE_ADDRESSES, start=61):
+        certificates.update(_random_certificates(
+            row, address, tuple(fact.stream_id for fact in row.streams),
+            seed))
+    for address in ONE_RULE_ADDRESSES:
         streams = tuple(fact.stream_id for fact in row.streams
                         if (*address, fact.stream_id) in certificates)
         for size in range(1, len(streams) + 1):
@@ -961,11 +1004,12 @@ def test_the_offset_pages_field_holds_c_at_zero_and_moves_m_and_y_from_c(
         decode_cmy_offset_w8):
     """F_C = 0 by name (R7): C publishes the zero field, known; M and Y
     publish their displacement from C.  The pin is each plane's page-mean
-    (F_p - F_C) - planted, x and y, in dots, at the plant's own half-dot
-    quantum (`_h3_sims_cmy.CMY_OFFSET_PAGE_PX`): eight workers move the
-    last solve's revision and refine.color's poses run to run, and on this
-    blur-free render a template's correlation peak is a plateau a dot
-    wide, so the field moves with them by hundredths (the ledger, A5)."""
+    (F_p - F_C) - planted (`_h3_sims_cmy.CMY_OFFSET_PAGE_PX`), x and y,
+    in whole dots: eight workers move the last solve's revision and
+    refine.color's poses run to run, and on this blur-free render a
+    template's correlation peak is a plateau a dot wide, so the field
+    moves with them, Y's y across the half-dot boundary A5 pinned at
+    (the ledger, A5 and 2026-11-14)."""
     solved = [event for event in decode_cmy_offset_w8.events
               if isinstance(event, data.FieldSolved)][-1]
     assert solved.block_tiles_yx == (1, 1)
@@ -981,9 +1025,9 @@ def test_the_offset_pages_field_holds_c_at_zero_and_moves_m_and_y_from_c(
         error = (np.asarray(planes[plane].delta_grid_dots_xy, np.float64)
                  - zero).reshape(-1, 2).mean(axis=0) - planted
         errors.append(tuple(float(value) + 0.0
-                            for value in np.round(2.0 * error) / 2.0))
+                            for value in np.round(error)))
     _h3_support.assert_measured(
-        "cmy offset page mean (F_p - F_C) - planted, half dots (M, Y)",
+        "cmy offset page mean (F_p - F_C) - planted, whole dots (M, Y)",
         tuple(errors), ((0.0, 0.0), (0.0, 0.0)))
 
 

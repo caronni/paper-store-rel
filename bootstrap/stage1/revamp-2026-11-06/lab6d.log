@@ -1,0 +1,23 @@
+E with c[h-1]                        a.py 754 chars 23 lines | glyphs 1887 on 32 | TOTAL 2769 (-25) | real run: exit 0, b.py exact True, stderr silent
+E with h=+(n>=g[0]), c[~h] kept      a.py 754 chars 23 lines | glyphs 1889 on 32 | TOTAL 2771 (-23) | real run: exit 0, b.py exact True, stderr silent
+F (flat walrus) with c[h-1]          a.py 744 chars 21 lines | glyphs 1897 on 32 | TOTAL 2769 (-25) | real run: exit 0, b.py exact True, stderr silent
+
+== d() returns its history, the primer is d's own text (no [m:], no c[:E]+)
+Traceback (most recent call last):
+  File "<stdin>", line 42, in <module>
+  File "<string>", line 58, in build_full
+  File "<stdin>", line 6, in trace_fn
+  File "<string>", line 119, in trace_fn
+AssertionError: def run(data,r,o=(0,1,2,3,4,6)):
+ m,s,u,i=len(r),0,{},0
+ p=len(data);steps=[]
+ while i<m+p:
+  for x in range(8):
+   z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]
+   g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]
+   if m>i:h=r[i]>>7-x&1
+   else:h=data[i-m]>>7-x&1;steps.append((g[0],g[1],h))
+   for c in z:c[h]+=1;c[h-1]=min(c[h-1]//4+2,c[h-1])
+   s+=s+h
+  i+=1
+ return s.to_bytes(i)

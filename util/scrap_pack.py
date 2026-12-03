@@ -148,7 +148,7 @@ def load_image(path: str | Path) -> Raster:
             array = tifffile.imread(source)
     elif suffix == ".png":
         # Pillow down-converts RGB16 PNG.  imagecodecs/libpng does not.
-        array = imagecodecs.imread(source, codec="png", memmap=False)
+        array = imagecodecs.imread(source, "png", memmap=False)
     else:
         raise ValueError(f"{source}: input must be TIFF or PNG")
     return Raster(_validate_raster(array, source), source)

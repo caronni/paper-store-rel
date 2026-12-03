@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""gen_variant.py -- the format round of 2026-10-22: a copy of
+"""RETIRED 2026-11-06 (bootstrap/STAGE2-REVAMP-2026-11-05.md, the landing,
+A reviewed).  The format round's harness of 2026-10, kept as the record:
+a copy of R2-FORMAT v1's gen.py whose selfcheck byte-compares its output
+with r2/gen.py, which prints R2-FORMAT v2 since 2026-11-06.  Run as a
+script it prints this note and exits 2 (the code below is kept, not run).
+
+gen_variant.py -- the format round of 2026-10-22: a copy of
 bootstrap/r2/gen.py (R2-FORMAT v1) with two options, everything else
 unchanged.  bootstrap/format-round/README.md is the record of the variants.
 
@@ -145,6 +151,11 @@ placement stay the spec's 21 x 30); the spec and the default are 12.
 --copies is accepted for v0 callers and must be 3.
 Deterministic: a re-run writes byte-identical files.
 """
+
+if __name__ == '__main__':   # retired: the note above, exit 2, no work done
+    import sys
+    print(__doc__.split('\n\n')[0], file=sys.stderr)
+    sys.exit(2)
 import argparse
 import hashlib
 import json

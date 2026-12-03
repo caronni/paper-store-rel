@@ -1,0 +1,5 @@
+measure bootstrap/stage5/cm/dec_e.py --group py --bytes 1048576 --cfg 0
+measure bootstrap/stage5/cm/dec_e.py --group md --bytes 1048576 --cfg 1
+measure bootstrap/stage5/cm/dec_e.py --group json --bytes 1048576 --cfg 2
+measure bootstrap/stage5/cm/dec_e.py --group xzraw --bytes 1048576 --cfg 2
+measure bootstrap/stage5/cm/dec_e.py --group text --bytes 1048576 --cfg 1

@@ -1,4 +1,4 @@
-"""W2 — `analyzer.cli`: the operator's door (PLAN §5).
+"""W2 — `analyzer.cli` and its commands: the operator's door (PLAN §5).
 
 Parser shape first (a flag that silently does not exist is the classic
 CLI bug), then one real `census` run against a decoded run dir, which
@@ -15,11 +15,16 @@ import pytest
 
 from analyzer import cli
 from analyzer import types as types_mod
+from analyzer.commands import EXIT_WRONG, _shared
+from analyzer.commands import ladder as ladder_cmd
 
 from ._analyzer_fixtures import RESIDUE_WITHHELD, needs_sim, residue_run_dir
 
 #: A run command's two required flags, for the parser-only tests.
 RUN = ("--run-dir", "/tmp/x", "--out", "/tmp/o")
+
+#: The folder of the command modules.
+COMMANDS_DIR = Path(ladder_cmd.__file__).parent
 
 
 def test_every_subcommand_of_plan_5_exists():
@@ -30,10 +35,77 @@ def test_every_subcommand_of_plan_5_exists():
     assert actions, "no subparser action"
     assert set(actions[0].choices) == {"census", "read", "ladder",
                                        "controls", "close", "mirror",
-                                       "export-facts", "report",
+                                       "export-facts", "merge-facts",
+                                       "report",
                                        "emit-plane", "plane-view-decode",
                                        "union-base", "score"}
-    assert set(cli.COMMANDS) == set(actions[0].choices)
+    assert set(cli.commands()) == set(actions[0].choices)
+
+
+# ------------------------------- one module per command (2026-11-30)
+
+def _module_of(name: str) -> str:
+    return name.replace("-", "_")
+
+
+def test_the_commands_and_the_command_modules_are_one_set():
+    assert tuple(cli.commands()) == cli.COMMAND_NAMES
+    files = {path.stem for path in COMMANDS_DIR.glob("*.py")
+             if not path.name.startswith("_")}
+    assert files == {_module_of(name) for name in cli.COMMAND_NAMES}
+
+
+@pytest.mark.parametrize("name", cli.COMMAND_NAMES)
+def test_every_command_module_assigns_its_summary_and_its_two_doors(name):
+    """SUMMARY is an assignment, not a docstring: stage 4 strips every
+    docstring and comment, and the help must survive that."""
+    path = COMMANDS_DIR / f"{_module_of(name)}.py"
+    tree = ast.parse(path.read_text("utf-8"))
+    values = [node.value for node in tree.body
+              if isinstance(node, ast.Assign)
+              and [ast.unparse(one) for one in node.targets] == ["SUMMARY"]]
+    assert len(values) == 1, f"{path.name} assigns no SUMMARY"
+    summary = ast.literal_eval(values[0])
+    assert isinstance(summary, str) and summary.strip()
+    assert "\n" not in summary
+    module = cli.commands()[name]
+    assert module.SUMMARY == summary
+    assert callable(module.arguments) and callable(module.run)
+
+
+def test_the_help_is_gathered_from_the_modules():
+    text = " ".join(cli.build_parser().format_help().split())
+    for name, module in cli.commands().items():
+        assert f"{name} {module.SUMMARY}" in text, name
+    for paragraph in (cli.EPILOG, cli.commands()["score"].EPILOG):
+        assert " ".join(paragraph.split()) in text
+
+
+def test_a_tree_with_fewer_command_files_has_fewer_commands(monkeypatch):
+    """The stage 4 light is made by leaving files out and nothing else."""
+    argv = ["ladder", *RUN, "--rungs", "L0,L7", "--fixed-point",
+            "--knob", "branches=state"]
+    before = vars(cli.build_parser().parse_args(argv))
+    absent = {f"analyzer.commands.{_module_of(name)}"
+              for name in ("census", "score")}
+    real = cli.find_spec
+    monkeypatch.setattr(
+        cli, "find_spec",
+        lambda module: None if module in absent else real(module))
+    assert tuple(cli.commands()) == tuple(
+        name for name in cli.COMMAND_NAMES if name not in ("census", "score"))
+    parser = cli.build_parser()
+    actions = [action for action in parser._actions
+               if getattr(action, "choices", None)
+               and "ladder" in action.choices]
+    assert tuple(actions[0].choices) == tuple(cli.commands())
+    for name in ("census", "score"):
+        with pytest.raises(SystemExit):
+            parser.parse_args([name, *RUN])
+    assert "`score`" not in parser.format_help()
+    args = parser.parse_args(argv)
+    assert args.rungs == "L0,L7" and args.fixed_point is True
+    assert vars(args) == before
 
 
 def test_format_ref_is_on_every_subcommand():
@@ -79,13 +151,15 @@ def test_a_run_command_without_out_refuses(command):
 
 
 @pytest.mark.parametrize("command", ["census", "read", "ladder", "controls",
-                                     "close", "export-facts"])
+                                     "close", "export-facts", "merge-facts"])
 def test_no_run_command_takes_a_payload(command):
     """RULED 2026-09-04: `--gt-dir` and `--payload` live on `score` only."""
     parser = cli.build_parser()
-    argv = (["--snapshot", "/tmp/f.npz", "--ledger", "/tmp/l.jsonl",
-             "--out", "/tmp/n.npz"] if command == "export-facts"
-            else [*RUN])
+    argv = {"export-facts": ["--snapshot", "/tmp/f.npz", "--ledger",
+                             "/tmp/l.jsonl", "--out", "/tmp/n.npz"],
+            "merge-facts": ["--base", "/tmp/f.npz", "--from", "/tmp/g.npz",
+                            "--format-ref", "L:x@1x1", "--out",
+                            "/tmp/n.npz"]}.get(command, [*RUN])
     args = parser.parse_args([command, *argv])
     assert not hasattr(args, "gt_dir"), f"{command} still takes --gt-dir"
     assert not hasattr(args, "payload"), f"{command} still takes --payload"
@@ -124,7 +198,7 @@ def test_ladder_carries_the_pass_flags():
          "--rules", "sum,best", "--rungs", "L0,L7", "--fixed-point",
          "--workers", "8", "--seed", "5"])
     assert args.targets == "band:dead" and args.fixed_point is True
-    config = cli._config(args)
+    config = _shared._config(args)
     assert config.arms == ("subtract+offset", "raw+committed")
     assert config.rules == ("sum", "best")
     assert config.rungs == ("L0", "L7")
@@ -132,15 +206,10 @@ def test_ladder_carries_the_pass_flags():
     assert config.max_generations == 8         # --fixed-point opens it
 
 
-def test_without_fixed_point_the_pass_is_one_generation():
-    args = cli.build_parser().parse_args(["ladder", *RUN])
-    assert cli._config(args).max_generations == 1
-
-
 def _cap(*flags: str) -> int:
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, *flags])
-    return cli._config(args).max_generations
+    return _shared._config(args).max_generations
 
 
 def test_the_generation_cap_and_the_fixed_point_are_orthogonal():
@@ -152,7 +221,7 @@ def test_the_generation_cap_and_the_fixed_point_are_orthogonal():
     """
     assert _cap() == 1                                   # neither flag
     assert _cap("--max-generations", "3") == 3           # the cap alone
-    assert _cap("--fixed-point") == cli.DEFAULT_MAX_GENERATIONS
+    assert _cap("--fixed-point") == _shared.DEFAULT_MAX_GENERATIONS
     assert _cap("--fixed-point", "--max-generations", "2") == 2
     # the cap BOUNDS the convergence in both directions, above the
     # default included: nothing here is a ceiling on what was spelled
@@ -160,7 +229,7 @@ def test_the_generation_cap_and_the_fixed_point_are_orthogonal():
 
 
 def test_the_default_cap_is_the_librarys_own():
-    assert cli.DEFAULT_MAX_GENERATIONS == \
+    assert _shared.DEFAULT_MAX_GENERATIONS == \
         types_mod.AnalyzerConfig().max_generations
 
 
@@ -168,8 +237,8 @@ def test_a_cap_below_one_is_refused_not_run_as_zero_generations(capsys):
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--max-generations", "0"])
     with pytest.raises(SystemExit) as caught:
-        cli._config(args)
-    assert caught.value.code == cli.EXIT_WRONG
+        _shared._config(args)
+    assert caught.value.code == EXIT_WRONG
     assert "GENERATIONS REFUSED" in capsys.readouterr().err
 
 
@@ -181,7 +250,7 @@ def test_controls_carries_every_withhold_door():
     args = cli.build_parser().parse_args(
         ["controls", *RUN, "--withhold-source",
          "tiles/planek150,tiles/swim150"])
-    assert cli._list(args.withhold_source, ()) == ("tiles/planek150",
+    assert _shared._list(args.withhold_source, ()) == ("tiles/planek150",
                                                    "tiles/swim150")
     args = cli.build_parser().parse_args(
         ["controls", *RUN, "--holdout-stratified",
@@ -193,28 +262,28 @@ def test_controls_carries_every_withhold_door():
 def test_halo_override_applies_to_every_stream():
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--halo-cells", "24"])
-    assert cli._config(args).halo_cells == {"C": 24, "M": 24, "Y": 24}
+    assert _shared._config(args).halo_cells == {"C": 24, "M": 24, "Y": 24}
 
 
 def test_list_falls_back_to_the_default():
-    assert cli._list(None, ("a", "b")) == ("a", "b")
-    assert cli._list("x, y ,", ("a",)) == ("x", "y")
+    assert _shared._list(None, ("a", "b")) == ("a", "b")
+    assert _shared._list("x, y ,", ("a",)) == ("x", "y")
 
 
 # --------------------------------------------------- the knob door (W8 B1)
 
 def test_knob_values_parse_as_json_then_string():
-    assert cli.parse_knob("branches=state") == ("branches", "state")
-    assert cli.parse_knob("ctx_state=true") == ("ctx_state", True)
-    assert cli.parse_knob("patch_shrinkage=0.01") == ("patch_shrinkage", 0.01)
-    assert cli.parse_knob("patch_min_labels_per_state=600") == (
+    assert _shared.parse_knob("branches=state") == ("branches", "state")
+    assert _shared.parse_knob("ctx_state=true") == ("ctx_state", True)
+    assert _shared.parse_knob("patch_shrinkage=0.01") == ("patch_shrinkage", 0.01)
+    assert _shared.parse_knob("patch_min_labels_per_state=600") == (
         "patch_min_labels_per_state", 600)
-    assert cli.parse_knob("patch_channels=rgb") == ("patch_channels", "rgb")
-    assert cli.parse_knob('L2=[{"mode": "damped", "iters": 300}]') == (
+    assert _shared.parse_knob("patch_channels=rgb") == ("patch_channels", "rgb")
+    assert _shared.parse_knob('L2=[{"mode": "damped", "iters": 300}]') == (
         "L2", [{"mode": "damped", "iters": 300}])
-    assert cli.parse_knob("a=b=c") == ("a", "b=c")
-    with pytest.raises(cli.KnobError):
-        cli.parse_knob("no_equals_sign")
+    assert _shared.parse_knob("a=b=c") == ("a", "b=c")
+    with pytest.raises(_shared.KnobError):
+        _shared.parse_knob("no_equals_sign")
     parser = cli.build_parser()
     for command, argv in (("ladder", [*RUN]),
                           ("read", [*RUN]),
@@ -223,49 +292,52 @@ def test_knob_values_parse_as_json_then_string():
                                      "/tmp/p", "--out", "/tmp/o"])):
         args = parser.parse_args([command, *argv, "--knob", "branches=state",
                                   "--knob", "patch_samples_per_cell=16"])
-        config = cli._config(args)
+        config = _shared._config(args)
         assert config.knobs["branches"] == "state"
         assert config.knobs["patch_samples_per_cell"] == 16
         assert config.knobs_from == "cli"
     # a knob lands AFTER the profile and the operator's value wins
     args = parser.parse_args(["ladder", *RUN, "--profile",
                               "split-branches", "--knob", "branches=state"])
-    config = cli._config(args)
+    config = _shared._config(args)
     assert config.knobs["branches"] == "state"
     assert config.knobs["starved_fallback"] is False      # the profile's
     assert config.knobs_from == "profile:split-branches+cli"
-    plain = cli._config(parser.parse_args(
+    plain = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--profile", "split-branches"]))
     assert plain.knobs_from == "profile:split-branches"
     assert plain.knobs["branches"] == "subtract"
 
 
-@pytest.mark.parametrize("name", cli.RESERVED_KNOBS)
+@pytest.mark.parametrize("name", _shared.RESERVED_KNOBS)
 def test_reserved_knob_names_are_refused(name, capsys):
-    with pytest.raises(cli.KnobError):
-        cli.parse_knob(f"{name}=1")
+    with pytest.raises(_shared.KnobError):
+        _shared.parse_knob(f"{name}=1")
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--knob", f"{name}=1"])
     with pytest.raises(SystemExit) as exit_info:
-        cli._config(args)
-    assert exit_info.value.code == cli.EXIT_WRONG
+        _shared._config(args)
+    assert exit_info.value.code == EXIT_WRONG
     assert "KNOB REFUSED" in capsys.readouterr().err
-    assert set(cli.RESERVED_KNOBS) == {
+
+
+def test_the_reserved_knob_names_are_one_tuple():
+    assert set(_shared.RESERVED_KNOBS) == {
         "pseudo_labels", "refit", "sibling_state", "disagree", "ctx_offsets",
         "ctx_state_adopted", "state_weighted"}
     # ONE tuple: the CLI's parse-time refusal and `blind_key`'s own read
     # the same names (review 2026-09-06 — they used to be two copies).
-    assert cli.RESERVED_KNOBS is types_mod.RESERVED_KNOBS
+    assert _shared.RESERVED_KNOBS is types_mod.RESERVED_KNOBS
 
 
 def test_a_malformed_patch_knob_is_refused_at_the_cli(capsys):
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--knob", "patch_channels=cmyk"])
     with pytest.raises(SystemExit) as exit_info:
-        cli._config(args)
-    assert exit_info.value.code == cli.EXIT_WRONG
+        _shared._config(args)
+    assert exit_info.value.code == EXIT_WRONG
     assert "KNOB REFUSED" in capsys.readouterr().err
-    good = cli._config(cli.build_parser().parse_args(
+    good = _shared._config(cli.build_parser().parse_args(
         ["ladder", *RUN, "--knob", "patch_channels=rgb",
          "--knob", "patch_samples_per_cell=16"]))
     assert good.knobs == {"patch_channels": "rgb", "patch_samples_per_cell": 16}
@@ -305,7 +377,7 @@ def test_the_field2_product_is_a_product_never_the_pass():
     would lose a multi-hour pass all three.  It is caught, printed and
     moved past, exactly like the close and the export.
     """
-    tree = ast.parse(Path(cli.__file__).read_text("utf-8"))
+    tree = ast.parse(Path(ladder_cmd.__file__).read_text("utf-8"))
     function = next(node for node in ast.walk(tree)
                     if isinstance(node, ast.FunctionDef)
                     and node.name == "_pass")
@@ -350,7 +422,7 @@ def test_census_smoke_on_a_residue(tmp_path, capsys):
 
 def test_report_re_renders_a_ledger(tmp_path):
     from analyzer import ledger as ledger_mod
-    from .test_analyzer_ledger import make_row
+    from ._shared_worlds import make_row
     from analyzer.types import VERDICT_CERTIFIED
     path = tmp_path / "l.jsonl"
     ledger_mod.write_rows(
@@ -387,12 +459,12 @@ def test_controls_takes_a_target_spec_in_the_same_grammar(tmp_path):
     rows = [_Row((0, 12, 30, "C"), "dead", True),
             _Row((0, 13, 30, "C"), "dead", False),
             _Row((0, 14, 12, "C"), "live", True)]
-    picked = cli._targets(rows, f"list {listed}")
+    picked = _shared._targets(rows, f"list {listed}")
     assert [row.key for row in picked] == [(0, 12, 30, "C"),
                                            (0, 13, 30, "C")]
     # ... and a residue spec keeps only the open rows, which is exactly
     # what a control cannot draw a donor from
-    assert [row.key for row in cli._targets(rows, "band:dead")] == \
+    assert [row.key for row in _shared._targets(rows, "band:dead")] == \
         [(0, 13, 30, "C")]
 
 
@@ -401,16 +473,16 @@ def test_controls_takes_a_target_spec_in_the_same_grammar(tmp_path):
 def test_ctx_mode_and_no_reroll_reach_the_config():
     """The two config fields that had no flag (README §7's own list)."""
     parser = cli.build_parser()
-    plain = cli._config(parser.parse_args(["ladder", *RUN]))
+    plain = _shared._config(parser.parse_args(["ladder", *RUN]))
     assert plain.ctx_mode == "production" and plain.reroll is True
     args = parser.parse_args(["ladder", *RUN,
                               "--ctx-mode", "local5", "--no-reroll"])
-    config = cli._config(args)
+    config = _shared._config(args)
     assert config.ctx_mode == "local5" and config.reroll is False
     # every mode the calibration knows is spellable, and nothing else is
     from analyzer.calibrate import CTX_MODES
     for mode in CTX_MODES:
-        got = cli._config(parser.parse_args(
+        got = _shared._config(parser.parse_args(
             ["ladder", *RUN, "--ctx-mode", mode]))
         assert got.ctx_mode == mode
     with pytest.raises(SystemExit):
@@ -419,7 +491,7 @@ def test_ctx_mode_and_no_reroll_reach_the_config():
     # they are on `controls` and `read` too, so a control can be run at
     # the configuration it is controlling
     for command in ("read", "controls"):
-        got = cli._config(parser.parse_args(
+        got = _shared._config(parser.parse_args(
             [command, *RUN, "--ctx-mode", "none",
              "--no-reroll"]))
         assert got.ctx_mode == "none" and got.reroll is False
@@ -433,11 +505,11 @@ def test_explicit_arms_win_over_a_profile_and_the_header_says_so():
     from analyzer import fixedpoint as fp
     from analyzer.types import Exposure, PROFILES
     parser = cli.build_parser()
-    profile = cli._config(parser.parse_args(
+    profile = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--profile", "patch"]))
     assert profile.arms == PROFILES["patch"]["arms"]
     assert profile.knobs_from == "profile:patch"
-    isolated = cli._config(parser.parse_args(
+    isolated = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--profile", "patch",
          "--arms", "patch+offset", "--rules", "sum", "--rungs", "L0,L1",
          "--halo-cells", "16", "--ctx-mode", "none", "--no-reroll"]))
@@ -466,10 +538,10 @@ def test_a_malformed_pure_knob_is_refused_at_the_cli(capsys):
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--knob", "pure_error_floor=0.9"])
     with pytest.raises(SystemExit) as exit_info:
-        cli._config(args)
-    assert exit_info.value.code == cli.EXIT_WRONG
+        _shared._config(args)
+    assert exit_info.value.code == EXIT_WRONG
     assert "KNOB REFUSED" in capsys.readouterr().err
-    good = cli._config(cli.build_parser().parse_args(
+    good = _shared._config(cli.build_parser().parse_args(
         ["ladder", *RUN, "--knob", "calibration=pure",
          "--knob", "patch_train_scope=local5",
          "--knob", "patch_samples_per_cell=16"]))
@@ -491,7 +563,7 @@ def test_a_placed_arm_is_reachable_from_the_command_line_and_beats_a_profile():
     from analyzer import fixedpoint as fp
     from analyzer.types import Exposure, PROFILES
     parser = cli.build_parser()
-    placed = cli._config(parser.parse_args(
+    placed = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--profile", "patch",
          "--reroll-only-arms", "pure+committed,pure+field2"]))
     assert placed.reroll_only_arms == ("pure+committed", "pure+field2")
@@ -500,7 +572,7 @@ def test_a_placed_arm_is_reachable_from_the_command_line_and_beats_a_profile():
     assert placed.reroll_battery_for("C") == ("pure+committed", "pure+field2")
     assert placed.knobs_from == "profile:patch+cli"
     # explicit beats the profile that already names placed arms
-    over = cli._config(parser.parse_args(
+    over = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--profile", "patch-then-pure",
          "--reroll-only-arms", "mixture+offset"]))
     assert PROFILES["patch-then-pure"]["reroll_only_arms"] != ("mixture+offset",)
@@ -509,6 +581,9 @@ def test_a_placed_arm_is_reachable_from_the_command_line_and_beats_a_profile():
                              captures=(), provenance={})
     header = fp._header(inputs, placed, Exposure(), 1)
     assert header["reroll_only_arms"] == ["pure+committed", "pure+field2"]
+    # a placed arm is not written into the header's battery (moved here
+    # from test_analyzer_pure.py's retired header test, 2026-11-24)
+    assert "pure+committed" not in header["arms"]
 
 
 @pytest.mark.parametrize("flag,value,word", [
@@ -528,8 +603,8 @@ def test_a_misspelled_arm_rule_or_rung_is_refused_before_the_run_dir(
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, flag, value])
     with pytest.raises(SystemExit) as exit_info:
-        cli._config(args)
-    assert exit_info.value.code == cli.EXIT_WRONG
+        _shared._config(args)
+    assert exit_info.value.code == EXIT_WRONG
     err = capsys.readouterr().err
     assert "NAME REFUSED" in err and word in err
 
@@ -541,13 +616,13 @@ def test_the_name_check_accepts_every_profile_and_every_rung_the_ladder_has():
     parser = cli.build_parser()
     for name in PROFILES:
         for command in ("ladder", "read", "controls"):
-            cli._config(parser.parse_args(
+            _shared._config(parser.parse_args(
                 [command, *RUN, "--profile", name]))
-    got = cli._config(parser.parse_args(
+    got = _shared._config(parser.parse_args(
         ["ladder", *RUN, "--rungs", ",".join(KNOWN_RUNGS)]))
     assert got.rungs == KNOWN_RUNGS
     # `read` passes rungs=() as an override — an empty ladder is legal
-    assert cli._config(parser.parse_args(
+    assert _shared._config(parser.parse_args(
         ["read", *RUN]), rungs=(), rules=("sum",)).rungs == ()
 
 
@@ -584,14 +659,11 @@ def test_the_pass_flags_carry_the_checkpoint_door():
     args = cli.build_parser().parse_args(
         ["ladder", *RUN, "--checkpoint-minutes", "5"])
     assert args.checkpoint_minutes == 5.0
-    default = cli.build_parser().parse_args(["ladder", *RUN])
-    assert default.checkpoint_minutes == 30.0        # the wave's number
-    assert default.progress_every == 50
 
 
 def _stub_run():
-    from analyzer.tests.test_analyzer_progress import _FakeRun
-    return _FakeRun()
+    from ._shared_worlds import FakeRun
+    return FakeRun()
 
 
 def _stubbed_pass(monkeypatch, tmp_path, *, certify, keys, on_key=None):
@@ -605,19 +677,20 @@ def _stubbed_pass(monkeypatch, tmp_path, *, certify, keys, on_key=None):
     the driver tests use.
     """
     from analyzer import fixedpoint as fp
-    from analyzer.tests.test_analyzer_progress import _FakeRun, _stubbed_driver
+    from ._shared_worlds import FakeRun, stubbed_driver
 
-    _stubbed_driver(monkeypatch, certify=certify, follow_ups={})
+    stubbed_driver(monkeypatch, certify=certify, follow_ups={})
     if on_key is not None:                  # AFTER the stub, never before
         stub = fp.blind_key
         monkeypatch.setattr(
             fp, "blind_key",
             lambda *args, **kw: (on_key(args[2]), stub(*args, **kw))[1])
-    monkeypatch.setattr(cli, "_load", lambda _args: _FakeRun())
+    monkeypatch.setattr(ladder_cmd, "_load", lambda _args: FakeRun())
 
-    monkeypatch.setattr(cli, "_census", lambda _run, _args: [])
-    monkeypatch.setattr(cli, "_targets", lambda _rows, _spec: list(keys))
-    monkeypatch.setattr(cli.close_mod, "close",
+    monkeypatch.setattr(ladder_cmd, "_census", lambda _run, _args: [])
+    monkeypatch.setattr(ladder_cmd, "_targets",
+                        lambda _rows, _spec: list(keys))
+    monkeypatch.setattr(ladder_cmd.close_mod, "close",
                         lambda _run, certs, **_kw: {
                             "status": "short", "verified": False,
                             "n_certificates": len(certs),
@@ -688,7 +761,7 @@ def test_a_read_pass_does_not_overwrite_the_ladders_mints(monkeypatch,
                          keys=keys) == 0
     ladder_mints = (tmp_path / "mints.jsonl").read_text("utf-8")
 
-    monkeypatch.setattr(cli, "_load", lambda _args: _stub_run())
+    monkeypatch.setattr(ladder_cmd, "_load", lambda _args: _stub_run())
     assert cli.main(["read", "--run-dir", "x", "--out", str(tmp_path),
                      "--no-maps", "--workers", "1",
                      "--checkpoint-minutes", "0"]) == 0

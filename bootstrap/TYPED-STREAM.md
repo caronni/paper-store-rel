@@ -1,4 +1,4 @@
-# TYPED-STREAM v3: what the finder types, and what the programs answer (2026-10-23)
+# TYPED-STREAM v3: what the finder types, and what the programs answer (2026-10-23; the stage-2 counts brought to the round of 2026-12-01 on 2026-12-01)
 
 The typed part of the chain as it stands on 2026-10-23 (numbers brought to
 CONVERGENCE-2026-10-23b.md, the candidate print of record v3): stage 1, the
@@ -11,20 +11,41 @@ R2-FORMAT.md (the pages b.py reads), RECORD.md (the index of rulings). Every
 count below is MEASURED and carries its pointer. This version was printed
 and typed on 2026-10-23 (the print v2) and 2026-10-26 (the print v3); on
 10-26 the typed a.py and the b.py it wrote are sha-equal to the chain's
-(bootstrap/PAPER-2026-10-26.md). The print of record of 2026-10-20
+(bootstrap/PAPER-2026-10-26.md). The stage-1 round's 21-line a.py and
+its data sheet were printed on 2026-11-06 evening and typed on 2026-11-07, 00:04 to 00:49
+(print-2026-11-06.pdf d856c9fe…, typed-11-06): a.py typed without a
+mistake, the chain closed through d.py (docs/EXPERIMENT-LOG.md;
+STAGE1-REVAMP-2026-11-06.md, "Typed on paper"). The print of record of 2026-10-20
 (loader/, pages/leaf3.txt and leaf4.txt) carries this spec's v2 stream;
 the promotion of the print v3 is the owner's ruling.
 
 ## Stage 1: the program, typed into a file
 
 - The finder types the listing into a plain-text file named a.py with any
-  editor and runs `python3 a.py` in the folder that holds it; line 1 reads
-  the file by that name (`open('a.py').read().strip()`, ruling 6 of
-  RECORD-2026-10-19.md). `.strip()` and text mode make a final newline,
+  editor and runs `python3 a.py` in the folder that holds it; the program
+  reads the file by that name (`open('a.py').read().strip()`, ruling 6 of
+  RECORD-2026-10-19.md; line 1 until the round of 2026-11-06, line 15 since,
+  after the decoder and the line check). `.strip()` and text mode make a final newline,
   trailing blank lines and CRLF line ends irrelevant (MEASURED 2026-10-19;
   the CRLF-typed a.py is a leg of every stage1/e2e.py run, stage1/RESULTS.md
   "End to end"). A BOM or an editor's auto-indent are not absorbed.
-- Size: 28 lines, 798 characters in the candidate print of record v3
+- Size: 21 lines, 743 characters in both cases in the build of the round
+  of 2026-12-01 (build/sheets/stage1/<case>/sizes.txt; stage1/README.md,
+  "The numbers, 2026-12-01"), as in the tree before that round
+  (build/extreme/logs/baseline-converge.log, "upper typed 2692 (a.py 743),
+  lower typed 2693 (a.py 743)"): another text, sha256 upper `6372c4953e030372…`,
+  its decoder under the counting rule 2497 (a weight's prior is 2, the
+  count of the bit seen goes up by 4, the other count is cut to the smaller
+  of itself and a ninth of itself plus 7; until 2026-12-01 the rule 1142:
+  prior 1, up by 1, a quarter plus 2; commit 47e8b04d) and the order tuple
+  spelled `(*range(5),6)`. 21 lines, 743 characters (upper; 744 lower)
+  in the stage-1 round of 2026-11-06 evening (STAGE1-REVAMP-2026-11-06.md, the round's
+  section; printed 2026-11-06 evening, typed 2026-11-07, typed-11-06, see above). Its decoder keys a context by the bit-level
+  history, `(q&(1<<p+8*y)-1,p)` in the upper spelling: the last 8·order+p bits of one integer
+  holding the whole bit stream, with the bit position p. It decodes in
+  one flat loop, `while(p:=c%8)|a:`, in place of the nested byte and bit
+  loops. 28 lines, 786 characters from 2026-11-03 to that round; 28 lines,
+  798 characters in the candidate print of record v3
   (CONVERGENCE-2026-10-23b.md; ruling 53's `,'big'` gone); before: 807 characters in the build of the stand-in bundle
   (stage1/RESULTS.md "The typed totals"; the default order tuple
   (0,1,2,3,4,6,8)); 805 characters when the R2 content is c.py and the
@@ -41,11 +62,16 @@ the promotion of the print v3 is the owner's ruling.
   RECORD-2026-10-20.md:1324). The listing and the data sheet are bare: an
   identity line with the print date, no plate text (ruling 44,
   RECORD-2026-10-20.md:1172, which calls both "stage 1's leaves").
-- Layout of the program: line 1 reads its own text; the definitions follow
-  (the alphabet, the line check, the decompressor `d` with the order tuple
-  as a defaulted parameter; ruling 43, items 3 and 7); then the main part:
-  the self-dump, the data-entry loop, the decode, the assert, the write of
-  b.py.
+- Layout of the program, since the round of 2026-11-06: the decompressor
+  `d` first (lines 1 to 10, the order tuple as a defaulted parameter), so
+  that b.py's copy of it is a slice from the start of the text; the line
+  check `f` (11 to 13); the alphabet and the counters (14); the read of
+  its own text (15); the self-dump with the whole file's code as its last
+  entry (16); the data-entry loop (17 to 19); the decode and the assert in
+  one line (20); the write of b.py (21). Until that round: line 1 read its
+  own text, the definitions followed (the alphabet, the line check, `d`;
+  ruling 43, items 3 and 7), then the self-dump, the data-entry loop, the
+  decode, the assert, the write.
 
 ## What the finder sees from a.py
 
@@ -57,8 +83,11 @@ the promotion of the print v3 is the owner's ruling.
   line.
 - **The prompt.** The program then shows `[n]`, the number of the data line
   it expects (`input([n])`, ruling 1 of RECORD-2026-10-19.md). The data
-  prompts continue the listing's numbering: with a 28-line a.py they start at
-  `[29]` (the self-dump shares the counter; stage1/RESULTS.md "The a.py").
+  prompts continue the listing's numbering, and since the round of
+  2026-11-06 the whole file's code is the self-dump's last entry: with the
+  21-line a.py the self-dump prints 22 codes and the prompts start at `[23]`
+  (with the 28-line a.py before, at `[29]`; the self-dump shares the
+  counter; stage1/RESULTS.md "The a.py").
   A refused line brings the same `[n]` back.
 - **The end.** After the last data line a.py decodes the data into the
   reader's text, asserts the reader's 4-glyph code and writes `b.py`. It
@@ -72,8 +101,22 @@ the promotion of the print v3 is the owner's ruling.
   groups of 5, then the 4 check glyphs (ruling 4 of RECORD-2026-10-19.md;
   stage1/leaves.py). Spaces may be typed or left out: a.py strips them
   (ruling 2 of RECORD-2026-10-19.md). The last line is shorter.
-- **Lines and glyphs.** In the candidate print of record v3
-  (CONVERGENCE-2026-10-23b.md, c.py 24,176 B as the R2 content): 39 data
+- **Lines and glyphs.** Since the round of 2026-12-01, in the
+  chain build (build/sheets/stage1/<case>/sizes.txt; stage1/README.md,
+  "The numbers, 2026-12-01"; its print set
+  build/print/2026-12-01-0e167372/, not printed): 31 data lines (prompts 23
+  to 53), 1,941 / 1,943 characters upper / lower (G 1,817 / 1,819 glyphs),
+  a typed total of 2,684 / 2,686. From the all-out run of 2026-11-08 until
+  then, in the build of record (build/sheets-run4/; stage1/README.md, "The
+  numbers, 2026-11-08"; STAGE1-REVAMP-2026-11-06.md, "The all-out run,
+  2026-11-08"): 31 data lines (prompts 23 to 53), 1,949 / 1,950 characters
+  upper / lower (G 1,825 / 1,826 glyphs), a typed total of 2,692 / 2,693. From
+  the stage-1 round of 2026-11-06 until that run, in the print of
+  2026-11-07 (build/sheets-c2/MANIFEST.txt; stage1/README.md, "The
+  numbers, 2026-11-07 morning"): 32 data lines (prompts 23 to 54),
+  1,993 / 1,994 characters upper / lower (G 1,865 / 1,866 glyphs), a
+  typed total of 2,736 / 2,738. Until that round, in the candidate print
+  of record v3 (CONVERGENCE-2026-10-23b.md, c.py 24,176 B as the R2 content): 39 data
   lines (prompts 29 to 67), 2,335 glyphs in both cases, a typed total of
   3,289 / 3,289 lowercase / uppercase (3,286 / 3,287 at the first
   convergence, CONVERGENCE-2026-10-23.md, on the c.py before the repair).
@@ -130,7 +173,13 @@ the promotion of the print v3 is the owner's ruling.
   order, are the base-32 digits of one integer x, the state of a
   big-integer rANS decoder (ruling 18, RECORD-2026-10-20.md:275). a.py's `d`
   decodes them into b.py with a.py's own text as the context primer; the
-  model is cm2's count mixing; no window, no renormalisation, no length field.
+  model is cm2's count mixing, since 2026-12-01 under the counting rule
+  2497 (Stage 1 above; commit 47e8b04d), so a print made under 1142 cannot
+  be read by an a.py under 2497; no window, no renormalisation, no length field.
+  cm2's lineage: PAQ1's count mixing and lpaq1's coder conventions, with
+  three features Crinkler also has (power-of-two weights, the zero-count
+  boost, contexts as masks over the byte history); the acknowledgement is
+  in stage1/README.md, the history in GENESIS.md (added 2026-11-06).
 
 ## Stage 3 as the finder meets it: b.py reads the R2 pages
 
@@ -141,25 +190,53 @@ the promotion of the print v3 is the owner's ruling.
   pools the chunks over the session (R2-FORMAT.md, Decoding). A typed 0/1
   grid of a page reaches b.py through the Plate's one-liner,
   r2reader/grid_to_pgm.py (ruling 49, RECORD-2026-10-20.md:1299).
-- **The progress line** (ruling 56 as amended, RECORD-2026-10-20.md:1546;
-  ruling 58, RECORD-2026-10-20.md:1738): one line per file, `N@ H/T`: N the
-  bullseyes found in the frame (zero means shoot again; many with no new
-  chunks means move the camera), `@` the target mark, H the distinct chunks
-  held over the session, T the header's chunk count or `?` before a header
-  is read; `cannot read` alone for a file that fails to load. Examples from
-  the four phone photos of 2026-10-20: `15@ 204/557`, `15@ 408/557`,
-  `9@ 557/557` (changeset/RESULTS-2026-10-22.md §18). No file name, no
-  block count, no done flag: b.py exits after writing c.py.
-- **The end.** When every chunk is held and the data's CRC-32 matches the
-  header's, b.py decodes the data with the same decompressor primed by its
-  own bytes, asserts the CRC-32 of the result against a baked constant B2
-  (ruling 22, RECORD-2026-10-20.md:331) and writes c.py. A changed b.py (an
-  editor's re-save, an extra newline) or pages compressed for another
-  reader end in AssertionError and no file; pages of another payload add
-  nothing (R2-FORMAT.md, Decoding, steps 4 and 7). Never open or re-save
-  b.py.
-- **Size of b.py's typed text.** 138 counted lines, 3,786 characters,
-  longest 69, at both convergences (CONVERGENCE-2026-10-23.md §3; the
+- **The progress line** (ruling 56 as amended 2026-11-06, RECORD.md;
+  ruling 58, RECORD-2026-10-20.md:1738; R2-FORMAT.md, Decoding): one line
+  per file, `N@ H`: N the bullseyes found on the current image (zero means
+  shoot again; many with no new blocks means move the camera), `@` the
+  target mark, H the distinct blocks held over the session (e.g. `15@
+  613`; r2reader/reader_lite_v1.py, `print('%d@'%k,len(b))`); no total,
+  since nothing on the page states how many are needed; `cannot read`
+  alone for a file that fails to load. The sheet: "The line 9@ 150 means:
+  bullseyes found on current image, total blocks held." No file name, no
+  done flag: b.py exits after writing c.py. Until 2026-11-06 (R2-FORMAT
+  v1) the line was `N@ H/T`, H the chunks held and T the header's chunk
+  count or `?` before a header was read; examples from the four phone
+  photos of 2026-10-20: `15@ 204/557`, `15@ 408/557`, `9@ 557/557`
+  (changeset/RESULTS-2026-10-22.md §18).
+- **The end.** Every block read is verified by the check prime
+  4294965721 (its 32 bytes divisible by it); after every frame b.py
+  rebuilds the payload from the blocks held, and when enough are held
+  (any 211 of the 1,230 for the chain's c.py of 2026-12-01, `8a35bc6a…`,
+  in both cases; for the c.py of 2026-11-07 211 upper and 212 lower)
+  the reconstruction passes the 128-bit guard. b.py then decodes it
+  with a.py's decompressor primed by its own bytes and writes c.py,
+  b.py[:S2] followed by the decoded text (r2reader/reader_lite_v1.py, the
+  last three lines; R2-FORMAT.md, Decoding, step 7). There is no header,
+  no CRC-32 on the page and no baked constant of c.py. A changed b.py (an
+  editor's re-save, an extra newline) decodes against the wrong primer and
+  writes a c.py that does not compile (stage1/README.md); one block of
+  another payload is healed by the leave-one-out, two or more stall the
+  session with no write (R2-FORMAT.md, What v2 gives up). Never open or
+  re-save b.py. Until 2026-11-06 (R2-FORMAT v1) b.py waited for every
+  chunk and the data's CRC-32 equal to the header's; until 2026-11-03 it
+  also asserted the result's CRC-32 against a baked constant B2 (ruling 22,
+  RECORD-2026-10-20.md:331) and ended in AssertionError and no file on a
+  changed b.py.
+- **Size of b.py's typed text.** In the chain build of 2026-12-01: the
+  typed region 114 lines, 3,029 characters (count_reader.py's count: the
+  lines that are neither blank nor a comment, the shared block left out;
+  build/extreme/logs/2497-converge.log, "lines=114 chars=3029"; the same
+  count on the tree before that round,
+  build/extreme/logs/baseline-converge.log; the counting rule of
+  2026-12-01 sits in the shared block and moves neither); b.py
+  3,512 B, the same bytes in both cases (`950eaf9998243517…`;
+  build/sheets/stage1/<case>/sizes.txt), no N2 and no B2. In the stage-1
+  round of 2026-11-06 (790e7135; R2-FORMAT.md, Decoding): the typed
+  region 112 lines, 3,027
+  characters; b.py 3,508 / 3,509 B upper / lower in the print of
+  2026-11-07 (build/sheets-c2/MANIFEST.txt). Until then:
+  138 counted lines, 3,786 characters, longest 69, at both convergences (CONVERGENCE-2026-10-23.md §3; the
   re-run of CONVERGENCE-2026-10-23b.md left it unchanged); b.py itself
   4,487 B with N2 24176 / B2 3810813523. Before them 138 lines, 3,781 characters,
   longest 69 (count_reader.py, changeset/RESULTS-2026-10-22.md §20,
@@ -178,20 +255,37 @@ the promotion of the print v3 is the owner's ruling.
   no lone `l`; no backslash, double quote or tab; exactly one print, the
   self-dump; the program ends with the assert and the write of b.py; the
   definitions bind exactly the alphabet, the line counter, the data
-  number, the line check and `d`, the check above `d`; the b.py slice
+  number, the line check and `d`, `d` first and the check after it
+  (since the round of 2026-11-06; until then the check above `d`); the b.py slice
   matches the definitions' offsets; lines at most 72, no trailing space.
-  The builtins a.py calls are not audited.
+  The builtins a.py calls are checked against an allowlist since
+  2026-11-06, every loaded name bound in a.py or allowed, every attribute
+  one of the methods the template uses (stage1/README.md, "The typed
+  subset (what a.py may contain)"); until then they were not audited.
 - **b.py** (r2reader/count_reader.py, the typed region between the READER
-  markers minus the shared block): flagged are lines over 72, `;` and `~`,
-  an import, a float or complex literal, true division, a call to a builtin
-  outside its list (`open` and `input` among the allowed) and a
-  module-level binding of `d`, `q` or `k` (the print of record's loader
-  names; the new a.py binds other letters, stage1/RESULTS.md "The a.py");
-  the token N2 and the write of c.py are reported, not flagged. The
-  character `@` is flagged as an operator or decorator and ALLOWED inside
-  a string literal since 2026-10-23 (ruling 58; the ban anywhere was the
-  hand-typed a.py's rule from the typist era, where `@` marked an
-  indent).
+  markers minus the shared block), as audited since 2026-11-06: flagged are
+  an import, a float or complex literal, true division (`/`, `/=`), a call
+  to `exec`, `eval`, `compile` or `__import__`, and a module-level binding
+  of `d` (a.py's decoder, the one name c.py inherits); the line count, the
+  characters, the longest line, the S2 tokens and the write of c.py are
+  reported, not flagged. Also staying, not checked by count_reader:
+  definitions before the top-level code (the S2 slice, checked by
+  stage1/make_typed.py's check_slice) and the 3.11 floor. The owner's
+  ruling of 2026-11-06 lifted five rules that "all need to go away",
+  because they came from a.py's hand-typed listing or the print of
+  record's loader and serve nothing in b.py, which is never typed:
+  - lines at most 72 characters: the width of the typed listing;
+  - no `;`: one statement per line, for the typist;
+  - no `~` and no `@` outside a string literal: the typist markup, where
+    `~` marked a line end and `@` an indent (ruling 58 of 2026-10-23 had
+    already freed `@` inside literals);
+  - the builtin allow-list (`input`, `open`, `print`, `len`, `range`,
+    `sum`, `min`, `max`, `abs`, `enumerate`, `sorted`, `int`, `ord`, `chr`,
+    `bytes`, `bytearray`, `str`): a.py's annex set; every builtin of
+    Python 3.11 may now be called (`pow`, `divmod`, `zip`, ...);
+  - `q` and `k` reserved beside `d` at module level: the print of record's
+    loader names (the new a.py binds other letters, stage1/RESULTS.md
+    "The a.py").
 - **Python floor 3.11** (ruling 53, RECORD-2026-10-20.md:1451):
   `int.from_bytes` and `to_bytes` default to big-endian from 3.11, so b.py
   drops its `'big'` arguments and a.py dropped its one in the first
@@ -203,14 +297,18 @@ the promotion of the print v3 is the owner's ruling.
 
 ## Print-time constants
 
-a.py carries as literals the reader's byte count, its 4-glyph code, the loop
-bound of the data prompts and the two offsets of the slice it copies into
-b.py; b.py carries the decompressed length N2 of c.py and its CRC-32 B2.
-They are specific to one print and set by the encoder's fixed point
-(stage1/make_typed.py). The typed data lines change with every c.py,
-because b.py bakes c.py's N2 and B2; the R2 pages change with every b.py,
-because their payload decodes only against b.py's exact bytes (ruling 33,
-RECORD-2026-10-20.md:879).
+a.py carries as literals the reader's 4-glyph code, the loop bound of the
+data prompts and the one bound of the slice it copies into b.py (`[:E]`,
+a[0:367] in both cases in the build of 2026-12-01, a[0:367] / a[0:368] in
+the print of 2026-11-07); b.py carries S2, the length of its own text it writes
+in front of c.py. They are specific to one print and set by the encoder's
+fixed point (stage1/make_typed.py). b.py bakes nothing of c.py, so the
+typed data lines do not change with c.py; the R2 pages change with every
+b.py, because their payload decodes only against b.py's exact bytes
+(ruling 33, RECORD-2026-10-20.md:879). Until 2026-11-03 a.py also carried
+the reader's byte count and b.py the decompressed length N2 of c.py and
+its CRC-32 B2, so the typed data lines changed with every c.py; until the
+round of 2026-11-06 the slice had two offsets.
 
 ## Changes
 

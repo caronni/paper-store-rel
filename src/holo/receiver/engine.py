@@ -8,7 +8,7 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 
-from . import data, operator, sched_trace, snapshot
+from . import data, operator, sched_trace, snapshot, store_folds_steps
 from .data import DecodeRequest
 from .descriptor import (
     FactKey,
@@ -18,6 +18,7 @@ from .descriptor import (
 )
 from .format import close as format_close
 from .format.identity import FormatRow
+from .lib import sawtooth_file
 from .plugins import (
     calibrate,
     color_pooled,
@@ -147,6 +148,13 @@ class _Engine(_Store):
         self._wakes = 0
         self._stat_board = data.StatBoard()
         self._doors = operator.OperatorDoors()
+        # The operator's row switch and what it holds aside: `_off` is
+        # the set as APPLIED (the switch may already say otherwise),
+        # `_parked` the frontier entries of rows that are off.
+        self._switch = operator.PluginSwitch(
+            descriptor.name for descriptor in DESCRIPTORS)
+        self._off: frozenset[str] = frozenset()
+        self._parked: list[tuple[int, int, str, str, Subject]] = []
 
     def run(self) -> data.RunResult:
         self._start()
@@ -177,7 +185,6 @@ class _Engine(_Store):
             # `_touch`, `_ingest`, `_fill` -- check `_trace_on` instead.
             trace = self._trace
             while True:
-                trace.sample(self)
                 # THE ORDERLY STOP DRAINS (2026-10-03, S8).  A stop stops
                 # SCHEDULING, not merging: every job already in flight is
                 # running (inflight <= workers, so `cancel_futures` never
@@ -199,9 +206,19 @@ class _Engine(_Store):
                 if not draining:
                     trace.enter("fill")
                     try:
-                        self._fill(executor)
+                        self._schedule(executor)
                     finally:
                         trace.leave()
+                # The pane's gauge and the trace's timeline, once a turn
+                # AFTER THE FILL, draining too (2026-11-27, MAIN-THREAD
+                # 4.1): "in flight" counts the refill, so all workers busy
+                # and a lone long job show.  No event is appended.
+                trace.sample(self)
+                trace.enter("stat")
+                try:
+                    self._stat_board.value = self._engine_stat()
+                finally:
+                    trace.leave()
                 if not self._inflight:
                     break
                 trace.enter("wait")
@@ -221,11 +238,6 @@ class _Engine(_Store):
                     for future in sorted(done,
                                          key=lambda f: self._inflight[f][3]):
                         grew = self._merge(future) or grew
-                finally:
-                    trace.leave()
-                trace.enter("stat")
-                try:
-                    self._stat_board.value = self._engine_stat()
                 finally:
                     trace.leave()
                 # A verified close preempts everything and is NOT a scheduler row: it
@@ -251,6 +263,8 @@ class _Engine(_Store):
         return self._finish(verified)
 
     def _start(self) -> None:
+        files = tuple((path, sawtooth_file.read(path))
+                      for path in self._request.sawtooth)
         self._request.run_dir.mkdir(parents=True, exist_ok=True)
         if sched_trace.enabled_by_env():
             self._trace = sched_trace.arm(self._request.run_dir,
@@ -284,7 +298,8 @@ class _Engine(_Store):
                   file=sys.stderr, flush=True)
         if self._request.diag_port is not None:
             self._diag_server = operator._diag_serve(
-                self._request.diag_port, self._events, self._stat_board)
+                self._request.diag_port, self._events, self._stat_board,
+                self._switch)
         self._trace.enter("intake")
         try:
             captures, rasters, events = _intake_run(self._request, self.row)
@@ -309,8 +324,41 @@ class _Engine(_Store):
             self._events.append(event)
         for capture in sorted(captures, key=lambda c: c.capture_id):
             self._ingest(capture)
-        if self._request.resume is not None:
-            self._replay(snapshot.read(self._request.resume))
+        resumed = (None if self._request.resume is None
+                   else snapshot.read(self._request.resume))
+        self._fold_sawtooth(files, captures, resumed)
+        if resumed is not None:
+            self._replay(resumed)
+
+    def _fold_sawtooth(
+            self, files: tuple[tuple[Path, sawtooth_file.SawtoothFile], ...],
+            captures: tuple[data.Capture, ...],
+            resumed: tuple[object, ...] | None) -> None:
+        """Each `--sawtooth` file (read at the start, before the intake)
+        folded as its scan's `CaptureSteps`, after the captures and before
+        any snapshot: matched to a declared scan by sha256
+        (`sawtooth_file.matched`), held to it (`check_capture`) and to the
+        format's dots per cell, the k the mapping divides by, and to the
+        snapshot `resumed` (`store_folds_steps.resume_agrees`); each refusal
+        names the file.  Each folded file appends its `StepsMeasured`
+        (`sawtooth_file.to_event`), the event pane A draws the steps from."""
+        k = color_region.cell_dots_of(self.row)
+        for path, file, capture in sawtooth_file.matched(files, captures):
+            try:
+                sawtooth_file.check_capture(file, capture,
+                                            self._request.format_ref)
+                if file.declared.cell_dots != k:
+                    raise ValueError(f"declared.cell_dots: "
+                                     f"{file.declared.cell_dots} is not the "
+                                     f"format's {k}")
+            except ValueError as exc:
+                raise ValueError(f"sawtooth file {path}: {exc}") from None
+            fact = sawtooth_file.to_fact(file)
+            if resumed is not None:
+                store_folds_steps.resume_agrees(
+                    fact, path, capture, self._request.resume, resumed)
+            self._ingest(fact)
+            self._events.append(sawtooth_file.to_event(file, fact))
 
     def _replay(self, facts: tuple[object, ...]) -> None:
         """Fold a snapshot back in, and tell diag what came with it.
@@ -321,13 +369,17 @@ class _Engine(_Store):
         reads it.
         """
         counts: dict[str, int] = {}
+        pages: set[int] = set()
         for fact in facts:
             self._ingest(fact)
             name = type(fact).__name__
             counts[name] = counts.get(name, 0) + 1
+            if isinstance(fact, (data.Placement, data.Certificate)):
+                pages.add(int(fact.page))
         self._events.append(data.SnapshotReplayed(
             facts=tuple(sorted(counts.items())),
-            certified=len(self._certificates)))
+            certified=len(self._certificates),
+            pages=tuple(sorted(pages))))
 
     def _note_attempt(self, n_attempts: int) -> None:
         bucket = attempt_bucket(n_attempts)
@@ -421,9 +473,14 @@ class _Engine(_Store):
             self._seq += 1
             worker.seat_seq = self._seq
             worker.seat_cost = cost
-            heapq.heappush(
-                self._frontier,
-                (cost, self._seq, worker.plugin, stage, worker.subject))
+            entry = (cost, self._seq, worker.plugin, stage, worker.subject)
+            # THE OPERATOR'S SWITCH (operator.PluginSwitch): a row that
+            # is off takes its seat beside the frontier, not in it, and
+            # `_apply_switch` moves it over when the row is on again.
+            if worker.plugin in self._off:
+                self._parked.append(entry)
+            else:
+                heapq.heappush(self._frontier, entry)
             self._queued[worker.plugin] = self._queued.get(
                 worker.plugin, 0) + 1
             if on:
@@ -577,12 +634,14 @@ class _Engine(_Store):
         trace = self._trace
         trace.enter("fold")
         try:
-            changed, keys, kind = self._fold(fact)
+            # Charged to the fact's type as well (2026-11-27, inclusive).
+            changed, keys, kind = trace.folded(self._fold, fact)
         finally:
             trace.leave()
         # The evidence folds record what the loss did; the subscriber
         # count those records want lives HERE, so they are written out
-        # once the fold that produced them has returned.
+        # once the fold that produced them has returned -- in the
+        # tracer's own bucket (sched_trace_folds).
         trace.folds.flush(self._index)
         if changed:
             trace.enter("births")
@@ -596,6 +655,71 @@ class _Engine(_Store):
             finally:
                 trace.leave()
         return changed, kind
+
+    def _schedule(self, executor: ThreadPoolExecutor) -> None:
+        """`_fill` under the operator's switch (operator.PluginSwitch).
+
+        The standing set is applied first, at this consistent point --
+        a click lands at the next loop top, which is the next merge
+        while every worker is busy.  Then THE ALL-ON RULE: a fill that
+        left nothing in flight has emptied the frontier (it pops until
+        the frontier is empty or the workers are full), so LIVE parked
+        seats are the only work there is and the run would end with
+        them standing.  Every row flips on, the switch says so to the
+        pane, and the fill runs again on what was parked.  A job still
+        in flight keeps the operator's set, free workers or not: its
+        merge may seat rows that are on (the strict reading, 2026-11-21;
+        SCHEDULE.md).  The flip is a compare-and-swap on the revision
+        the engine applied: a click that landed while the fill ran is
+        newer than the set it was judged on, so it is applied first and
+        judged again, never overwritten.
+        """
+        while True:
+            rev, off = self._switch.snapshot()
+            if off != self._off:
+                self._apply_switch(off, operator.SWITCH_OPERATOR)
+            self._fill(executor)
+            if self._inflight or not self._parked_live():
+                return
+            if self._switch.all_on(rev):
+                self._apply_switch(frozenset(), operator.SWITCH_ALL_ON)
+                self._fill(executor)
+                return
+
+    def _parked_live(self) -> bool:
+        """Does any parked entry still hold its worker's seat?
+
+        Parked entries are lazily deleted like the frontier's: a
+        retirement or a re-price leaves the entry behind to be skipped
+        at the pop.  So the all-on rule asks this, not
+        `bool(self._parked)` -- an all-on on stale entries alone would
+        clear the operator's set and record a flip for no work at all.
+        """
+        for _cost, seq, plugin, _stage, subject in self._parked:
+            worker = self._bookmarks.get((plugin, subject))
+            if worker is not None and worker.seat_seq == seq:
+                return True
+        return False
+
+    def _apply_switch(self, off: frozenset[str], cause: str) -> None:
+        """Park every seat of a row that is off, re-seat every parked
+        seat of a row that is on, and record the change.
+
+        A parked entry is a frontier entry held aside, nothing more: the
+        worker keeps its `seat_seq`, so a wake at the same price stands
+        (`seat_stands`), a wake at a new price takes a new seat and the
+        parked one goes stale (skipped at the pop, as every superseded
+        entry is), and a retirement drops the seat as it always did.
+        `EngineStat.queued` counts parked seats: they are seats.
+        """
+        entries = self._frontier + self._parked
+        self._frontier = [entry for entry in entries
+                          if entry[2] not in off]
+        heapq.heapify(self._frontier)
+        self._parked = [entry for entry in entries if entry[2] in off]
+        self._off = off
+        self._events.append(data.PluginSwitched(
+            off=tuple(sorted(off)), cause=cause))
 
     def _fill(self, executor: ThreadPoolExecutor) -> None:
         on = self._trace_on
@@ -753,7 +877,8 @@ class _Engine(_Store):
                 plugin, subject, float(result.cpu_s), n_certificates,
                 n_poses, n_words, n_facts=len(result.facts),
                 n_facts_refused=n_refused,
-                reason=self._trace.result_reasons(result.facts))
+                reason=self._trace.result_reasons(result.facts),
+                input_digests=result.input_digests)
         worker.inflight = False
         if worker.pending:
             worker.pending = False

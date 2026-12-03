@@ -15,6 +15,15 @@ funnels look like, which rows fire for nothing or on an input they have
 already decoded, how the place ladder spends itself, and what the
 frontier and the inverted index cost.  Every number is a count or a
 measured second; nothing here interprets.
+
+It reads both summary schemas.  Schema 2 (2026-11-27, MAIN-THREAD 4.1)
+adds the `tracer` category (the instrument's own digests and fold
+records, out of every other figure), the busy figure without it, the
+engine thread's CPU, fold seconds by fact type and the store's named
+work (the done check's work: `done_hold`, `done_probe`, `done_judge`,
+`done_grid_next` since 2026-11-27, the `done_cells` and `done_grid`
+rebuilds before; RUN.md says why the two sets do not compare); a
+schema-1 summary prints those as not recorded.
 """
 from __future__ import annotations
 
@@ -26,6 +35,21 @@ from pathlib import Path
 from typing import Any
 
 SECTION = "\n\n"
+
+#: What a schema-1 summary prints where schema 2 has a figure.
+_NOT_RECORDED = "not recorded (schema 1)"
+#: A schema-2 CPU figure read off the engine thread (ThreadCpu answers
+#: None there; every dump of a decode runs on the engine thread).
+_NOT_READ = "not read (off the engine thread)"
+
+
+def _schema2(summary: dict[str, Any], key: str) -> Any:
+    """A schema-2 figure, or the reason it is not there: a schema-1
+    summary did not record it, a None in a schema-2 one was not read."""
+    if int(summary.get("schema", 1)) < 2:
+        return _NOT_RECORDED
+    value = summary.get(key)
+    return _NOT_READ if value is None else value
 
 
 def _load_summary(out: Path) -> dict[str, Any]:
@@ -80,6 +104,8 @@ def _headline(summary: dict[str, Any]) -> str:
     main = summary["main_thread_s"]
     busy = float(summary["main_thread_busy_s"])
     heap = summary["heap"]
+    untraced = _schema2(summary, "main_thread_busy_without_tracer_s")
+    engine_cpu = _schema2(summary, "engine_thread_cpu_s")
     # The intake (raster decode of the TIFFs) precedes every worker, so
     # utilisation and the busy share are over the wall AFTER it.
     intake = float(main.get("intake", 0.0))
@@ -97,6 +123,18 @@ def _headline(summary: dict[str, Any]) -> str:
             ("main thread busy_s", f"{busy:.1f}"),
             ("main thread busy share of post-intake wall",
              _pct(busy, wall_work)),
+            ("main thread busy_s without the tracer's own",
+             untraced if isinstance(untraced, str)
+             else f"{float(untraced):.1f}"),
+            # From arming, so the intake's CPU is in it: its share is of
+            # the WHOLE traced wall, not of the post-intake wall above.
+            ("engine thread cpu_s (thread_time since arming, intake "
+             "included)",
+             engine_cpu if isinstance(engine_cpu, str)
+             else f"{float(engine_cpu):.1f}"),
+            ("engine thread cpu share of the whole traced wall",
+             engine_cpu if isinstance(engine_cpu, str)
+             else _pct(float(engine_cpu), wall)),
             ("main thread blocked in wait_s",
              f"{float(main.get('wait', 0.0)):.1f}"),
             ("fires", summary["fires"]),
@@ -133,7 +171,9 @@ def _main_thread(summary: dict[str, Any]) -> str:
                  _pct(sum(main.values()), wall)))
     return ("## Main thread, exclusive categories\n\n"
             "Nested regions charge their own bucket, so these sum to the "
-            "traced wall.\n\n"
+            "traced wall.  `tracer` (schema 2) is the instrument's own "
+            "work: the input digests, the fold records, the timeline rows "
+            "and the dumps.\n\n"
             + _table(("category", "seconds", "share of wall"), rows))
 
 
@@ -148,9 +188,34 @@ def _callbacks(summary: dict[str, Any]) -> str:
     rows.sort(key=lambda row: -float(row[3]))
     return ("## Descriptor callbacks on the main thread (INCLUSIVE)\n\n"
             "These overlap the exclusive categories above on purpose: a "
-            "`stage` call inside `_push_worker` is both.\n\n"
+            "`stage` call inside `_push_worker` is both.  `seconds` is "
+            "wall time; since schema 2 without the tracer's own work (a "
+            "`prepare`'s input digest).\n\n"
             + _table(("plugin", "callback", "calls", "seconds", "us/call"),
                      rows))
+
+
+def _inclusive(summary: dict[str, Any]) -> str:
+    """Schema 2's two inclusive tables: fold seconds by fact type, and
+    the work the store charges by name."""
+    out = []
+    for key, title, what in (
+            ("folds_by_type", "Folds by fact type (INCLUSIVE)", "fact type"),
+            ("work", "Named store work (INCLUSIVE)", "work")):
+        table = _schema2(summary, key)
+        if isinstance(table, str):
+            out.append(f"## {title}\n\n_({table})_")
+            continue
+        rows = [(name, int(cell["calls"]), f"{float(cell['wall_s']):.3f}",
+                 f"{1e6 * float(cell['wall_s']) / int(cell['calls']):.1f}"
+                 if int(cell["calls"]) else "-")
+                for name, cell in table.items()]
+        rows.sort(key=lambda row: -float(row[2]))
+        out.append(f"## {title}\n\n"
+                   "Wall seconds without the tracer's own work; nested work "
+                   "is in its parent's figure too.\n\n"
+                   + _table((what, "calls", "seconds", "us/call"), rows))
+    return SECTION.join(out)
 
 
 def _fires_by_plugin(summary: dict[str, Any]) -> str:
@@ -501,24 +566,33 @@ def _timeline(rows: list[dict[str, Any]]) -> str:
         row = buckets[bucket]
         wall = float(row["wall_s"])
         busy = float(row["main_thread_busy_s"])
+        # schema 2: the engine thread's CPU (None on a schema-1 row)
+        cpu = row.get("engine_thread_cpu_s")
         if previous is None:
             wakes_rate = row["wakes"] / wall if wall else 0.0
             busy_share = _pct(busy, wall)
+            cpu_share = "-" if cpu is None else _pct(float(cpu), wall)
         else:
             span = wall - float(previous["wall_s"])
             wakes_rate = ((row["wakes"] - previous["wakes"]) / span
                           if span else 0.0)
             busy_share = _pct(
                 busy - float(previous["main_thread_busy_s"]), span)
+            before = previous.get("engine_thread_cpu_s")
+            cpu_share = ("-" if cpu is None or before is None
+                         else _pct(float(cpu) - float(before), span))
         table.append((f"{5 * (bucket + 1)}%", f"{wall:.0f}",
                       row["inflight"], row["frontier_len"],
                       row["certificates"], row["fires"],
-                      f"{wakes_rate:.0f}", busy_share, row["rss_mb"]))
+                      f"{wakes_rate:.0f}", busy_share, cpu_share,
+                      row["rss_mb"]))
         previous = row
     return ("## Timeline by 5% of wall\n\n"
+            "Since schema 2 a sample is taken after the loop's fill, so "
+            "`inflight` counts the refill.\n\n"
             + _table(("at", "wall_s", "inflight", "frontier", "certs",
                       "fires", "wakes/s", "main-thread busy %",
-                      "peak rss_mb"),
+                      "engine-thread cpu %", "peak rss_mb"),
                      table))
 
 
@@ -537,6 +611,7 @@ def reduce_dir(run_dir: Path, top: int = 20) -> str:
         _headline(summary),
         _main_thread(summary),
         _callbacks(summary),
+        _inclusive(summary),
         _fires_by_plugin(summary),
         _fire_cadence(fires, top),
         _shared_inputs(fires, top),

@@ -1,5 +1,8 @@
 import sys, time
-sys.path.insert(0, "scratch/rung-ladder-20260930/search")
+from pathlib import Path
+_ROOT: Path = Path(__file__).resolve().parents[4]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+sys.path.insert(0, str(MAIN / "scratch/rung-ladder-20260930/search"))
 import common
 from dataclasses import replace
 for k, hd, hf, pl in [(3520, 6, 0.3, "balanced"), (3520, 6, 0.3, "uniform"), (3520, 4, 0.3, "balanced"), (3200, 8, 0.3, "balanced"),

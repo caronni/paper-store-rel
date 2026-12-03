@@ -9,7 +9,8 @@ import pytest
 
 from holo.receiver.format import identity
 from holo.receiver.tests import (_h3_fixture_geometry, _h3_sims,
-                                _h3_sims_cmy, _h3_sims_p_axis, _h3_support)
+                                _h3_sims_cmy, _h3_sims_p_axis, _h3_sims_steps,
+                                _h3_steps_support, _h3_support)
 from holo.receiver.tests._h3_fixture_build import (
     _WORK_LOCK,
     DecodeRecord,
@@ -218,17 +219,11 @@ def decode_k_local_patch_off_w1(sim_k_local_patch: _h3_sims.SimCapture,
                         drop_rows=("tiles.local",))
 
 
-@pytest.fixture(scope="session")
-def decode_k_local_patch_w8(sim_k_local_patch: _h3_sims.SimCapture,
-                            decode_root: Path) -> DecodeRecord:
-    # keeps its engine (so it is never cached): the finished live store
-    # is what the contradiction alarms and the replay-transience proof
-    # read, and at eight workers it is 4 s where the one-worker pair --
-    # which carries the on/off existence proof -- is 36 s per arm
-    return _decode_once("k-local-patch-w8", sim_k_local_patch, decode_root,
-                        workers=8,
-                        extra_argv=("--complete", "--max-pages", "1"),
-                        keep_engine=True)
+# `decode_k_local_patch_w8`, the eight-worker decode that keeps its engine,
+# moved 2026-11-24 into test_h3_local_patch_store.py, its one reader module
+# (the whole-lane review, R7 row 1).
+
+
 @pytest.fixture(scope="session")
 def sim_k_degraded(sim_k: _h3_sims.SimCapture,
                    sim_root: Path) -> _h3_sims.SimCapture:
@@ -307,6 +302,16 @@ def decode_k_w1(sim_k: _h3_sims.SimCapture,
 def decode_k_w8(sim_k: _h3_sims.SimCapture,
                 decode_root: Path) -> DecodeRecord:
     return _decode_once("k-w8", sim_k, decode_root, workers=8)
+
+
+@pytest.fixture(scope="session")
+def sim_k_steps_reg31(sim_root: Path) -> _h3_sims.SimCapture:
+    """steps-k-reg31 (`_h3_sims_steps`): the K sim's page with one dot of
+    every 31st cell dropped on both page axes, from the stepped K group in
+    the render cache; its empty schedule renders `sim_k` bit for bit."""
+    _sim_gate("the stepped K page")
+    outdir = _h3_steps_support.steps_group("k", sim_root)
+    return _h3_sims_steps.capture_steps(outdir, "steps-k-reg31")
 
 
 @pytest.fixture(scope="session")
@@ -454,22 +459,28 @@ def decode_cmy_faint_w8(sim_cmy_faint: _h3_sims.SimCapture,
                         extra_argv=("--complete", "--max-pages", "1"))
 
 
+# The c2 emit and its five 2400-dpi renders, materialised (and verified)
+# once a session for both c2 sims below (2026-11-24, whole-lane review R1
+# row 14: each sim used to materialise them on its own).  Being their
+# parameter, this gate is the one a skipped c2 test reports.
 @pytest.fixture(scope="session")
-def sim_cmy_c2(sim_root: Path) -> _h3_sims.SimCapture:
+def cmy_c2_dir(sim_root: Path) -> Path:
+    _sim_gate("the c2 cmy sim captures at 2400 dpi")
+    with _WORK_LOCK:
+        return _materialise("cmy-c2", _h3_sims_cmy.make_cmy_c2,
+                            _h3_sims_cmy.EXPECTED_CMY_C2, sim_root)
+
+
+@pytest.fixture(scope="session")
+def sim_cmy_c2(cmy_c2_dir: Path) -> _h3_sims.SimCapture:
     _sim_gate("the c2 cmy sim capture at 2400 dpi")
-    with _WORK_LOCK:
-        outdir = _materialise("cmy-c2", _h3_sims_cmy.make_cmy_c2,
-                              _h3_sims_cmy.EXPECTED_CMY_C2, sim_root)
-    return _h3_sims_cmy.capture_cmy_c2(outdir)
+    return _h3_sims_cmy.capture_cmy_c2(cmy_c2_dir)
 
 
 @pytest.fixture(scope="session")
-def sim_cmy_c2_dead(sim_root: Path) -> Callable[[str], _h3_sims.SimCapture]:
+def sim_cmy_c2_dead(cmy_c2_dir: Path) -> Callable[[str], _h3_sims.SimCapture]:
     _sim_gate("the dead-plane c2 cmy sim captures")
-    with _WORK_LOCK:
-        outdir = _materialise("cmy-c2", _h3_sims_cmy.make_cmy_c2,
-                              _h3_sims_cmy.EXPECTED_CMY_C2, sim_root)
-    return lambda toner: _h3_sims_cmy.capture_cmy_c2_dead(outdir, toner)
+    return lambda toner: _h3_sims_cmy.capture_cmy_c2_dead(cmy_c2_dir, toner)
 
 
 # The c2 page (CMY-RECEIVER-PLAN A9) and G8's dead-toner twins, each
@@ -657,11 +668,13 @@ def decode_k_pages_0_2(sim_k_pages_0_2, decode_root: Path) -> DecodeRecord:
     # this one 6.9 s for the same certificates and the same three pins,
     # none of which is order-dependent.  `--complete` stays: the
     # exhaustive harvest is what makes page 2 open structurally rather
-    # than because the close happened to need it.
+    # than because the close happened to need it.  No kept engine since
+    # 2026-11-24 (whole-lane review R2 B4-4): the page-domain test reads
+    # the record's `live_pages` and `scramble_pages`, so the decode is
+    # cached like any other.
     return _decode_group("k-pages-0-2", sim_k_pages_0_2, decode_root,
                          workers=8,
-                         extra_argv=("--complete", *_h3_sims.PAGE_DOMAIN_BOUND),
-                         keep_engine=True)
+                         extra_argv=("--complete", *_h3_sims.PAGE_DOMAIN_BOUND))
 
 
 # `decode_color_w1_fields` retired 2026-09-20 with the field-yield

@@ -20,9 +20,15 @@ What it answers (the five static-analysis lenses' wishlists, 2026-09-17):
   today `_stale_skips` merges the seat-sequence skip and the version
   floor and the other eight causes are invisible;
 * main-thread wall clock by EXCLUSIVE category (fold / births / touch /
-  push / fill / merge / close / wait / stat / other) plus per-plugin,
-  per-callback INCLUSIVE time and call counts for stage, cost,
-  eligible, retire, prepare, reads and subjects_of;
+  push / fill / merge / close / wait / stat / operator / intake /
+  snapshot / tracer / other) plus per-plugin, per-callback INCLUSIVE
+  time and call counts for stage, cost, eligible, retire, prepare, reads
+  and subjects_of;
+* since 2026-11-27 (MAIN-THREAD 4.1, schema 2): the tracer's own work in
+  a bucket of its own and out of every other figure, fold seconds by
+  fact type, a work meter the store charges by name (the done check's
+  work since 2026-11-27, the done map's rebuilds before), and the
+  engine thread's CPU beside its wall (`sched_trace_clock`);
 * per fire: wall duration beside `cpu_s` (which is `thread_time` and
   hides every stall), the wakes and wake kinds since that worker's last
   fire, and whether the decode input repeats one already fired;
@@ -30,9 +36,12 @@ What it answers (the five static-analysis lenses' wishlists, 2026-09-17):
   "36 WindowScheduled for one window" stop being end-state numbers.
 
 THREADING: every hook site runs on the engine's own thread (the merge
-thread).  `prepare` — where the digests are taken — is called from
-`_fill` on that thread; job closures run on workers and touch nothing
-here.  `TRACE` is a module global because the plugin-side digest hooks
+thread).  `prepare` — where the digests are taken, but for the tile rows'
+— is called from `_fill` on that thread; job closures run on workers and
+touch nothing here.  The tile rows build their cut in the job and digest
+it there with the pure `digest_of` (2026-11-27); the digests come back on
+the `JobResult` and reach this object at the merge (`fire_done`).
+`TRACE` is a module global because the plugin-side digest hooks
 must reach it without a store accessor; one run at a time is the
 contract (the test harness serialises decodes under its work lock).
 """
@@ -47,16 +56,28 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .sched_trace_clock import (
+    CATEGORIES,
+    TRACER,
+    Clock,
+    Inclusive,
+    ThreadCpu,
+    busy_s,
+)
+from .sched_trace_census import census, top_subjects
 from .sched_trace_folds import FoldRecorder, NullFolds
 
 __all__ = ["TRACE", "NullTrace", "SchedTrace", "arm", "disarm",
-           "enabled_by_env"]
+           "enabled_by_env", "CATEGORIES", "TRACER"]
 
 ENV_ENABLE = "HOLO3_SCHED_TRACE"
 ENV_EVERY_S = "HOLO3_SCHED_TRACE_EVERY_S"
 DEFAULT_EVERY_S = 300.0
 DIR_NAME = "sched-trace"
-SCHEMA = 1
+#: 2 since 2026-11-27 (MAIN-THREAD 4.1): the `tracer` category, the busy
+#: figure without it, the engine thread's CPU, fold seconds by fact type
+#: and the named work meter.  measure/sched_trace/report.py reads both.
+SCHEMA = 2
 
 TIMELINE_EVERY_S = 2.0
 
@@ -76,13 +97,6 @@ POP_CAUSES: tuple[str, ...] = (
 CALLBACKS: tuple[str, ...] = (
     "stage", "cost", "eligible", "retire", "prepare", "reads",
     "subjects_of")
-
-#: EXCLUSIVE main-thread categories: a nested region charges its own
-#: bucket and its parent pays only the time outside it, so the totals
-#: sum to the traced wall.
-CATEGORIES: tuple[str, ...] = (
-    "fold", "births", "touch", "push", "fill", "merge", "close", "wait",
-    "stat", "operator", "intake", "snapshot", "other")
 
 
 def enabled_by_env(environ: dict[str, str] | None = None) -> bool:
@@ -184,35 +198,6 @@ class _Open:
     reason: str | None
 
 
-class _Clock:
-    """Exclusive main-thread accounting over a category stack."""
-
-    __slots__ = ("totals", "_stack", "_mark")
-
-    def __init__(self) -> None:
-        self.totals: dict[str, int] = {name: 0 for name in CATEGORIES}
-        self._stack: list[str] = ["other"]
-        self._mark = time.perf_counter_ns()
-
-    def enter(self, category: str) -> None:
-        now = time.perf_counter_ns()
-        self.totals[self._stack[-1]] += now - self._mark
-        self._mark = now
-        self._stack.append(category)
-
-    def leave(self) -> None:
-        now = time.perf_counter_ns()
-        self.totals[self._stack[-1]] += now - self._mark
-        self._mark = now
-        if len(self._stack) > 1:
-            self._stack.pop()
-
-    def settle(self) -> None:
-        now = time.perf_counter_ns()
-        self.totals[self._stack[-1]] += now - self._mark
-        self._mark = now
-
-
 def _runtime() -> dict[str, Any]:
     """The interpreter this run is on.
 
@@ -278,6 +263,15 @@ class NullTrace:
     def due(self) -> bool:
         return False
 
+    #: The work meter's null form.  The store's hooks sit behind
+    #: `TRACE.enabled` and never reach these; they exist so that the
+    #: null object answers every door the armed one has.
+    def work_begin(self) -> tuple[int, int]:
+        return (0, 0)
+
+    def charge(self, name: str, mark: tuple[int, int]) -> None:
+        return None
+
     def note_input(self, kind: str, parts: tuple[Any, ...],
                    bare_parts: tuple[Any, ...] | None = None) -> None:
         return None
@@ -288,7 +282,7 @@ class NullTrace:
     def result_reasons(self, facts: tuple[Any, ...]) -> str | None:
         return None
 
-    def dump(self, engine: object) -> None:
+    def dump(self, engine: object, final: bool = False) -> None:
         return None
 
     def finish(self, engine: object) -> None:
@@ -306,7 +300,14 @@ class SchedTrace:
         self.every_s = float(every_s)
         self.workers = int(workers)
         self.started_wall_s = time.monotonic()
-        self.clock = _Clock()
+        self.clock = Clock()
+        #: The engine thread's CPU, from here: `arm` runs in `_start`, on
+        #: the engine thread (sched_trace_clock.ThreadCpu).
+        self.engine_cpu = ThreadCpu()
+        #: Fold seconds by fact type and the store's named work, both
+        #: INCLUSIVE and both without the tracer's own work.
+        self._fold_types = Inclusive()
+        self._work = Inclusive()
         self._books: dict[tuple[str, Any], _Book] = {}
         self._open: dict[tuple[str, Any], _Open] = {}
         self._fan_out: dict[tuple[str, str], int] = {}
@@ -335,6 +336,8 @@ class SchedTrace:
         self._pending_bare: str | None = None
         self._pending_reason: str | None = None
         self._next_timeline_s = 0.0
+        #: A dump mid-run owes the timeline a row (`_dump`).
+        self._sample_owed = False
         self._next_dump_s = self.every_s
         self._dumps = 0
         self._notes: list[str] = []
@@ -346,7 +349,7 @@ class SchedTrace:
             "a", encoding="utf-8")
         #: The fold-time loss record (sched_trace_folds): written by
         #: `store_folds` behind the same single `TRACE.enabled` guard.
-        self.folds = FoldRecorder(self.out_dir)
+        self.folds = FoldRecorder(self.out_dir, clock=self.clock)
 
     # ------------------------------------------------------------ clock
 
@@ -367,21 +370,53 @@ class SchedTrace:
         INCLUSIVE: this overlaps the exclusive category totals on
         purpose — a `stage` call inside `_push_worker` is both push time
         and stage time, and the two tables answer different questions.
+        The tracer's own work inside the call (a `prepare`'s input
+        digest) is not charged to it (2026-11-27, `Clock.since`).
         """
-        started = time.perf_counter_ns()
+        mark = self.clock.mark()
         try:
             return fn(*args)
         finally:
             # The clock is read FIRST in the epilogue, so the ledger's
             # own bookkeeping (~80 ns) is not charged to the callback
             # (review 2026-09-17, B-1).
-            elapsed = float(time.perf_counter_ns() - started)
+            elapsed = float(self.clock.since(mark))
             row = self._callbacks.get((plugin, kind))
             if row is None:
                 self._callbacks[(plugin, kind)] = [1.0, elapsed]
             else:
                 row[0] += 1.0
                 row[1] += elapsed
+
+    def folded(self, fold: Any, fact: object) -> Any:
+        """`fold(fact)`, its seconds charged to the fact's type.
+
+        INCLUSIVE, as the callback table is: a fold that drives nested
+        folds carries them in its own figure.  Without the tracer's own
+        work (the fold recorder), which sits in its own bucket.
+        """
+        mark = self.clock.mark()
+        try:
+            return fold(fact)
+        finally:
+            self._fold_types.add(type(fact).__name__, self.clock.since(mark))
+
+    # -------------------------------------------------------- work meter
+
+    def work_begin(self) -> tuple[int, int]:
+        """The store's work meter, opened: `charge(name, mark)` closes
+        it.  Calls and seconds by name, INCLUSIVE, without the tracer's
+        own work; the store charges the done check's work (behind
+        `TRACE.enabled`, since 2026-11-27): `done_hold` (an asking
+        window's kept answer checked, whether it holds or not),
+        `done_probe` (a placed window's probe made, not served kept),
+        `done_judge` (an asking window judged, not served its kept
+        answer; its probes included) and `done_grid_next` (the
+        certificate fold making a page's next grid of done tiles)."""
+        return self.clock.mark()
+
+    def charge(self, name: str, mark: tuple[int, int]) -> None:
+        self._work.add(name, self.clock.since(mark))
 
     # ------------------------------------------------------- bookmarks
 
@@ -481,14 +516,23 @@ class SchedTrace:
         The digest is attributed to the prepare the engine is inside
         (`clear_input` / `take_input`).  Recording only: the job the
         prepare returns is submitted whatever either digest says.
+
+        The digest runs in the clock's `tracer` bucket (2026-11-27), so
+        it leaves the `prepare` figures and the fill seconds it used to
+        sit in; `digest.cpu_s` is that bucket's share taken here.
         """
-        started = time.perf_counter_ns()
-        self._pending_digest = (kind, digest_of(kind, parts))
-        if bare_parts is not None:
-            self._pending_bare = digest_of("bare", bare_parts)
-        self._digest_calls += 1
-        self._digest_kinds[kind] = self._digest_kinds.get(kind, 0) + 1
-        self._digest_ns += time.perf_counter_ns() - started
+        clock = self.clock
+        before_ns = clock.totals[TRACER]
+        clock.enter(TRACER)
+        try:
+            self._pending_digest = (kind, digest_of(kind, parts))
+            if bare_parts is not None:
+                self._pending_bare = digest_of("bare", bare_parts)
+            self._digest_calls += 1
+            self._digest_kinds[kind] = self._digest_kinds.get(kind, 0) + 1
+        finally:
+            clock.leave()
+        self._digest_ns += clock.totals[TRACER] - before_ns
 
     def note_reason(self, reason: str) -> None:
         self._pending_reason = reason
@@ -555,11 +599,32 @@ class SchedTrace:
     def fire_done(self, plugin: str, subject: Any, cpu_s: float,
                   n_certificates: int, n_poses: int, n_words: int,
                   n_facts: int = 0, n_facts_refused: int = 0,
-                  reason: str | None = None) -> None:
+                  reason: str | None = None,
+                  input_digests: tuple[str, str, str] | None = None,
+                  ) -> None:
         open_fire = self._open.pop((plugin, subject), None)
         if open_fire is None:
             return
         book = self._book(plugin, subject)
+        # A tile row's cut is built in its job, and so are its digests
+        # (`JobResult.input_digests`, MAIN-THREAD-2026-11-27 4.4): the
+        # repeat test `fire` makes for a digest noted at prepare is made
+        # here for those.  One job is in flight per bookmark, so this
+        # book's fires merge in the order they fired and the answer is
+        # the one `fire` would have given.  They count in `digest.calls`
+        # and `by_kind`, at the merge, so a fire abandoned at a stop is
+        # not counted; their hashing ran in the job, after its meter was
+        # read, and is in no figure: not in `digest.cpu_s`, not in the
+        # job's `cpu_s`, not in any engine-thread one.
+        if input_digests is not None:
+            kind, digest, bare = input_digests
+            open_fire.digest_kind = kind
+            open_fire.digest = digest
+            open_fire.bare = bare
+            open_fire.redundant_input = digest in book.digests
+            book.digests.add(digest)
+            self._digest_calls += 1
+            self._digest_kinds[kind] = self._digest_kinds.get(kind, 0) + 1
         ended_s = self.wall_s()
         book.fires += 1
         book.cpu_s += float(cpu_s)
@@ -632,10 +697,22 @@ class SchedTrace:
     # --------------------------------------------------------- timeline
 
     def sample(self, engine: object, force: bool = False) -> None:
+        """A timeline row, at most every TIMELINE_EVERY_S, or now when
+        forced or owed by a dump; the engine calls it after the fill.
+        The row is the tracer's own work and is charged there."""
         wall_s = self.wall_s()
-        if not force and wall_s < self._next_timeline_s:
+        if not (force or self._sample_owed) and \
+                wall_s < self._next_timeline_s:
             return
+        self._sample_owed = False
         self._next_timeline_s = wall_s + TIMELINE_EVERY_S
+        self.clock.enter(TRACER)
+        try:
+            self._sample_row(engine, wall_s)
+        finally:
+            self.clock.leave()
+
+    def _sample_row(self, engine: object, wall_s: float) -> None:
         frontier = len(getattr(engine, "_frontier", ()))
         if frontier > self._max_frontier:
             self._max_frontier = frontier
@@ -644,8 +721,8 @@ class SchedTrace:
                   for name, value in self.clock.totals.items()}
         # Busy = time the loop spent starving its workers: neither the
         # idle wait nor the intake, which runs before any worker exists.
-        busy = sum(value for name, value in totals.items()
-                   if name not in ("wait", "intake"))
+        busy = busy_s(totals)
+        cpu_engine_s = self.engine_cpu.read_s()
         self._timeline_fh.write(json.dumps({
             "wall_s": round(wall_s, 3),
             "inflight": len(getattr(engine, "_inflight", ())),
@@ -660,6 +737,10 @@ class SchedTrace:
             "bookmarks": len(self._books),
             "main_thread_s": totals,
             "main_thread_busy_s": round(busy, 6),
+            "main_thread_busy_without_tracer_s": round(
+                busy_s(totals, tracer=False), 6),
+            "engine_thread_cpu_s": (None if cpu_engine_s is None
+                                    else round(cpu_engine_s, 6)),
             "rss_mb": round(_rss_mb(), 1)}) + "\n")
 
     # ------------------------------------------------------------ dumps
@@ -692,93 +773,13 @@ class SchedTrace:
                 "keys_total": len(index), "subscriptions_total": total,
                 "by_key_kind": out}
 
-    def _top_subjects(self, limit: int = 20) -> dict[str, Any]:
-        by_plugin: dict[str, list[_Book]] = {}
-        for book in self._books.values():
-            by_plugin.setdefault(book.plugin, []).append(book)
-        out: dict[str, Any] = {}
-        for plugin, books in sorted(by_plugin.items()):
-            ranked = sorted(books, key=lambda b: (-b.fires, -b.wakes,
-                                                  b.subject))[:limit]
-            out[plugin] = [{
-                "subject": book.subject, "fires": book.fires,
-                "wakes": book.wakes, "cpu_s": round(book.cpu_s, 3),
-                "zero_yield_fires": book.zero_yield_fires,
-                "redundant_fires": book.redundant_fires,
-                "certificates": book.certificates,
-                "last_cert_fire": book.last_cert_fire,
-                "pushes": dict(sorted(book.pushes.items())),
-                "pops": dict(sorted(book.pops.items())),
-                "retire_cause": book.retire_cause,
-            } for book in ranked]
-        return out
-
-    def _census(self) -> dict[str, Any]:
-        out: dict[str, Any] = {}
-        for book in self._books.values():
-            row = out.setdefault(book.plugin, {
-                "bookmarks": 0, "fired": 0, "never_fired": 0,
-                "retired": 0, "births": 0, "rebirths": 0,
-                "wakes": 0, "fires": 0, "cpu_s": 0.0,
-                "zero_yield_fires": 0, "zero_yield_cpu_s": 0.0,
-                "redundant_fires": 0, "redundant_cpu_s": 0.0,
-                "max_seats_one_bookmark": 0,
-                "fires_hist": {}, "wakes_per_fire_hist": {},
-                "seat_to_first_fire_s": {"n": 0, "sum": 0.0, "max": 0.0}})
-            row["bookmarks"] += 1
-            row["births"] += book.births
-            row["rebirths"] += book.rebirths
-            row["wakes"] += book.wakes
-            row["fires"] += book.fires
-            row["cpu_s"] += book.cpu_s
-            row["zero_yield_fires"] += book.zero_yield_fires
-            row["zero_yield_cpu_s"] += book.zero_yield_cpu_s
-            row["redundant_fires"] += book.redundant_fires
-            row["redundant_cpu_s"] += book.redundant_cpu_s
-            row["max_seats_one_bookmark"] = max(
-                row["max_seats_one_bookmark"], book.max_seats)
-            if book.fires:
-                row["fired"] += 1
-            else:
-                row["never_fired"] += 1
-            if book.retire_cause is not None:
-                row["retired"] += 1
-            label = str(book.fires) if book.fires <= 10 else ">10"
-            row["fires_hist"][label] = row["fires_hist"].get(label, 0) + 1
-            if book.fires:
-                per = book.wakes // book.fires
-                bucket = ("0" if per == 0 else "1" if per == 1
-                          else "2-9" if per < 10 else "10-99" if per < 100
-                          else "100-999" if per < 1000 else ">=1000")
-                row["wakes_per_fire_hist"][bucket] = \
-                    row["wakes_per_fire_hist"].get(bucket, 0) + 1
-            if (book.first_seat_wall_s is not None
-                    and book.first_fire_wall_s is not None):
-                delay = book.first_fire_wall_s - book.first_seat_wall_s
-                stat = row["seat_to_first_fire_s"]
-                stat["n"] += 1
-                stat["sum"] += delay
-                stat["max"] = max(stat["max"], delay)
-        for row in out.values():
-            row["cpu_s"] = round(row["cpu_s"], 3)
-            row["zero_yield_cpu_s"] = round(row["zero_yield_cpu_s"], 3)
-            row["redundant_cpu_s"] = round(row["redundant_cpu_s"], 3)
-            stat = row["seat_to_first_fire_s"]
-            stat["mean"] = round(stat["sum"] / stat["n"], 4) if stat["n"] \
-                else 0.0
-            stat["sum"] = round(stat["sum"], 3)
-            stat["max"] = round(stat["max"], 4)
-            row["fires_hist"] = dict(sorted(row["fires_hist"].items()))
-            row["wakes_per_fire_hist"] = dict(
-                sorted(row["wakes_per_fire_hist"].items()))
-        return dict(sorted(out.items()))
-
     def summary(self, engine: object) -> dict[str, Any]:
         self.clock.settle()
         totals = {name: round(value / 1e9, 6)
                   for name, value in self.clock.totals.items()}
         wall_s = self.wall_s()
         cpu_s = sum(self._fire_cpu_s.values())
+        cpu_engine_s = self.engine_cpu.read_s()
         subscribers = self._subscribers(engine)
         return {
             "schema": SCHEMA,
@@ -786,8 +787,10 @@ class SchedTrace:
                 "measurement only: no scheduling decision reads this file",
                 "callback seconds are INCLUSIVE and overlap the exclusive "
                 "main_thread_s categories",
-                "input digests: tiles.scan/union/retry digest the ASSEMBLED "
-                "CUT; tiles.local digests its donor set; tiles.swim "
+                "input digests: tiles.scan/union/retry/cond digest the "
+                "ASSEMBLED CUT, in the job since 2026-11-27 (counted in "
+                "digest.calls at the merge, timed in no figure); "
+                "tiles.local digests its donor set; tiles.swim "
                 "records swim_inputs (covering windows and poses, field "
                 "revision, certified neighbourhood labels; since 50a7395e); "
                 "refine/refine.color "
@@ -796,6 +799,17 @@ class SchedTrace:
                 "certificate count) proxy; every other row records null and "
                 "its redundancy must be inferred offline from "
                 "wakes_since_last_fire and version_at_fire",
+                "schema 2 (2026-11-27): the tracer's own work (the input "
+                "digests, the fold records, the timeline rows and the "
+                "dumps) is the `tracer` category and is in no callback, "
+                "fold or work figure; what a caller builds to hand the "
+                "tracer (a prepare's digest parts, a fold record's "
+                "arguments) and the per-wake and per-push bookkeeping stay "
+                "where they run; main_thread_busy_without_tracer_s leaves "
+                "the `tracer` category out; "
+                "folds_by_type and work are INCLUSIVE wall seconds; "
+                "engine_thread_cpu_s is thread_time of the engine thread "
+                "since arming",
                 *self._notes],
             "runtime": _runtime(),
             "wall_s": round(wall_s, 3),
@@ -809,9 +823,13 @@ class SchedTrace:
             "bookmarks": len(self._books),
             "dumps": self._dumps,
             "main_thread_s": totals,
-            "main_thread_busy_s": round(
-                sum(v for k, v in totals.items()
-                    if k not in ("wait", "intake")), 6),
+            "main_thread_busy_s": round(busy_s(totals), 6),
+            "main_thread_busy_without_tracer_s": round(
+                busy_s(totals, tracer=False), 6),
+            "engine_thread_cpu_s": (None if cpu_engine_s is None
+                                    else round(cpu_engine_s, 6)),
+            "folds_by_type": self._fold_types.summary(),
+            "work": self._work.summary(),
             "digest": {
                 "calls": self._digest_calls,
                 "cpu_s": round(self._digest_ns / 1e9, 6),
@@ -853,37 +871,47 @@ class SchedTrace:
                                       in self._callbacks})},
             "fan_out": _fan_out_table(self._fan_out),
             "retire_causes": dict(sorted(self._retire_causes.items())),
-            "census": self._census(),
+            "census": census(self._books.values()),
             "subscribers": subscribers,
-            "top_subjects": self._top_subjects(),
+            "top_subjects": top_subjects(self._books.values()),
             "folds": self.folds.summary(),
         }
 
-    def dump(self, engine: object) -> None:
+    def dump(self, engine: object, final: bool = False) -> None:
         """Never raises: a failed dump is one lost interval, never a lost
         run — the measurement may not cost the sheet it measures (review
         2026-09-17, blocking-1)."""
         try:
-            self._dump(engine)
+            self._dump(engine, final)
         except Exception as exc:
             print(f"sched-trace: dump failed ({exc!r})", file=sys.stderr,
                   flush=True)
 
-    def _dump(self, engine: object) -> None:
+    def _dump(self, engine: object, final: bool = False) -> None:
         self._dumps += 1
         self._next_dump_s = self.wall_s() + self.every_s
-        self.sample(engine, force=True)
-        self._fires_fh.flush()
-        self._timeline_fh.flush()
-        self._ladder_fh.flush()
-        self.folds.flush(None)
-        _write_json(self.out_dir / "summary.json", self.summary(engine))
-        _write_json(self.out_dir / "subscribers.json",
-                    self._subscribers(engine))
+        # A dump mid-run runs from the operator's doors, BEFORE the fill:
+        # it owes the timeline a row, which the engine's sample after
+        # this turn's fill takes; the finish's row is the end state
+        # (2026-11-27).  The dump is the tracer's own work.
+        self._sample_owed = not final
+        self.clock.enter(TRACER)
+        try:
+            if final:
+                self.sample(engine, force=True)
+            self._fires_fh.flush()
+            self._timeline_fh.flush()
+            self._ladder_fh.flush()
+            self.folds.flush(None)
+            _write_json(self.out_dir / "summary.json", self.summary(engine))
+            _write_json(self.out_dir / "subscribers.json",
+                        self._subscribers(engine))
+        finally:
+            self.clock.leave()
 
     def finish(self, engine: object) -> None:
         try:
-            self.dump(engine)
+            self.dump(engine, final=True)
         finally:
             try:
                 self.folds.close()

@@ -73,7 +73,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import make_typed  # noqa: E402  (reader_text: the reader as make_typed takes it)
+import make_typed_v3 as make_typed  # noqa: E402  (reader_text: the reader as make_typed takes it)
 
 A = sys.argv[1:]
 

@@ -108,7 +108,7 @@ and the figures — is `products.py` beside it.
   before the gate (re-extract it). What the gate protects is invisible without
   it: the tile codec's keystream and slot permutation follow the seed, so a
   replay under the wrong one correlates every certified template against the
-  wrong known bits and measures its own null, while the furniture tiers — seeded
+  wrong known bits and measures its own null, while the pilot tiers — seeded
   separately, `sites_seed` — go on working and the products look ordinary.
 - **`run`** takes a post-W3 run directory: `facts.npz` through
   `snapshot.read`, and the captures from the run dir's own `argv`, parsed by
@@ -165,7 +165,7 @@ is read off the products rather than inferred from a count of solves.
 **What a replay of a FINISHED run measures** (recorded 2026-09-08, W7, from
 the audit): `fields_collect.measure_window` sends a certified tile to
 `measure_certified` and to nothing else, and a window's furniture set is the
-tiles that are NOT certified (`fields_collect.py:588`), so a page read to
+tiles that are NOT certified (`fields_collect.py:604`), so a page read to
 100 % yields certified-tier rows only — no anchor row, no blind sweep. Sheets
 H (5,883/5,883) and I (5,880–5,883/5,883) replay that way, so every number
 they produce is a statement about the certified tier at terminal facts, not
@@ -245,13 +245,13 @@ how PAGE-FIELD-PLAN §5's before-and-after columns fill from one command.
   now carries one row per (page, plane) for every stream the run names and
   every live page — three rows for sheet H, six for the converted duplex sheet
   J — each row keyed by `page` and `plane`, naming `fit_refused` when the fit
-  cannot stand on that (page, plane) (no lane on the page, no furniture
+  cannot stand on that (page, plane) (no lane on the page, no pilot
   anchors, an unknown stream), which this tool SKIPS rather than scores;
   reporting `clamped_tiles` over the whole grid and `clamped_supported_tiles`
-  over the tiles an arm can read; and carrying the A4 by-footing block
+  over the tiles an arm can read; and carrying the A4 by-scan-resolution block
   (`vs_lane_own_fields`, `lanes_by_footing`, `lane_pairs_by_footing`,
   `lane_pair_summary` — `lane_gauge.py`'s three statistics over each lane's
-  OWN furniture field, bucketed by dpi). The key `vs_per_lane_fields` of the
+  OWN pilot field, bucketed by dpi). The key `vs_per_lane_fields` of the
   2026-09-03 product meant the retired certificate-anchored per-lane table and
   is not reused. The other product is the IN-RUN `field2.json` a ladder pass
   writes beside its ledger — the same row schema (both sides call
@@ -325,7 +325,7 @@ Three tables, printed together so the correction reads beside what it corrects:
 the RETRACTED per-plane lane-vs-page numbers, the gauge-free differentials
 `compare.py --lane-fields` scores, and lane against lane on one plane, which
 touches no page field at all. The third is what design §7's "sign-inconsistent
-between footings" now rests on. The npz carries no dpi, so the footings are
+between footings" now rests on. The npz carries no dpi, so the scan resolutions are
 DECLARED per capture and an undeclared capture is refused, never binned.
 Sheet H's output is kept at `<evidence>/page-field/H/lane-gauge.txt`.
 
@@ -461,14 +461,14 @@ What the analyzer's page-field phase frees on the receiver side, listed here
 because this harness is where the two trees meet. Verbatim from
 `analyzer/PAGE-FIELD-PLAN.md` A8, with what is measured beside each:
 
-- **`anchor.shifted_points`** (`plugins/color_region_anchor.py:30-40`). It
-  survived for ONE reader outside the receiver, `analyzer/sample.py:467`, and
+- **`anchor.shifted_points`** (`plugins/color_region_anchor.py:30-42`). It
+  survived for ONE reader outside the receiver, `analyzer/sample.py:494`, and
   that reader is gone: `sample.read_rgb` calls `page_map.raster_points`
   directly, bit-identically over 5,000 random cases in review.
-  `test_h3_page_map.py:359` already asserts no module in the receiver calls
+  `test_h3_page_map.py:423` already asserts no module in the receiver calls
   it. **NOT free, though**: four callers remain OUTSIDE the receiver —
   `analyzer/tests/test_analyzer_arms.py:43-44` and
-  `test_analyzer_field2.py:220-225`, where it is the algebraic ORACLE the
+  `test_analyzer_field2.py:219-224`, where it is the algebraic ORACLE the
   page-frame pins are written against, and
   `measure/c-third-layer-20260906/dump_patches{,2}.py:30`. Deleting it breaks
   the analyzer lane until those four are re-pointed at `page_map`.

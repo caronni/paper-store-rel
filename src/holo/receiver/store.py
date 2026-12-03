@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from fractions import Fraction
+from types import MappingProxyType
 
 import numpy as np
 
-from . import data
+from . import data, sched_trace
 from .data import CertKey, DecodeRequest, LaneKey, RegionKey, WindowId
 from .descriptor import Subject, WorkerBookmark
 from .format import identity
@@ -19,6 +22,33 @@ from .plugins import (
     words,
 )
 from .store_folds import _Folds, color_row_adopt_by_env
+
+
+def _overlaps(a: tuple[int, int, int, int],
+              b: tuple[int, int, int, int]) -> bool:
+    """Two extents in region cells (half-open boxes) share a cell."""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+@dataclass(frozen=True, eq=False)
+class _DoneAsk:
+    """What one asking window's done answer rests on (2026-11-27).
+
+    `consulted` are the region's placed windows, any level, whose extents
+    overlap the asker's, read off the first `seen` of the region's placed
+    windows; `generations` their pose generations when it was judged.  A
+    TRUE answer can be undone only by a pose change among the consulted:
+    a new placement or a certificate only adds marks.  A FALSE one can
+    also turn true on a new placement overlapping the asker, or when a
+    tile it waits for becomes done: `waiting` holds, per page, the grid
+    it was judged on and the tile codes its unmarked supported cells land
+    on, or `(page, None, None)` for a page that had no done tile yet.
+    """
+    done: bool
+    consulted: tuple[WindowId, ...]
+    generations: tuple[int, ...]
+    seen: int
+    waiting: tuple[tuple[int, np.ndarray | None, np.ndarray | None], ...]
 
 
 class _Store(_Folds):
@@ -57,6 +87,9 @@ class _Store(_Folds):
         self._planes_by_lane: dict[LaneKey, dict[str, data.PlaneRaster]] = {}
         self._levels: dict[LaneKey, data.Level] = {}
         self._surveys: dict[str, data.CaptureSurvey] = {}
+        # the step profile per capture, written once by its one writer
+        # (store_folds_steps; STEP-TERMS-PLAN section 3)
+        self._capture_steps: dict[str, data.CaptureSteps] = {}
         self._frames: dict[RegionKey, place.RegionFrame] = {}
         self._plan_total: dict[LaneKey, int] = {}
         self._windows: dict[WindowId, data.Window] = {}
@@ -147,12 +180,48 @@ class _Store(_Folds):
         self._union_generation: dict[tuple[int, int, int, Fraction],
                                      int] = {}
         self._account: dict[str, list[float]] = {}
-        self._done_grid_cache: dict[int, tuple[int, np.ndarray]] = {}
-        self._done_cells_cache: dict[
-            RegionKey, tuple[tuple[int, int, int], np.ndarray]] = {}
+        #: THE DONE GRIDS (2026-11-27, MAIN-THREAD 4.3): per page, the
+        #: tiles certified in every stream of the coding.  A DERIVED cell
+        #: and the certificate fold its one writer: the certificate that
+        #: completes a tile makes the page's next grid, a new read-only
+        #: array (`tiles.with_done_tile`), and every other certificate
+        #: leaves it.  A page with no done tile has no entry.
+        self._done_grids: dict[int, np.ndarray] = {}
+        self._no_done_tiles: np.ndarray = np.zeros(self.row.tiles_yx, bool)
+        self._no_done_tiles.setflags(write=False)
+        #: Each region's placed windows, every level, in the order they
+        #: placed (a new tuple at each birth; the placement fold's): what
+        #: an asking window's done check reads for the poses overlapping
+        #: it.  Nothing is decided on the order -- the marks are an OR.
+        self._region_placed: dict[tuple[str, int],
+                                  tuple[WindowId, ...]] = {}
+        #: THE DONE PROBES, a cache of the done check like the views
+        #: below: per placed window, `(pose generation, tile codes, cell
+        #: index)`, what the cells of its extent land on through the pose
+        #: that stands (`tiles.probe_done_tiles`).  Made the first time a
+        #: done check consults the window on a page with a done tile,
+        #: replaced the first time one does after its pose changed; a
+        #: certificate touches none of it.  Written by the check, which
+        #: also runs on the placement fold's path
+        #: (`reopened_done_windows`).
+        self._done_probes: dict[
+            WindowId, tuple[int, np.ndarray, np.ndarray]] = {}
+        #: THE DONE ASKS, the memo of `window_extent_done`: per asking
+        #: window, its answer and what the answer rests on (`_DoneAsk`),
+        #: checked at the next ask and kept while it holds.  Written by the
+        #: check, on the read path and the placement fold's; the placement
+        #: fold drops a window's entry when it places.
+        self._done_asks: dict[WindowId, _DoneAsk] = {}
         self._placements_view: tuple[int, tuple[WindowId, ...]] = (0, ())
         self._windows_view: tuple[int, tuple[WindowId, ...]] = (0, ())
         self._cert_keys_view: tuple[int, tuple[CertKey, ...]] = (0, ())
+        #: The certificate table `certificates()` hands out, read-only,
+        #: kept until the next certificate lands (2026-11-27,
+        #: MAIN-THREAD-2026-11-27 section 4.5): certificates are terminal
+        #: and the fold only adds, so the count is the table's stamp.
+        self._certificates_view: tuple[
+            int, Mapping[CertKey, data.Certificate]] = (
+                0, MappingProxyType({}))
         self._color_keys_view: tuple[
             int, tuple[tuple[str, int, int, int], ...]] = (0, ())
         self._evidences_view: tuple[int, tuple[WindowId, ...]] = (0, ())
@@ -168,16 +237,21 @@ class _Store(_Folds):
                                     color_region_head.LaneHead] = {}
         self._color_lane_head_fits: dict[tuple[str, int, int],
                                          int] = {}
-        self._pose_stamp: dict[tuple[str, int], tuple[int, int]] = {}
+        #: THE FIT BASIS (2026-11-22, the growth rule): the lane-page
+        #: windows the lane's last fit covered, accepted or refused,
+        #: growth or settled (`color_region.growth_owed`).
+        self._color_lane_fit_windows: dict[tuple[str, int, int],
+                                           int] = {}
         #: THE DONE MEMO (2026-10-03): the last answer `window_fully_done`
         #: gave for an UNPLACED window, written by that reader itself --
         #: the one place the answer exists, so the one honest place to
         #: record it.  It is a memo, not a fact: nothing is decided on
         #: it except which windows `_fold_placement` re-judges when an
         #: adopted affine moves in their region, so it stays out of the
-        #: fold write map like the done caches above.  The per-region
-        #: index holds the windows last judged DONE, which bounds that
-        #: re-judging by the suppressed windows of the one region.
+        #: fold write map like the done probes and asks above.  The
+        #: per-region index holds the windows last judged DONE, which
+        #: bounds that re-judging by the suppressed windows of the one
+        #: region (and, since 2026-11-27, of those the overlapping ones).
         self._window_done_seen: dict[WindowId, bool] = {}
         self._window_done_region: dict[tuple[str, int],
                                        set[WindowId]] = {}
@@ -215,6 +289,11 @@ class _Store(_Folds):
 
     def survey(self, capture_id: str) -> data.CaptureSurvey | None:
         return self._surveys.get(capture_id)
+
+    def capture_steps(self, capture_id: str) -> data.CaptureSteps | None:
+        """The capture's step profile, or None while it has none: an
+        explicit empty profile is a value, never an absent one."""
+        return self._capture_steps.get(capture_id)
 
     def frame(self, key: RegionKey) -> place.RegionFrame | None:
         return self._frames.get(key)
@@ -313,6 +392,11 @@ class _Store(_Folds):
     def color_lane_head_fits(self,
                              lane_page: tuple[str, int, int]) -> int:
         return self._color_lane_head_fits.get(lane_page, 0)
+
+    def color_lane_fit_windows(self,
+                               lane_page: tuple[str, int, int]) -> int:
+        """The lane's fit basis; 0 when no fit has run."""
+        return self._color_lane_fit_windows.get(lane_page, 0)
 
     def color_lane_debt(self, lane_page: tuple[str, int, int],
                         ) -> tuple[WindowId, ...]:
@@ -436,8 +520,17 @@ class _Store(_Folds):
     def certificate(self, key: CertKey) -> data.Certificate | None:
         return self._certificates.get(key)
 
-    def certificates(self) -> dict[CertKey, data.Certificate]:
-        return dict(self._certificates)
+    def certificates(self) -> Mapping[CertKey, data.Certificate]:
+        """Every certificate, as one read-only table that stays the same
+        object until the next certificate lands; a job that tries to
+        write it fails.  A caller that needs a table of its own copies it.
+        Engine thread only, as the store's other views: the call writes
+        its cache cell."""
+        if self._certificates_view[0] != len(self._certificates):
+            self._certificates_view = (
+                len(self._certificates),
+                MappingProxyType(dict(self._certificates)))
+        return self._certificates_view[1]
 
     def certificate_keys(self) -> tuple[CertKey, ...]:
         if self._cert_keys_view[0] != len(self._certificates):
@@ -529,13 +622,13 @@ class _Store(_Folds):
         return worker.version
 
     def done_grid(self, page: int) -> np.ndarray:
-        n_certs = len(self._certificates)
-        cached = self._done_grid_cache.get(page)
-        if cached is not None and cached[0] == n_certs:
-            return cached[1]
-        grid = tiles.done_tile_grid(self.row, self._certificates, page)
-        self._done_grid_cache[page] = (n_certs, grid)
-        return grid
+        """The page's done tiles: inside its grid and certified in every
+        stream of the coding, which is `tiles.done_tile_grid` over the
+        certificates at every moment.  Kept by the certificate fold, not
+        rebuilt here (2026-11-27): read-only, and never written after it
+        is handed out, since a completed tile makes a new grid."""
+        grid = self._done_grids.get(page)
+        return self._no_done_tiles if grid is None else grid
 
     def suppressed_codes(self, page: int) -> np.ndarray:
         return np.flatnonzero(self.done_grid(page).ravel()).astype(
@@ -545,54 +638,156 @@ class _Store(_Folds):
     #: Unioning parent and revision over-claimed +860 done cells on e029
     #: and +588 on Xerox for revisions that sampled no pixel (ruling I3,
     #: 2026-08-23); the residual boundary sliver is UNMEASURED both ways.
-    def _region_done_poses(
-        self, capture_id: str, region_index: int
-    ) -> tuple[tuple[tuple[int, tuple[int, int, int, int],
-                           tuple[float, ...]], ...], int]:
-        rows = []
-        gen_total = 0
-        for wid in self.placements():
-            if wid[0] != capture_id or wid[2] != region_index:
-                continue
-            placement = self._placements[wid]
-            gen_total += self._pose_gen.get(wid, 0)
-            rows.append((placement.page, wid[3],
-                         tuple(placement.native_affine)))
-        return tuple(rows), gen_total
+    #: The probe is made in the asking window's frame, as the region map
+    #: was, and kept per placed window for every asker: a region's frames
+    #: are made from the one region by one fold at every level of a
+    #: capture (`_fold_survey`), so their native origin and pitch, what
+    #: the probe reads, are the same at every level (pinned in
+    #: test_h3_done_check), and so is what a pose lands on.
+    def _done_probe(self, wid: WindowId, frame: place.RegionFrame,
+                    ) -> tuple[np.ndarray, np.ndarray]:
+        generation = self._pose_gen.get(wid, 0)
+        kept = self._done_probes.get(wid)
+        if kept is not None and kept[0] == generation:
+            return kept[1], kept[2]
+        traced = sched_trace.TRACE.enabled  # the work meter, trace only
+        mark = sched_trace.TRACE.work_begin() if traced else (0, 0)
+        tile_codes, index = tiles.probe_done_tiles(
+            wid[3], tuple(self._placements[wid].native_affine),
+            frame.origin_native_yx, frame.pitch_native_px, self.row.tiles_yx)
+        self._done_probes[wid] = (generation, tile_codes, index)
+        if traced:
+            sched_trace.TRACE.charge("done_probe", mark)
+        return tile_codes, index
 
-    def done_cells(self, key: RegionKey) -> np.ndarray | None:
-        if not self._certificates:
-            return None
-        frame = self._frames.get(key)
-        if frame is None:
-            return None
-        counts = self._pose_stamp.get((key[0], key[2]))
-        if counts is None:
-            return None
-        stamp = (counts[0], counts[1], len(self._certificates))
-        cached = self._done_cells_cache.get(key)
-        if cached is not None and cached[0] == stamp:
-            return cached[1]
-        poses, _gen_total = self._region_done_poses(key[0], key[2])
-        grids = {page: self.done_grid(page)
-                 for page in sorted({page for page, _e, _a in poses})}
-        done = tiles.project_done(poses, grids, frame.origin_native_yx,
-                                  frame.pitch_native_px, frame.shape_cells,
-                                  frame.support_cells)
-        self._done_cells_cache[key] = (stamp, done)
-        return done
+    def _done_marks(self, wid: WindowId, consulted: tuple[WindowId, ...],
+                    ) -> tuple[np.ndarray, np.ndarray, list[tuple]]:
+        """`wid`'s supported cells and those of them a consulted pose puts
+        on a done tile of its own page, both over `wid`'s extent; and per
+        consulted pose its page, tile codes, cell index over the overlap
+        and the overlap's place in the extent (for a pose on a page with
+        no done tile, its page alone: such a pose marks nothing)."""
+        cy0, cx0, cy1, cx1 = wid[3]
+        frame = self._frames[wid[:3]]
+        support = frame.support_cells[cy0:cy1, cx0:cx1]
+        marked = np.zeros(support.shape, bool)
+        pieces: list[tuple] = []
+        for other in consulted:
+            page = self._placements[other].page
+            grid = self._done_grids.get(page)
+            if grid is None:
+                pieces.append((page, None, None, None))
+                continue
+            tile_codes, index = self._done_probe(other, frame)
+            oy0, ox0, oy1, ox1 = other[3]
+            y0, y1 = max(cy0, oy0), min(cy1, oy1)
+            x0, x1 = max(cx0, ox0), min(cx1, ox1)
+            cells = index[y0 - oy0:y1 - oy0, x0 - ox0:x1 - ox0]
+            mine = (slice(y0 - cy0, y1 - cy0), slice(x0 - cx0, x1 - cx0))
+            marked[mine] |= tiles.done_tile_hits(tile_codes, grid)[cells]
+            pieces.append((page, tile_codes, cells, mine))
+        marked &= support
+        return support, marked, pieces
+
+    def _done_judge(self, wid: WindowId, consulted: tuple[WindowId, ...],
+                    seen: int) -> _DoneAsk:
+        support, marked, pieces = self._done_marks(wid, consulted)
+        generations = tuple(self._pose_gen.get(other, 0)
+                            for other in consulted)
+        if place.done_covers(marked, support, (0, 0) + marked.shape):
+            return _DoneAsk(True, consulted, generations, seen, ())
+        # FALSE: what could turn it true without a pose moving is a tile
+        # becoming done under an unmarked supported cell, through a pose
+        # that reaches the cell; a page with no done tile yet waits on
+        # any.  A cell no pose reaches waits on a placement.
+        open_cells = support & ~marked
+        waits: dict[int, list[np.ndarray] | None] = {}
+        for page, tile_codes, cells, mine in pieces:
+            if tile_codes is None:
+                waits[page] = None
+                continue
+            here = open_cells[mine]
+            if here.any():
+                codes = tile_codes[np.unique(cells[here])]
+                waits.setdefault(page, []).append(codes[codes >= 0])
+        waiting: list[tuple] = []
+        for page in sorted(waits):
+            codes = waits[page]
+            if codes is None:
+                waiting.append((page, None, None))
+                continue
+            joined = np.unique(np.concatenate(codes))
+            if joined.size:
+                waiting.append((page, self._done_grids[page], joined))
+        return _DoneAsk(False, consulted, generations, seen, tuple(waiting))
+
+    def _done_ask_holds(self, wid: WindowId, ask: _DoneAsk,
+                        placed: tuple[WindowId, ...]) -> bool:
+        """Does `ask` still answer for `wid`?  A FALSE answer that holds is
+        re-stamped with what was read, so the next ask reads less."""
+        for other, generation in zip(ask.consulted, ask.generations):
+            if self._pose_gen.get(other, 0) != generation:
+                return False
+        if ask.done:
+            return True
+        if any(_overlaps(wid[3], other[3]) for other in placed[ask.seen:]):
+            return False
+        moved = len(placed) != ask.seen
+        waiting: list[tuple] = []
+        for page, grid, codes in ask.waiting:
+            standing = self._done_grids.get(page)
+            if standing is not grid:
+                if codes is None or standing.ravel()[codes].any():
+                    return False
+                grid, moved = standing, True
+            waiting.append((page, grid, codes))
+        if moved:
+            self._done_asks[wid] = replace(ask, seen=len(placed),
+                                           waiting=tuple(waiting))
+        return True
 
     def window_extent_done(self, wid: WindowId) -> bool:
         """The pose-free half of the done gate: every supported cell of
-        this window's extent already carries a certified tile, projected
-        through the region's own committed poses."""
-        frame = self._frames.get(wid[:3])
-        if frame is None:
+        this window's extent already carries a certified tile, through
+        the latest pose of a placed window of the region (any level)
+        whose extent holds the cell; false for an extent with no
+        supported cell.  Asked per window since 2026-11-27: only the
+        placed windows overlapping this one are consulted, and the
+        answer is kept while what it rests on stands (`_DoneAsk`)."""
+        if not self._certificates or wid[:3] not in self._frames:
             return False
-        done = self.done_cells(wid[:3])
-        if done is None:
-            return False
-        return place.done_covers(done, frame.support_cells, wid[3])
+        placed = self._region_placed.get((wid[0], wid[2]), ())
+        ask = self._done_asks.get(wid)
+        traced = sched_trace.TRACE.enabled  # the work meter, trace only
+        if ask is not None:
+            mark = sched_trace.TRACE.work_begin() if traced else (0, 0)
+            holds = self._done_ask_holds(wid, ask, placed)
+            if traced:  # every kept answer checked, held or not
+                sched_trace.TRACE.charge("done_hold", mark)
+            if holds:
+                return ask.done
+        known, start = ((), 0) if ask is None else (ask.consulted, ask.seen)
+        consulted = known + tuple(other for other in placed[start:]
+                                  if _overlaps(wid[3], other[3]))
+        mark = sched_trace.TRACE.work_begin() if traced else (0, 0)
+        ask = self._done_judge(wid, consulted, len(placed))
+        if traced:  # inclusive: the probes this judging made are in it
+            sched_trace.TRACE.charge("done_judge", mark)
+        self._done_asks[wid] = ask
+        return ask.done
+
+    def window_done_cells(self, wid: WindowId) -> np.ndarray | None:
+        """The cells of this window's extent `window_extent_done` counts
+        as done, or None where the region has no certificate, frame or
+        placed window.  For the instruments (`measure/donegeo_*`); what
+        the decode asks is `window_extent_done`."""
+        placed = self._region_placed.get((wid[0], wid[2]), ())
+        if not self._certificates or wid[:3] not in self._frames \
+                or not placed:
+            return None
+        consulted = tuple(other for other in placed
+                          if _overlaps(wid[3], other[3]))
+        return self._done_marks(wid, consulted)[1]
 
     def _note_window_done(self, wid: WindowId, done: bool) -> None:
         """Record the done memo for one UNPLACED window (see __init__)."""
@@ -604,21 +799,25 @@ class _Store(_Folds):
         else:
             region.discard(wid)
 
-    def reopened_done_windows(self, capture_id: str,
-                              region_index: int) -> tuple[WindowId, ...]:
-        """The unplaced windows of one region last judged DONE that the
-        region's current projection no longer covers, memo updated.
+    def reopened_done_windows(self, moved: WindowId) -> tuple[WindowId, ...]:
+        """The unplaced windows of `moved`'s region last judged DONE that
+        the region's current poses no longer cover, memo updated.
 
-        Called by the placement fold once an adopted affine has moved in
-        the region: the pose-free projection runs through the LATEST
-        pose of every placed window, so a revision can SHRINK it, and a
-        window suppressed on the old geometry has to hear that it is
-        open again.  Only windows previously judged done are re-judged
-        -- the opposite direction is found at the window's next wake.
-        A window that has since PLACED leaves the memo: its own reach
-        judges it now, and its place row retires on `placed`.
+        Called by the placement fold once `moved`'s adopted affine has
+        changed (or it placed): the pose-free verdict runs through the
+        LATEST pose of every placed window, so a revision can SHRINK it,
+        and a window suppressed on the old geometry has to hear that it
+        is open again.  Only windows previously judged done are re-judged
+        -- the opposite direction is found at the window's next wake --
+        and of those only the ones whose extent overlaps `moved`'s
+        (2026-11-27): a window's marks come from the poses overlapping
+        it, every pose change re-judges the suppressed windows it
+        reaches, and a certificate only adds marks, so a suppressed
+        window `moved` does not reach is done still.  A window that has
+        since PLACED leaves the memo: its own reach judges it now, and
+        its place row retires on `placed`.
         """
-        suppressed = self._window_done_region.get((capture_id, region_index))
+        suppressed = self._window_done_region.get((moved[0], moved[2]))
         if not suppressed:
             return ()
         reopened: list[WindowId] = []
@@ -626,6 +825,8 @@ class _Store(_Folds):
             if wid in self._placements:
                 suppressed.discard(wid)
                 self._window_done_seen.pop(wid, None)
+                continue
+            if not _overlaps(wid[3], moved[3]):
                 continue
             if not self.window_extent_done(wid):
                 self._note_window_done(wid, False)

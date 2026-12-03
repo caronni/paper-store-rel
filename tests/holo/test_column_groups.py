@@ -34,7 +34,7 @@ from holo.core import capacity
 from holo.core import column_groups as groups_law
 from holo.core.keystream import DOMAIN_BLOCK_ASSIGN, keys64
 from holo.format.lattice import parse_format_id
-from holo.gen.emit import emit_volume
+from holo.gen.emit import EmittedVolume, emit_volume
 from holo.gen.plan import max_payload_bytes, plan_volume
 
 SEED = b"column-groups-test-seed"
@@ -412,11 +412,22 @@ def test_the_planner_prices_an_uneven_row_by_its_groups():
     assert plan_volume(spec, cap + 4_000, 0.35).n_pages == 2
 
 
-def test_the_manifest_names_the_groups_only_on_an_uneven_row(tmp_path):
-    spec = parse_format_id(LEVER_10)
-    payload = bytes(i % 251 for i in range(20_000))
-    emit_volume(spec, payload, 0.5, tmp_path / "vol")
-    manifest = json.loads((tmp_path / "vol" / "manifest.json").read_text())
+@pytest.fixture(scope="module")
+def lever_10_volume(
+        tmp_path_factory: pytest.TempPathFactory,
+) -> tuple[EmittedVolume, Path]:
+    """LEVER_10 emitted once (bytes(i % 251) of 20,000 B, q 0.5, no paper):
+    the manifest test and the row's emission golden read the same emit."""
+    out_dir = tmp_path_factory.mktemp("lever10") / "vol"
+    vol = emit_volume(parse_format_id(LEVER_10),
+                      bytes(i % 251 for i in range(20_000)), 0.5, out_dir)
+    return vol, out_dir
+
+
+def test_the_manifest_names_the_groups_only_on_an_uneven_row(
+        lever_10_volume: tuple[EmittedVolume, Path]) -> None:
+    _vol, out_dir = lever_10_volume
+    manifest = json.loads((out_dir / "manifest.json").read_text())
     assert manifest["pooled_fountain"]["column_groups"] == {
         "n_groups": 17,
         "symbol_bits": 2727,
@@ -487,12 +498,17 @@ EMIT_GOLDENS = {
     )
     for ref in sorted(EMIT_GOLDENS)
 ])
-def test_uneven_row_emission_goldens(ref: str, tmp_path: Path):
-    spec = parse_format_id(ref)
+def test_uneven_row_emission_goldens(ref: str, tmp_path: Path,
+                                     request: pytest.FixtureRequest) -> None:
     golden = EMIT_GOLDENS[ref]
-    payload = bytes(i % 251 for i in range(golden["payload_bytes"]))
-    kwargs = {} if golden["paper"] is None else {"paper": golden["paper"]}
-    vol = emit_volume(spec, payload, 0.5, tmp_path / "vol", **kwargs)
+    if ref == LEVER_10:  # the same emit the manifest test reads
+        vol, out_dir = request.getfixturevalue("lever_10_volume")
+    else:
+        out_dir = tmp_path / "vol"
+        payload = bytes(i % 251 for i in range(golden["payload_bytes"]))
+        kwargs = {} if golden["paper"] is None else {"paper": golden["paper"]}
+        vol = emit_volume(parse_format_id(ref), payload, 0.5, out_dir,
+                          **kwargs)
     assert vol.plan.k_meta == golden["k_meta"]
     assert vol.plan.k_total == 3 * golden["k_meta"]
     assert vol.plan.n_pages == 1
@@ -500,6 +516,6 @@ def test_uneven_row_emission_goldens(ref: str, tmp_path: Path):
     assert page.ps_sha256 == golden["ps_sha256"]
     assert page.gt_sha256 == golden["gt_sha256"]
     assert page.gt_plane_sha256 == golden["gt_plane_sha256"]
-    packed = np.load(tmp_path / "vol" / "page000_gt.npy")
+    packed = np.load(out_dir / "page000_gt.npy")
     assert hashlib.sha256(
         packed.tobytes(order="C")).hexdigest() == golden["gt_sha256"]

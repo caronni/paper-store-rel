@@ -14,8 +14,8 @@ import numpy as np
 from ..data import (AddressCoverage, CalibrateAdopted, CaptureOpen,
                     CloseCheck, Contradiction, EngineStat, FieldSolved,
                     JobDone, PluginRow, PoseCommitted, RunDone, RunOpen,
-                    SnapshotReplayed, SurveyDone, SurveyPitchFallback,
-                    TileOutcome, WindowSettled, WordOutcome,
+                    SnapshotReplayed, StepsMeasured, SurveyDone,
+                    SurveyPitchFallback, TileOutcome, WindowSettled, WordOutcome,
                     WorkerRetired, WorkerSeated)
 from ..format import pilots
 
@@ -68,6 +68,10 @@ class DiagModel:
     surveys: dict[str, SurveyDone] = field(default_factory=dict)
     pitch_fallbacks: dict[str, SurveyPitchFallback] = field(
         default_factory=dict)
+    #: capture -> the event of its `--sawtooth` file's fact, the latest
+    #: winning (pane A's overlay); keyed by the id even before its
+    #: `CaptureOpen`.
+    steps: dict[str, StepsMeasured] = field(default_factory=dict)
     windows: dict[WindowKey, WindowRec] = field(default_factory=dict)
     settle_causes: dict[str, dict[str, int]] = field(default_factory=dict)
     calibrations: dict[tuple[str, str], CalibrateAdopted] = field(
@@ -100,6 +104,11 @@ class DiagModel:
     run_done: RunDone | None = None
     replayed: SnapshotReplayed | None = None
     fold_errors: int = 0
+    #: Every page the run holds a placement or a certificate on, however
+    #: it came to hold it: an accepted pose, a tile outcome, a field
+    #: solve, or a resume's replayed facts.  Grown one event at a time,
+    #: never rebuilt from the poses or the tile states.
+    known_pages: set[int] = field(default_factory=set)
 
 
 def empty() -> DiagModel:
@@ -132,6 +141,7 @@ def _apply_pose(working: DiagModel, event: PoseCommitted) -> None:
     working.region_placements[region_key] = (
         working.region_placements.get(region_key, 0) + 1)
     working.poses.setdefault(int(event.page), []).append(event)
+    working.known_pages.add(int(event.page))
     run = working.run
     if run is None:
         return
@@ -161,6 +171,7 @@ def _apply_tile_outcome(working: DiagModel, event: TileOutcome) -> None:
     if not (0 <= event.ty < ty_total and 0 <= event.tx < tx_total):
         return
     stream_index = run.stream_ids.index(event.stream_id)
+    working.known_pages.add(int(event.page))
     arr = _tile_state_array(working, int(event.page))
     rank = TILE_RANKS.get(event.result)
     if rank is not None and rank > arr[stream_index, event.ty, event.tx]:
@@ -253,6 +264,8 @@ def _apply(working: DiagModel, event: object) -> None:
         working.surveys[event.capture] = event
     elif isinstance(event, SurveyPitchFallback):
         working.pitch_fallbacks[event.capture] = event
+    elif isinstance(event, StepsMeasured):
+        working.steps[event.capture] = event
     elif isinstance(event, WorkerSeated):
         if event.plugin == PLACE_PLUGIN:
             wid = event.subject
@@ -288,8 +301,10 @@ def _apply(working: DiagModel, event: object) -> None:
         working.run_done = event
     elif isinstance(event, FieldSolved):
         working.field_solves[int(event.page)] = event
+        working.known_pages.add(int(event.page))
     elif isinstance(event, SnapshotReplayed):
         working.replayed = event
+        working.known_pages.update(int(page) for page in event.pages)
     for pane in _EVENT_PANES.get(type(event), ()):
         if not _pane_moved(pane, event):
             continue
@@ -321,6 +336,7 @@ _EVENT_PANES: dict[type, tuple[str, ...]] = {
     SnapshotReplayed: ("capture", "payload"),
     SurveyDone: ("capture",),
     SurveyPitchFallback: ("capture",),
+    StepsMeasured: ("capture",),
     WorkerSeated: ("capture",),
     WorkerRetired: ("capture",),
     WindowSettled: ("capture",),
@@ -349,6 +365,7 @@ def fold(model: DiagModel, events: Sequence[object]) -> DiagModel:
         ordinals=dict(model.ordinals),
         surveys=dict(model.surveys),
         pitch_fallbacks=dict(model.pitch_fallbacks),
+        steps=dict(model.steps),
         windows=dict(model.windows),
         settle_causes={capture: dict(causes)
                        for capture, causes in model.settle_causes.items()},
@@ -380,6 +397,7 @@ def fold(model: DiagModel, events: Sequence[object]) -> DiagModel:
         run_done=model.run_done,
         replayed=model.replayed,
         fold_errors=model.fold_errors,
+        known_pages=set(model.known_pages),
     )
     for event in events[model.cursor:n]:
         try:

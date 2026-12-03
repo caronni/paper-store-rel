@@ -46,7 +46,8 @@ Nothing here mints a certificate, touches a decoder or writes a field.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Mapping
 
 import numpy as np
 
@@ -62,7 +63,7 @@ from ..descriptor import (
     Subject,
 )
 from ..format.identity import Family, FormatRow, SiteGeometry
-from ..lib import page_map, plane_field
+from ..lib import aperture, page_map, plane_field
 from ..lib.geometry import TILE_CELLS
 from . import color_region, field_tiers
 from . import color_region_anchor as anchor
@@ -89,11 +90,13 @@ class LaneWindows:
     `ppc` orders the levels: the same photons read twice never add
     weight, so each tile is measured at the FINEST level that covers it
     (I4) and the coarser levels' windows simply own fewer tiles.
+    `windows` as the prepare captured them (`color_region.placed_window`);
+    `collect_job` maps them as its first work (2026-11-27).
     """
 
     level_index: int
     ppc: float
-    windows: tuple[color_region.RegionWindow, ...]
+    windows: tuple[color_region.WindowSource, ...]
     window_ids: tuple[WindowId, ...]
     pose_generation: tuple[int, ...]
     planes: tuple[PlaneRaster, ...]
@@ -128,26 +131,36 @@ class Rows:
         return len(self.tile_code)
 
 
+#: A filtered colour crop of this row and the swim's:
+#: `(y0, x0, filtered, width)`, the crop's origin, its three filtered
+#: planes and the width in pixels they were filtered at, which the
+#: samplers need to look the crop up (`lib/aperture`).
+FilteredCrop = tuple[int, int, np.ndarray, int]
+
+
 def window_crop(window: color_region.RegionWindow, planes: anchor.Planes,
                 pitch_px: float,
-                divisor: float) -> tuple[int, int, np.ndarray] | None:
+                divisor: float) -> FilteredCrop | None:
     """The window's filtered pixels, once, for all three planes.
 
     The pitch and the divisor are the CALLER's: `plugins/swim.py` fits a
     tile's covering windows against one another and pools both over
-    them, which is that row's business and not this one's.
+    them, which is that row's business and not this one's.  The crop's
+    corners are lookup coordinates at the read aperture of `pitch_px`.
     """
+    width = aperture.width_px(pitch_px)
     y0, x0, raw = anchor.native_crop(
         planes,
-        anchor.window_points(window.shape_yx_cells, window.affine),
+        aperture.lookup_yx(
+            anchor.window_points(window.shape_yx_cells, window.pose), width),
         anchor.window_halo(pitch_px))
     if raw.size == 0:
         return None
-    return y0, x0, anchor.filtered_rgb(raw, pitch_px, divisor)
+    return y0, x0, anchor.filtered_rgb(raw, pitch_px, divisor), width
 
 
 def owner_crop(window: color_region.RegionWindow,
-               planes: anchor.Planes) -> tuple[int, int, np.ndarray] | None:
+               planes: anchor.Planes) -> FilteredCrop | None:
     """The owning window's filtered pixels, derived from the owner alone.
 
     I9's premise is that a measurement of this row is a function of ONE
@@ -168,32 +181,38 @@ def owner_crop(window: color_region.RegionWindow,
     always exceeds the aperture's reach from any sampled site, so no
     halo change reaches a sampled value.
     """
+    width = aperture.width_px(window.pitch_px)
     y0, x0, raw = anchor.native_crop(
         planes,
-        anchor.window_points(window.shape_yx_cells, window.affine),
+        aperture.lookup_yx(
+            anchor.window_points(window.shape_yx_cells, window.pose), width),
         anchor.window_halo(window.pitch_px))
     if raw.size == 0:
         return None
     return y0, x0, anchor.filtered_rgb(
-        raw, window.pitch_px, anchor.native_divisor((float(np.max(raw)),)))
+        raw, window.pitch_px,
+        anchor.native_divisor((float(np.max(raw)),))), width
 
 
-def _sampler(crop, points_yx: np.ndarray, page_linear: np.ndarray,
-             plane: int, cell_dots: int):
+def sampler(crop: FilteredCrop, points_yx: np.ndarray,
+            page_linear: np.ndarray, plane: int, cell_dots: int):
     """Sample one plane at some page cells, displaced in page-axis DOTS.
 
     The read side's own mapping (`lib/page_map`), so the probe is
     displaced along the PAGE axes exactly as the field it is measuring
-    will be applied, and the primitive speaks the one unit.
+    will be applied, and the primitive speaks the one unit.  The moved
+    sample points become the crop's lookup coordinates, at the width the
+    crop was filtered at (`lib/aperture`).
     """
-    y0, x0, filtered = crop
+    y0, x0, filtered, width = crop
 
     def sample(offsets_dots_xy: np.ndarray) -> np.ndarray:
         offsets = np.atleast_2d(np.asarray(offsets_dots_xy, np.float64))
         moved = page_map.raster_point_grid(points_yx, page_linear, offsets,
                                            cell_dots)
-        values = anchor.sample_plane(filtered, y0, x0,
-                                     moved.reshape(-1, 2), plane)
+        values = anchor.sample_plane(
+            filtered, y0, x0, aperture.lookup_yx(moved.reshape(-1, 2), width),
+            plane)
         return values.reshape(offsets.shape[0], points_yx.shape[0])
 
     return sample
@@ -230,7 +249,7 @@ def assign_tiles(lanes: tuple[LaneWindows, ...],
 
 
 def tile_template(row: FormatRow, geometry: SiteGeometry, page: int,
-                  code: int, plane: int, certificates: dict,
+                  code: int, plane: int, certificates: Mapping,
                   memo: dict) -> field_tiers.Template | None:
     """The template one (tile, plane) is measured against, or None.
 
@@ -410,8 +429,8 @@ def measure_window(row: FormatRow, window: color_region.RegionWindow, crop,
         part = restricted(template, kept)
         measured = field_tiers.measure(
             part,
-            _sampler(crop, points[window_rows], window.page_linear, plane,
-                     cell_dots),
+            sampler(crop, points[window_rows], window.page_linear, plane,
+                    cell_dots),
             weights=part.weights)
         if measured is not None:
             out.add(code, plane, measured, template.source)
@@ -420,9 +439,11 @@ def measure_window(row: FormatRow, window: color_region.RegionWindow, crop,
 
 def collect_job(row: FormatRow, geometry: SiteGeometry, capture_id: str,
                 page: int, lanes: tuple[LaneWindows, ...],
-                certificates: dict, standing: FieldObservations | None,
+                certificates: Mapping, standing: FieldObservations | None,
                 revision: int) -> JobResult:
     started = time.thread_time()
+    lanes = tuple(replace(lane, windows=color_region.windows_of(lane.windows))
+                  for lane in lanes)
     cell_dots = color_region.cell_dots_of(row)
     memo: dict[tuple[int, int, int], Projection | None] = {}
     grouped = tuple(
@@ -537,7 +558,7 @@ def prepare_collect(store: object, subject: Subject,
             continue
         lanes.append(LaneWindows(
             level_index=int(level.index), ppc=float(level.ppc),
-            windows=tuple(color_region.region_window(store, wid)
+            windows=tuple(color_region.placed_window(store, wid)
                           for wid in wids),
             window_ids=tuple(wids),
             pose_generation=tuple(int(store.pose_generation(wid))

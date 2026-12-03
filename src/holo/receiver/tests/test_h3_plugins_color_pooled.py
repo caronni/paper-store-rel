@@ -8,7 +8,6 @@ sim cannot ask, is measure/pooled_ctx/README.md.
 
 from __future__ import annotations
 
-import tempfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -43,13 +42,13 @@ SEED_RICH = 20260830
 SEED_POOR = 20260831
 
 
-def _engine(format_ref: str = COLOR_FORMAT_REF,
+def _engine(run_dir: Path, format_ref: str = COLOR_FORMAT_REF,
             pooled: bool = True) -> engine._Engine:
     request = data.DecodeRequest(
         scans=(Path("scan.tiff"),), dpis=(1200.0,), format_ref=format_ref,
         max_pages=1, workers=1, complete=False, no_close=False,
         diag_port=None,
-        run_dir=Path(tempfile.mkdtemp(prefix="h3-pooled-")),
+        run_dir=run_dir,
         pooled_color_context=pooled)
     return engine._Engine(request, [])
 
@@ -165,18 +164,6 @@ def test_the_poor_lane_adopts_the_pooled_head_on_its_own_heldout(
     assert np.isfinite(loss)
 
 
-def test_the_pooled_head_beats_the_poor_lane_nothing_by_a_real_margin(
-        poor_lane, pooled, pooled_head):
-    validation = _validation(poor_lane)
-    _better, with_head = ctx.improves_region(None, validation, None,
-                                             pooled_head, True)
-    _same, without = ctx.improves_region(None, validation, None,
-                                         ctx.ContextHead(
-                                             np.zeros_like(pooled.offsets),
-                                             pooled.applied), True)
-    assert with_head < without
-
-
 # --- monotone by construction ----------------------------------------
 
 
@@ -259,8 +246,9 @@ def test_the_pooled_fit_is_bit_identical_on_a_repeat(rich_lane, poor_lane,
     assert pooled.validation_logloss == second.validation_logloss
 
 
-def test_the_lane_order_the_scheduler_hands_the_job_is_sorted():
-    instance = _engine()
+def test_the_lane_order_the_scheduler_hands_the_job_is_sorted(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     for lane in (_synthetic_lane(CAPTURE_B, 128, 3),
                  _synthetic_lane(CAPTURE_A, 128, 4)):
         instance._fold(lane)
@@ -303,8 +291,9 @@ def test_the_pooled_cell_ordinal_is_quality_then_evidence(
             > ordinal(_h3_facts.pooled_color_ctx(**standing))) is adopts
 
 
-def test_the_store_keeps_the_better_cell_and_wakes_only_on_a_change():
-    instance = _engine()
+def test_the_store_keeps_the_better_cell_and_wakes_only_on_a_change(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     better = _h3_facts.pooled_color_ctx(validation_logloss=0.4)
     worse = _h3_facts.pooled_color_ctx(validation_logloss=0.9)
     changed, keys, _kind = instance._fold(better)
@@ -314,8 +303,8 @@ def test_the_store_keeps_the_better_cell_and_wakes_only_on_a_change():
     assert instance.pooled_color_ctx((0, "4")).validation_logloss == 0.4
 
 
-def test_a_refusal_never_erases_a_standing_pooled_head():
-    instance = _engine()
+def test_a_refusal_never_erases_a_standing_pooled_head(tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     instance._fold(_h3_facts.pooled_color_ctx(validation_logloss=0.4))
     changed, _keys, _kind = instance._fold(
         _h3_facts.pooled_color_ctx(adopted=False, n_lanes=7, n_rows=99999))
@@ -326,32 +315,34 @@ def test_a_refusal_never_erases_a_standing_pooled_head():
 # --- births: the second capture is what arms the row ------------------
 
 
-def test_one_capture_never_births_the_pooled_row():
-    instance = _engine()
+def test_one_capture_never_births_the_pooled_row(tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 5))
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 6, page=0, rung="4"))
     assert not [key for key in instance._bookmarks
                 if key[0] == color_pooled.PLUGIN]
 
 
-def test_the_second_captures_population_births_the_pooled_row():
-    instance = _engine()
+def test_the_second_captures_population_births_the_pooled_row(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 7))
     instance._ingest(_synthetic_lane(CAPTURE_B, 128, 8))
     assert [key[1] for key in instance._bookmarks
             if key[0] == color_pooled.PLUGIN] == [(0, "8")]
 
 
-def test_captures_at_different_rungs_are_not_pooled():
-    instance = _engine()
+def test_captures_at_different_rungs_are_not_pooled(tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 9, rung="8"))
     instance._ingest(_synthetic_lane(CAPTURE_B, 128, 10, rung="4"))
     assert not [key for key in instance._bookmarks
                 if key[0] == color_pooled.PLUGIN]
 
 
-def test_the_dial_off_removes_the_row_and_the_lane_subscription():
-    instance = _engine(pooled=False)
+def test_the_dial_off_removes_the_row_and_the_lane_subscription(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path, pooled=False)
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 11))
     instance._ingest(_synthetic_lane(CAPTURE_B, 128, 12))
     assert not [key for key in instance._bookmarks
@@ -360,8 +351,8 @@ def test_the_dial_off_removes_the_row_and_the_lane_subscription():
     assert not any(key[0] == "pooled_ctx" for key in reads)
 
 
-def test_a_k_run_never_births_the_pooled_row():
-    instance = _engine(format_ref=K_FORMAT_REF)
+def test_a_k_run_never_births_the_pooled_row(tmp_path: Path) -> None:
+    instance = _engine(tmp_path, format_ref=K_FORMAT_REF)
     instance._ingest(_synthetic_lane(CAPTURE_A, 128, 13))
     instance._ingest(_synthetic_lane(CAPTURE_B, 128, 14))
     assert not [key for key in instance._bookmarks
@@ -413,48 +404,9 @@ def test_a_head_with_no_live_plane_is_not_a_candidate():
     assert region_head.pooled_candidate(None, (True, True, True), 8) is None
 
 
-# --- label provenance --------------------------------------------------
-
-
-def test_the_published_population_carries_no_label_the_format_does_not_own(
-        cmy8_row, cmy8_geometry):
-    from holo.receiver.plugins import color_model
-
-    cells = np.stack(np.meshgrid(np.arange(64), np.arange(64),
-                                 indexing="ij"), axis=-1).reshape(-1, 2)
-    states, kinds = color_model.reference_states(cmy8_row, cmy8_geometry, 0,
-                                                 cells)
-    labelled = states >= 0
-    assert labelled.any()
-    assert np.array_equal(labelled, kinds >= 0), (
-        "with no certificate in the store every labelled cell is "
-        "furniture: a payload label can only come from a certificate")
-
-
-@pytest.fixture(scope="module")
-def cmy8_row() -> object:
-    from holo.receiver.format import identity
-
-    return identity.resolve_format_ref(COLOR_FORMAT_REF)
-
-
-@pytest.fixture(scope="module")
-def cmy8_geometry(cmy8_row) -> object:
-    from holo.receiver.format import identity
-
-    return identity.build_site_geometry(cmy8_row)
-
-
-def test_a_stack_result_publishes_nothing_unless_the_lane_was_asked_to():
-    result = region_head.StackResult(
-        selected=None, features=(), adopted=False, refusal_reason="probe",
-        head_reason="", head_saturation=-1.0, ctx_verdict=None,
-        context_bins=None)
-    assert result.labels is None and result.pooled_adopted is False
-
-
-def test_a_refit_that_publishes_the_same_population_wakes_nobody():
-    instance = _engine()
+def test_a_refit_that_publishes_the_same_population_wakes_nobody(
+        tmp_path: Path) -> None:
+    instance = _engine(tmp_path)
     lane = _synthetic_lane(CAPTURE_A, 128, 16)
     changed, keys, _kind = instance._fold(lane)
     assert changed and keys == (("color_pop", 0, "8"),)

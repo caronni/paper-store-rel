@@ -4,7 +4,10 @@ literal at every occurrence that resolves to the alias binding.  Greedy best-fir
 by ideal cm2 bits (primer r.py).  Soundness: the alias is bound exactly once (its
 own top-level line); a builtin's name is bound nowhere in the program (so the
 written name resolves to the builtin); a literal is immutable; every candidate
-text re-parses.  Usage: mono_inline.py SRC PRIMER OUT"""
+text re-parses.  Usage: mono_inline.py SRC PRIMER OUT [ORDERS]
+ORDERS (2026-11-08, card 15 of PIPELINE-REVIEW-2026-11-08.md): the cm2 tuple,
+comma-separated, default 0,1,2,3,4,6 (ev's default until that day, which ev
+no longer has)."""
 import ast, sys, json, time, builtins, threading
 from concurrent.futures import ThreadPoolExecutor
 import names2 as nm, search2 as S, ev
@@ -55,10 +58,11 @@ def candidates(src):
 
 if __name__ == '__main__':
     src = open(sys.argv[1]).read(); primer = open(sys.argv[2], 'rb').read(); out = sys.argv[3]
+    orders = tuple(int(x) for x in (sys.argv[4] if len(sys.argv) > 4 else '0,1,2,3,4,6').split(','))
     tl = threading.local()
     def sc(t):
         h = getattr(tl, 'h', None)
-        if h is None: h = tl.h = ev.Handle(40000)
+        if h is None: h = tl.h = ev.Handle(40000, orders)
         return h.bits(t, primer)
     ex = ThreadPoolExecutor(2)
     cur = src; best = sc(cur); start = best; log = []

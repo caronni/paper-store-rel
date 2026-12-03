@@ -1,3 +1,15 @@
+"""Cross-tree drift, the printed format's functions.
+
+The receiver's keystream, metadata, pilots, cmy furniture and fountain
+assignment against src/holo's, bit for bit on seeded corpora and against
+the keystream's stdlib spec reference and the cmy spec vectors; and the
+receiver's close of volumes src/holo emitted (K, cmy7, cmy8, pooled), with
+its refusals.  Slow lane only; one of the three drift modules
+(`_h3_drift_support` names the cut of 2026-11-24).  The constants each pair
+shares are swept by test_h3_drift_declared, not here.
+"""
+
+
 from __future__ import annotations
 
 import hashlib
@@ -15,32 +27,24 @@ from holo.receiver.format import identity as h3_identity
 from holo.receiver.format import keystream as h3_ks
 from holo.receiver.format import metadata as h3_md
 from holo.receiver.format import pilots as h3_pilots
-from holo.receiver.format import tile_codec as h3_tc
-from holo.receiver.plugins import tiles as h3_tiles
 from holo.receiver.tests import _h3_support
+from holo.receiver.tests._h3_drift_support import (FORMAT_SEED,
+                                                   SLOW_LANE_ONLY,
+                                                   corpus_size, eq_arrays)
 
 v1_bch = pytest.importorskip("holo.core.bch")
-v1_channel = pytest.importorskip("holo.core.channel")
-v1_color_tile = pytest.importorskip("holo.core.color_tile")
 v1_fountain = pytest.importorskip("holo.core.fountain")
-v1_frame = pytest.importorskip("holo.core.ldpc.frame")
 v1_ks = pytest.importorskip("holo.core.keystream")
 v1_ks_spec = pytest.importorskip("holo.core.keystream_spec")
-v1_ldpc_tile = pytest.importorskip("holo.core.ldpc.tile")
-v1_compose = pytest.importorskip("holo.gen.compose")
-v1_color_compose = pytest.importorskip("holo.gen.color_compose")
 v1_envelope = pytest.importorskip("holo.format.envelope")
 v1_fossils = pytest.importorskip("holo.format.fossils")
-v1_layout = pytest.importorskip("holo.format.layout")
 v1_md = pytest.importorskip("holo.format.metadata")
 v1_pilots = pytest.importorskip("holo.format.pilots")
 v1_resolve = pytest.importorskip("holo.format.resolve")
 v1_streamset = pytest.importorskip("holo.format.streamset")
 
-pytestmark = pytest.mark.skipif(
-    not _h3_support.slow_lane(),
-    reason=f"cross-tree drift equivalence is a full-lane corpus: set "
-           f"{_h3_support.SLOW_LANE_ENV}=1")
+pytestmark = SLOW_LANE_ONLY
+
 
 SEEDS = (
     b"holo/v1/c2-r0550/3328x2304",
@@ -59,38 +63,10 @@ AUX_BY_DOMAIN = {1: (0, 3), 2: (0, 3), 3: (1, 3), 4: (0,), 5: (0,), 6: (0,),
 P100 = v1_fossils.FAMILY_SEED_P100
 P120 = v1_fossils.FAMILY_SEED_P120
 
-CMY7_BANK = (("r0550", 0), ("r0625", 677), ("r0625", 677))
-CMY8_BANKS = {"C": ("r0550", 120), "M": ("r0550", 120), "Y": ("r0547", 120)}
-
-FORMAT_SEED = 20260828
-
-
-def _n(fast: int, full: int) -> int:
-    return full if _h3_support.oracle_sweeps() else fast
-
-
-def eq_arrays(a: np.ndarray, b: np.ndarray) -> bool:
-    a = np.asarray(a)
-    b = np.asarray(b)
-    return (a.dtype == b.dtype and a.shape == b.shape
-            and bool(np.array_equal(a, b)))
-
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_keystream_kdf_matches_v1_production_and_the_stdlib_reference(seed):
     assert h3_ks.kdf(seed) == v1_ks.kdf(seed) == v1_ks_spec.kdf(seed)
-
-
-def test_keystream_domain_constants_match_v1():
-    for name in ("DOMAIN_PAYLOAD", "DOMAIN_PILOT_VALUES",
-                 "DOMAIN_FILLER_VALUES", "DOMAIN_PILOT_SITES",
-                 "DOMAIN_FILLER_SITES", "DOMAIN_SLOT_PERM",
-                 "DOMAIN_FOUNTAIN_ROW", "DOMAIN_BLOCK_ASSIGN",
-                 "DOMAIN_COLOR_DUST_ORDER", "DOMAIN_CMY7_INTERLEAVE",
-                 "DOMAIN_CMY7_DITHER", "DOMAIN_COLOR_CELL_ORDER",
-                 "DOMAIN_CMY8_DITHER", "DOMAIN_COLOR_FOUNTAIN_ROW",
-                 "DOMAIN_COLOR_BLOCK_ASSIGN", "PLANE_K"):
-        assert getattr(h3_ks, name) == getattr(v1_ks, name), name
 
 
 def test_keystream_counters_match_v1_and_refuse_identically_out_of_range():
@@ -250,11 +226,7 @@ def test_keystream_slot_perm_params_match_v1_and_stay_coprime():
             assert math.gcd(int(a3[i]), n_slots) == 1
 
 
-def test_metadata_constants_and_coefficient_tables_match_v1():
-    for name in ("METADATA_BITS", "K_BITS", "MAX_K", "VALID_VERSIONS",
-                 "COUNTER_BITS", "MAX_COUNTER", "MIN_METADATA_EQUATIONS",
-                 "LFSR_POLYNOMIAL", "LFSR_FEEDBACK", "LFSR_INITIAL_STATE"):
-        assert getattr(h3_md, name) == getattr(v1_md, name), name
+def test_metadata_coefficient_tables_match_v1():
     single = h3_md.coefficient_table(h3_md.MAX_COUNTER)
     assert eq_arrays(single, v1_md._coefficient_table(v1_md.MAX_COUNTER))
     assert not single.flags.writeable
@@ -358,16 +330,6 @@ def test_metadata_decode_agrees_with_v1_under_the_declared_version_gate(
         assert mine.rank == expect_rank
 
 
-def test_metadata_version_one_is_the_declared_divergence_not_an_accident():
-    max_counter = v1_md.MAX_COUNTER
-    observations = _observations(v1_md.encode_metadata(1, 5000),
-                                 list(range(60)), max_counter)
-    theirs = v1_md.decode_metadata(observations, max_index=max_counter)
-    mine = h3_md.decode_metadata(dict(observations), max_counter)
-    assert theirs.ok and theirs.version == 1
-    assert not mine.ok and mine.version == 1 and mine.k == 5000
-
-
 @pytest.mark.parametrize("family_seed", (P100, P120))
 def test_pilot_site_constructions_match_v1(family_seed):
     assert eq_arrays(h3_pilots.word_site_cells_yx(family_seed),
@@ -444,7 +406,7 @@ def test_pilot_word_values_and_decode_match_v1_including_refusals(spec_id,
     n_tiles = spec.layout.tiles_yx[0] * spec.layout.tiles_yx[1]
     counters = np.concatenate([
         np.array([0, 1, n_tiles - 1], dtype=np.int64),
-        rng.integers(0, n_tiles, size=_n(4, 13), dtype=np.int64)])
+        rng.integers(0, n_tiles, size=corpus_size(4, 13), dtype=np.int64)])
     for plane in (0, v1_ks.PLANE_K):
         assert eq_arrays(h3_pilots.value_scramble_bits(seed, plane),
                          v1_pilots.value_scramble_bits(seed, plane))
@@ -542,269 +504,6 @@ def test_cmy_furniture_matches_v1_and_the_spec_vectors(display, counter):
         int(state) for state in v1_pilots._BALANCE_ORDER)
 
 
-V2_ONLY_IN_HOLO3 = {"c2-cmy8-r0547@53x37"}
-
-
-def test_fossil_catalogue_key_set_matches_v1_plus_the_v2_row():
-    assert len(v1_fossils.FOSSILS) == 14
-    assert len(h3_identity._FOSSILS) == 15
-    assert set(h3_identity._FOSSILS) == (
-        set(v1_fossils.FOSSILS) | V2_ONLY_IN_HOLO3)
-    assert not (set(v1_fossils.FOSSILS) & V2_ONLY_IN_HOLO3)
-    for spec_id in v1_fossils.FOSSILS:
-        assert h3_identity._FOSSILS[spec_id][0].startswith(b"holo/v1/")
-
-
-@pytest.mark.parametrize("spec_id", sorted(v1_fossils.FOSSILS))
-def test_fossil_row_fields_match_v1_resolution(spec_id):
-    fossil = v1_fossils.FOSSILS[spec_id]
-    spec = v1_resolve.resolve_format_ref("L:" + spec_id)
-    row = h3_identity.resolve_format_ref("L:" + spec_id)
-    codec = spec.coding.codec
-    assert row.seed == fossil.seed
-    assert row.row_id == "L:" + spec_id
-    assert row.tiles_yx == spec.layout.tiles_yx
-    assert row.cells_yx == fossil.cells_yx
-    assert row.pooled_fountain == spec.pooled_fountain
-    assert row.family.value == codec.family.value
-    assert row.n_sites == codec.n_sites
-    assert row.n_dust == codec.n_dust
-    assert row.dust_base_cycle == tuple(codec.dust_base_cycle)
-    assert row.word_states == tuple(codec.word_states)
-    assert row.bits_per_mapper_unit == codec.bits_per_mapper_unit
-    assert row.cells_per_mapper_unit == codec.cells_per_mapper_unit
-    assert row.sites_seed == spec.coding.family_seed
-    assert len(row.streams) == len(codec.streams)
-    for mine, theirs in zip(row.streams, codec.streams):
-        assert mine.stream_id == theirs.stream_id
-        assert mine.fountain_aux == theirs.fountain_aux
-        # gen/color_compose's per-stream dither aux: the ordinal + 1
-        assert mine.dither_aux == (
-            codec.stream_ids.index(theirs.stream_id) + 1
-            if codec.family.value == "cmy8" else None)
-        assert mine.user_bits == theirs.user_bits
-        assert mine.symbol_bits == theirs.symbol_bits
-        assert mine.rung_children == tuple(
-            (child.code_id, child.shortened_info_tail)
-            for child in theirs.fec.children)
-
-
-V2_IDS = ("c3-k-r0550@7x7", "c3-cmy8-r0550x0550x0547@10x10",
-          "c3-k-r0550-p100-v1@7x7", "c3-cmy8-r0550@10x10", "c2-cmy7@52x36",
-          "1i200-k-r0550@7x7", "c2-cmy-r0775x0700@53x37",
-          "1i200-cmy-r0850-p120-v1@35x24", "c2-cmy-r0700-p300@10x10")
-# The generator's ruled cmy rows (tests/holo/test_cmy_round_trip.RULED_ROWS,
-# whose G1 closes the generator's certificates over the receiver's row):
-# the grammar test below is where the two trees' rows agree on what the
-# close reads -- seed, tile matrix, per-stream widths, the column groups
-# (generator W3) -- and the re-encode test further down reads them too.
-CMY_RULED_ROWS = ("c3-cmy-r0850@10x10", "c2-cmy-r0700@10x10",
-                  "c2-cmy-r0700x0625@10x10", "c2-cmy-r0775x0700@10x10",
-                  "c2-cmy-r0850x0700@10x10", "c2-cmy-r0700-p300@10x10")
-
-
-@pytest.mark.parametrize("format_ref", V2_IDS + tuple(
-    ref for ref in CMY_RULED_ROWS if ref not in V2_IDS))
-def test_v2_grammar_resolution_matches_v1(format_ref):
-    spec = v1_resolve.resolve_format_ref(format_ref)
-    row = h3_identity.resolve_format_ref(format_ref)
-    assert row.row_id == spec.spec_id
-    assert row.display_id == spec.display_id
-    assert row.seed == spec.seed
-    assert row.tiles_yx == spec.layout.tiles_yx
-    assert row.tiles_per_page == spec.tiles_per_page
-    assert row.n_sites == spec.coding.codec.n_sites
-    assert row.pooled_fountain == spec.pooled_fountain
-    assert row.sites_seed == spec.coding.family_seed
-    codec = spec.coding.codec
-    assert row.family.value == codec.family.value
-    assert row.state_ids == codec.state_ids
-    assert (row.word_states, row.n_dust, row.dust_base_cycle) == (
-        tuple(codec.word_states), codec.n_dust, tuple(codec.dust_base_cycle))
-    assert len(row.streams) == len(codec.streams)
-    for index, (mine, theirs) in enumerate(zip(row.streams, codec.streams)):
-        assert mine.stream_id == theirs.stream_id
-        assert mine.fountain_aux == theirs.fountain_aux
-        # gen/color_compose's per-stream dither aux: the ordinal + 1
-        assert mine.dither_aux == (
-            index + 1 if row.family.value in ("cmy8", "cmy") else None)
-        assert mine.user_bits == theirs.user_bits
-        assert mine.symbol_bits == theirs.symbol_bits
-        assert mine.rung_children == tuple(
-            (child.code_id, child.shortened_info_tail)
-            for child in theirs.fec.children)
-    if row.pooled_fountain:
-        ours = h3_fountain.column_groups(
-            tuple(stream.symbol_bits for stream in row.streams))
-        assert (ours.widths, ours.bounds, ours.carried) == (
-            spec.column_groups.widths, spec.column_groups.bounds,
-            spec.column_groups.carried)
-
-
-@pytest.mark.parametrize("media,margin_mm,cell_dots,expected", (
-    ((210.0, 297.0), 6.0, 2, (3328, 2304)),
-    ((210.0, 297.0), 6.0, 3, (2240, 1536)),
-    ((210.0, 297.0), 6.0, 4, (1664, 1152)),
-    ((210.0, 297.0), 4.0, 2, (3392, 2368)),
-    ((210.0, 297.0), 4.0, 3, (2240, 1536)),
-    ((210.0, 297.0), 4.5, 2, (3392, 2368)),
-    ((297.0, 420.0), 4.0, 2, (4864, 3392)),
-))
-def test_derive_field_matches_v1_layout(media, margin_mm, cell_dots, expected):
-    mine = h3_identity.derive_field(media, margin_mm, cell_dots)
-    theirs = v1_layout.derive_field(media, margin_mm, cell_dots).cells_yx
-    assert mine == theirs == expected
-
-
-def test_tile_addressing_matches_v1_layout_on_the_e029_row():
-    rng = np.random.default_rng(FORMAT_SEED + 1)
-    row = h3_identity.resolve_format_ref("L:c2-r0700@3392x2368")
-    for _ in range(_n(24, 200)):
-        page = int(rng.integers(0, row.max_pages))
-        ty = int(rng.integers(0, 53))
-        tx = int(rng.integers(0, 37))
-        counter = row.tile_counter(page, ty, tx)
-        assert counter == v1_layout.tile_counter(page, ty, tx, (53, 37))
-        assert row.tile_address(counter) == v1_layout.tile_address(counter,
-                                                                   (53, 37))
-
-
-def test_site_geometry_precompute_matches_the_v1_pilot_and_keystream_kernels():
-    row = h3_identity.resolve_format_ref("L:c2-r0700@3392x2368")
-    geometry = h3_identity.build_site_geometry(row)
-    assert eq_arrays(geometry.word_cells_yx, v1_pilots.word_site_cells_yx(P100))
-    assert geometry.extra_cells_yx.shape == (0, 2)
-    assert eq_arrays(geometry.shorten_flat,
-                     v1_pilots.site_cell_indices(P100, 0))
-    assert geometry.payload_flat.size == 3996
-    n_counters = row.max_pages * row.tiles_per_page
-    a1, b1 = v1_ks.slot_perm_params(
-        row.seed, np.arange(n_counters, dtype=np.int64), 3996)
-    assert eq_arrays(geometry.slot_a, a1)
-    assert eq_arrays(geometry.slot_b, b1)
-    assert eq_arrays(h3_identity.scramble_plane(row, geometry, 0),
-                     v1_ks.payload_bits(row.seed, v1_ks.PLANE_K, 0,
-                                        (3392, 2368)))
-
-    sheet_i = h3_identity.resolve_format_ref(
-        "L:c2-cmy8-r0700-p120-x1@3392x2368")
-    colour = h3_identity.build_site_geometry(sheet_i)
-    assert eq_arrays(colour.word_cells_yx, v1_pilots.word_site_cells_yx(P120))
-    assert eq_arrays(colour.extra_cells_yx,
-                     v1_pilots.dust_site_cells_yx(P120, 20))
-    assert eq_arrays(colour.shorten_flat,
-                     v1_pilots.site_cell_indices(P120, 20))
-    assert eq_arrays(colour.payload_flat,
-                     v1_pilots.color_payload_cell_indices(P120))
-
-
-# Folded in from test_h3_drift_receiver.py when the v1 receiver was retired
-# 2026-09-05 (`src/holo/receive` deleted at 284ae3e).  That module compared
-# holo3 against fifteen `holo.receive.*` modules and four surviving
-# format/gen ones; with the receiver gone the two tests below were all that
-# still had an oracle, so they moved here and the module went.  The first was
-# called test_calibrate_row_identity_agrees_with_v1_resolution there — it
-# pins the top-level spec accessors (`family_seed`, `layout.cells_yx`) that
-# test_fossil_row_fields_match_v1_resolution reaches by other paths.  Its
-# third sibling, the printed-cells re-encoder pair's second half, is a
-# one-time record (PRESERVATION.md §2): its oracle was
-# `holo.receive.tiles._reencode_printed_cells`, and its self-contained fork
-# refusal is asserted in test_h3_plugins_tiles.py.
-SIM_K_REF = "c3-k-r0550@7x7"
-E029_REF = "L:c2-r0700@3392x2368"
-
-
-def test_e029_row_identity_agrees_with_v1_resolution():
-    row = h3_identity.resolve_format_ref(E029_REF)
-    spec = v1_resolve.resolve_format_ref(E029_REF)
-    assert row.seed == spec.seed
-    assert row.sites_seed == spec.family_seed
-    assert row.tiles_yx == spec.layout.tiles_yx
-    assert row.cells_yx == spec.layout.cells_yx
-
-
-def test_printed_cells_for_reproduces_the_v1_emitted_page_slice():
-    rng = np.random.default_rng(FORMAT_SEED + 9)
-    row = h3_identity.resolve_format_ref(SIM_K_REF)
-    geometry = h3_identity.build_site_geometry(row)
-    spec = v1_resolve.resolve_format_ref(SIM_K_REF)
-    assert row.seed == spec.seed
-    assert row.streams[0].user_bits == spec.tile_user_bits
-    n_tiles = row.tiles_per_page
-    k_total = 137
-    symbols = rng.integers(0, 2, (n_tiles, row.streams[0].symbol_bits),
-                           dtype=np.uint8)
-    page_cells = v1_compose.compose_page_cells(spec, 0, symbols, k_total)
-    counters = np.asarray([row.tile_counter(0, ty, tx)
-                           for ty in range(row.tiles_yx[0])
-                           for tx in range(row.tiles_yx[1])], np.int64)
-    meta_bits = v1_md.tile_bits(v1_md.encode_metadata(0, k_total), counters)
-    for index in range(counters.size):
-        ty, tx = divmod(index, row.tiles_yx[1])
-        user = np.concatenate(
-            (np.asarray([meta_bits[index]], np.uint8), symbols[index]))
-        field = h3_tiles.printed_cells_for(row, geometry, 0, ty, tx, user)
-        assert np.array_equal(
-            field, page_cells[ty * 64:(ty + 1) * 64, tx * 64:(tx + 1) * 64])
-
-
-# A1's exit (CMY-RECEIVER-PLAN §2): every ruled cmy row (CMY_RULED_ROWS,
-# above) re-encodes from the receiver's own copies -- identity, the
-# furniture, the frame codec, the dither on the stream's aux, the label
-# table derived from the row -- exactly as the generator composes the page
-# its GT renders.
-@pytest.mark.parametrize("ref", CMY_RULED_ROWS)
-def test_a_cmy_page_re_encodes_from_the_receivers_copies_like_v1(ref):
-    rng = np.random.default_rng(FORMAT_SEED + 11)
-    edge = h3_pilots.TILE_CELLS
-    spec = v1_resolve.resolve_format_ref(ref)
-    row = h3_identity.resolve_format_ref(ref)
-    geometry = h3_identity.build_site_geometry(row)
-    assert row.seed == spec.seed
-    k_total = 2 * 61
-    symbols = {fact.stream_id: rng.integers(
-        0, 2, (row.tiles_per_page, fact.symbol_bits), dtype=np.uint8)
-        for fact in row.streams}
-    page_cells = v1_color_compose.compose_color_page_cells(
-        spec, 0, symbols, k_total)
-    word = v1_md.encode_metadata(0, k_total)
-    n_streams = len(row.streams)
-    bound = v1_md.max_equation_index(n_streams)
-    table = h3_tc.stream_bits(row)
-    state_of = np.zeros((2,) * n_streams, np.uint8)
-    state_of[tuple(table.T)] = row.state_ids
-    word_flat = (geometry.word_cells_yx[:, 0] * edge
-                 + geometry.word_cells_yx[:, 1])
-    dust_flat = (geometry.extra_cells_yx[:, 0] * edge
-                 + geometry.extra_cells_yx[:, 1])
-    for counter in range(row.tiles_per_page):
-        _page, ty, tx = row.tile_address(counter)
-        labels = []
-        for index, fact in enumerate(row.streams):
-            metadata_bit = v1_md.tile_bit(
-                word, v1_md.equation_index(counter, index, n_streams),
-                max_index=bound)
-            user = np.concatenate(([metadata_bit],
-                                   symbols[fact.stream_id][counter]))
-            labels.append(
-                h3_tc.encode_frame(user.astype(np.uint8), fact.rung_children)
-                ^ h3_ks.cmy8_dither_bits(row.seed, fact.dither_aux, counter,
-                                         row.payload_cells))
-        sequential = state_of[tuple(labels)]
-        tile = np.zeros(edge * edge, np.uint8)
-        tile[geometry.payload_flat] = sequential[
-            h3_ks.color_cell_permutation(row.seed, counter,
-                                         row.payload_cells)]
-        tile[word_flat] = h3_pilots.color_word_states(
-            row.seed, [counter], row)[0]
-        tile[dust_flat] = h3_pilots.dust_state_values(
-            row.seed, [counter], row)[0]
-        assert np.array_equal(
-            tile.reshape(edge, edge),
-            page_cells[ty * edge:(ty + 1) * edge,
-                       tx * edge:(tx + 1) * edge]), (ref, counter)
-
-
 FOUNTAIN_SEED = b"holo3-verify/assignment"
 FOUNTAIN_K = 40000
 FOUNTAIN_S = 64
@@ -839,33 +538,6 @@ def test_volume_code_assignment_matches_v1_fountain(label, kwargs):
         assert eq_arrays(rows_mine, rows_theirs)
     for esi in range(0, 4 * mine.symbols_per_page, 7):
         assert mine.block_row_of(esi) == theirs.block_row_of(esi)
-
-
-def test_pooled_single_stream_is_bit_identical_to_the_k_form_on_both_sides():
-    pooled = h3_fountain.VolumeCode(FOUNTAIN_K, FOUNTAIN_S, FOUNTAIN_SEED,
-                                    FOUNTAIN_T, n_streams=1)
-    mine = h3_fountain.VolumeCode(FOUNTAIN_K, FOUNTAIN_S, FOUNTAIN_SEED,
-                                  FOUNTAIN_T)
-    theirs = v1_fountain.VolumeCode(FOUNTAIN_K, FOUNTAIN_S, FOUNTAIN_SEED,
-                                    FOUNTAIN_T)
-    for page in range(4):
-        blocks_p, rows_p = pooled.page_assignment(page)
-        blocks_k, rows_k = mine.page_assignment(page)
-        blocks_o, rows_o = theirs.page_assignment(page)
-        assert eq_arrays(blocks_p, blocks_k)
-        assert eq_arrays(rows_p, rows_k)
-        assert eq_arrays(blocks_p, blocks_o)
-        assert eq_arrays(rows_p, rows_o)
-
-
-def test_colour_fountain_domain_actually_routes_differently_from_k():
-    k_code = h3_fountain.VolumeCode(FOUNTAIN_K, FOUNTAIN_S, FOUNTAIN_SEED,
-                                    FOUNTAIN_T)
-    main_code = h3_fountain.VolumeCode(FOUNTAIN_K, FOUNTAIN_S, FOUNTAIN_SEED,
-                                       FOUNTAIN_T, stream_id="main",
-                                       fountain_aux=0)
-    assert not np.array_equal(k_code.page_assignment(0)[0],
-                              main_code.page_assignment(0)[0])
 
 
 @pytest.mark.parametrize("label,kwargs", (
@@ -1136,8 +808,7 @@ def test_close_of_a_v1_emitted_version_one_volume_reports_unsupported():
     assert payload and envelope
 
 
-def test_envelope_overhead_and_source_symbol_count_match_v1():
-    assert h3_close.OVERHEAD_BYTES == v1_envelope.OVERHEAD_BYTES == 36
+def test_envelope_source_symbol_count_and_unwrap_match_v1():
     for payload_len in (0, 1, 35, 36, 300, 4096):
         for symbol_bits in (40, 2087, 2747):
             assert (h3_close.source_symbol_count(payload_len, symbol_bits)
@@ -1149,283 +820,3 @@ def test_envelope_overhead_and_source_symbol_count_match_v1():
         wrapped = v1_envelope.wrap(payload)
         assert h3_close.try_unwrap(wrapped) == payload
         assert h3_close.try_unwrap(wrapped + b"\x00" * 64) == payload
-
-
-def test_tile_codec_width_arithmetic_matches_v1_frame_and_tile():
-    assert h3_tc.tile_capacity("r0550", 100) == v1_ldpc_tile.tile_capacity(
-        "r0550", 100) == 2108
-    assert h3_tc.tile_capacity("r0700", 100) == v1_ldpc_tile.tile_capacity(
-        "r0700", 100) == 2748
-    assert h3_tc.bank_transmitted_bits(CMY7_BANK) == 10934
-    assert h3_tc.bank_active_bits(CMY7_BANK) == 2240 + 1883 + 1883
-    assert h3_tc.bank_user_bits(CMY7_BANK) == 5974
-    for stream_id in ("C", "M", "Y"):
-        bank = (CMY8_BANKS[stream_id],)
-        assert h3_tc.bank_transmitted_bits(bank) == 3976
-        assert h3_tc.bank_user_bits(bank) == 2088
-    assert h3_tc.bank_transmitted_bits((("r0700", 120),)) == 3976
-    assert h3_tc.bank_active_bits((("r0700", 120),)) == 2760
-    assert h3_tc.bank_user_bits((("r0700", 120),)) == 2728
-    for code_id, tail in (("r0550", 0), ("r0625", 677), ("r0550", 120),
-                          ("r0547", 120), ("r0700", 120), ("r0700", 100)):
-        assert np.array_equal(
-            h3_tc.transmitted_positions(code_id, tail),
-            v1_frame.transmitted_positions(
-                v1_frame.FecChildProfile(code_id, tail)))
-
-
-def test_tile_codec_crc32_bits_match_v1():
-    rng = np.random.default_rng(FORMAT_SEED + 2)
-    for n in (1, 7, 8, 33, 2108, 5974):
-        bits = rng.integers(0, 2, n, dtype=np.uint8)
-        assert np.array_equal(h3_tc.crc32_bits(bits),
-                              v1_ldpc_tile.crc32_bits(bits))
-
-
-TC_SEED = b"holo3-verify-tile-codec-seed"
-TC_FAMILY_SEED = b"holo3-verify-fam"
-
-
-TC_RATE_IDS = ("r0550", "r0700")
-
-
-@pytest.mark.parametrize("rate_id", TC_RATE_IDS)
-def test_k_tile_encode_and_decode_match_v1_including_failures(rate_id):
-    rng = np.random.default_rng(
-        FORMAT_SEED + 3 + TC_RATE_IDS.index(rate_id))
-    site_flat = v1_pilots.site_cell_indices(TC_FAMILY_SEED, 0)
-    assert site_flat.size == 100
-    n_slots = 4096 - site_flat.size
-    capacity = h3_tc.tile_capacity(rate_id, 100)
-    assert np.array_equal(h3_tc.cell_map(site_flat, 7, 11),
-                          v1_ldpc_tile.cell_map(site_flat, 7, 11))
-    outcomes = {True: 0, False: 0}
-    for trial in range(_n(2, 12)):
-        counter = trial + (0 if rate_id == "r0550" else 500)
-        a_arr, b_arr = v1_ks.slot_perm_params(TC_SEED, counter, n_slots)
-        a, b = int(a_arr[0]), int(b_arr[0])
-        user = rng.integers(0, 2, capacity, dtype=np.uint8)
-        mine_cells = h3_tc.encode_tile(user, rate_id, site_flat, a, b)
-        v1_cells = v1_ldpc_tile.encode_tile(user, rate_id, site_flat, a, b)
-        assert mine_cells.dtype == np.uint8
-        assert np.array_equal(mine_cells, v1_cells)
-        p_flip = (0.0, 0.02, 0.05, 0.09)[trial % 4]
-        llr = (2.0 * v1_cells.astype(np.float64) - 1.0) * rng.uniform(
-            0.8, 6.0, 4096)
-        llr[rng.random(4096) < p_flip] *= -1.0
-        llr[rng.random(4096) < 0.03] = 0.0
-        llr[site_flat] = 0.0
-        for max_iters in (60, 150):
-            mine = h3_tc.decode_tile(llr, rate_id, site_flat, a, b, max_iters,
-                                     0.8)
-            theirs = v1_ldpc_tile.decode_tile(llr, rate_id, site_flat, a, b,
-                                              max_iters=max_iters, alpha=0.8)
-            assert mine[0] == theirs.ok
-            assert mine[2] == theirs.n_iters
-            assert mine[3] == theirs.syndrome_ok
-            assert mine[4] == theirs.crc_ok
-            if theirs.ok:
-                assert mine[1] is not None
-                assert np.array_equal(mine[1], theirs.user_bits)
-                assert np.array_equal(mine[1], user)
-            else:
-                assert mine[1] is None
-            outcomes[bool(theirs.ok)] += 1
-    assert outcomes[True] > 0
-
-
-def _v1_cmy7_bank():
-    return v1_frame.FecBankProfile(
-        "cmy7-p120-v0",
-        tuple(v1_frame.FecChildProfile(code_id, tail)
-              for code_id, tail in CMY7_BANK))
-
-
-def _v1_cmy8_banks():
-    return {stream_id: v1_frame.FecBankProfile(
-        f"cmy8-{stream_id}-p120-v0",
-        (v1_frame.FecChildProfile(*CMY8_BANKS[stream_id]),))
-        for stream_id in ("C", "M", "Y")}
-
-
-def _same_frame_outcome(mine, theirs, check_extrinsic: bool) -> None:
-    ok, children, invoked, crc_ok, user_bits, soft = mine
-    assert (ok, children, invoked, crc_ok) == (
-        bool(theirs.ok),
-        tuple((child.n_iters, child.syndrome_ok) for child in theirs.children),
-        bool(theirs.crc_invoked), theirs.crc_ok)
-    if theirs.certified_user_bits is None:
-        assert user_bits is None
-    else:
-        assert user_bits is not None
-        assert np.array_equal(user_bits, theirs.certified_user_bits)
-    if not check_extrinsic:
-        return
-    if theirs.extrinsic_llrs is None:
-        assert soft is None
-    else:
-        assert soft is not None
-        assert soft.dtype == theirs.extrinsic_llrs.dtype
-        assert np.array_equal(soft, theirs.extrinsic_llrs)
-
-
-@pytest.mark.parametrize("label", ("cmy7", "cmy8-C", "cmy8-M", "cmy8-Y"))
-def test_frame_encode_and_decode_match_v1(label):
-    rng = np.random.default_rng(FORMAT_SEED + 4 + len(label))
-    if label == "cmy7":
-        mine_bank, v1_bank = CMY7_BANK, _v1_cmy7_bank()
-    else:
-        stream_id = label.split("-")[1]
-        mine_bank = (CMY8_BANKS[stream_id],)
-        v1_bank = _v1_cmy8_banks()[stream_id]
-    n_code = h3_tc.bank_transmitted_bits(mine_bank)
-    assert n_code == v1_bank.transmitted_bits
-    assert h3_tc.bank_user_bits(mine_bank) == v1_bank.user_bits
-    for trial in range(_n(2, 8)):
-        user = rng.integers(0, 2, v1_bank.user_bits, dtype=np.uint8)
-        code_bits = v1_frame.encode_frame(user, v1_bank)
-        assert np.array_equal(h3_tc.encode_frame(user, mine_bank), code_bits)
-        p_flip = (0.0, 0.03, 0.06, 0.10)[trial % 4]
-        llr = (2.0 * code_bits.astype(np.float64) - 1.0) * rng.uniform(
-            0.8, 6.0, n_code)
-        llr[rng.random(n_code) < p_flip] *= -1.0
-        llr[rng.random(n_code) < 0.02] = 0.0
-        for want_extrinsic in (False, True):
-            mine = h3_tc.decode_frame(llr, mine_bank, 60, 0.8,
-                                      want_extrinsic=want_extrinsic)
-            theirs = v1_frame.decode_frame(llr, v1_bank, max_iters=60,
-                                           alpha=0.8,
-                                           want_extrinsic=want_extrinsic)
-            _same_frame_outcome(mine, theirs, check_extrinsic=True)
-
-
-def test_cmy7_soft_demap_matches_v1_channel_including_the_log_fallback():
-    rng = np.random.default_rng(FORMAT_SEED + 5)
-    for trial in range(_n(9, 30)):
-        n_packs = int(rng.integers(1, 40))
-        scale = (3.0, 40.0, 800.0)[trial % 3]
-        relative = rng.uniform(-scale, scale, (n_packs, 4, 6))
-        prior = (None if trial % 2 == 0
-                 else rng.uniform(-20.0, 20.0, (n_packs, 11)))
-        assert np.array_equal(h3_tc.cmy7_soft_demap(relative, prior),
-                              v1_channel.cmy7_soft_demap(relative, prior))
-    underflow = np.zeros((2, 4, 6))
-    underflow[0, :, 0] = -750.0
-    assert np.array_equal(h3_tc.cmy7_soft_demap(underflow),
-                          v1_channel.cmy7_soft_demap(underflow))
-
-
-def test_cmy_soft_demap_matches_v1_channel_marginal_and_conditional():
-    rng = np.random.default_rng(FORMAT_SEED + 10)
-    scores = rng.uniform(-40.0, 40.0, (257, 3))
-    sibling = rng.integers(0, 2, 257, dtype=np.uint8)
-    for stream in (0, 1):
-        assert np.array_equal(h3_tc.cmy_soft_demap(scores, stream),
-                              v1_channel.cmy_soft_demap(scores, stream))
-        assert np.array_equal(
-            h3_tc.cmy_soft_demap(scores, stream, sibling),
-            v1_channel.cmy_soft_demap(scores, stream, sibling))
-
-
-def test_cmy7_codebook_and_state_plane_maps_match_v1_channel():
-    rng = np.random.default_rng(FORMAT_SEED + 6)
-    assert np.array_equal(h3_tc.CMY7_CODEBOOK, v1_channel.CMY7_CODEBOOK)
-    bits11 = rng.integers(0, 2, (17, 11), dtype=np.uint8)
-    assert np.array_equal(h3_tc.cmy7_map(bits11), v1_channel.cmy7_map(bits11))
-    states = rng.integers(0, 8, 23, dtype=np.uint8)
-    assert np.array_equal(h3_tc.planes_to_states(h3_tc.states_to_planes(
-        states)), states)
-    assert np.array_equal(h3_tc.states_to_planes(states),
-                          v1_channel.states_to_planes(states))
-
-
-def test_cmy7_payload_demap_and_iterated_decode_match_v1_color_tile():
-    rng = np.random.default_rng(FORMAT_SEED + 7)
-    v1_bank = _v1_cmy7_bank()
-    n_code = 10934
-    n_cells = 3976
-    outcomes = {"pass1": 0, "iterated": 0, "failed": 0}
-    for counter in range(_n(2, 104)):
-        interleave = v1_ks.cmy7_interleave_permutation(TC_SEED, counter,
-                                                       n_code)
-        dither = v1_ks.cmy7_dither_bits(TC_SEED, counter, n_code)
-        user = rng.integers(0, 2, 5974, dtype=np.uint8)
-        states = v1_color_tile.cmy7_encode_payload(user, v1_bank, interleave,
-                                                   dither)
-        assert np.array_equal(
-            h3_tc.cmy7_encode_payload(user, CMY7_BANK, interleave, dither),
-            states)
-        magnitude = 7.0
-        sigma = (2.5, 2.75, 3.1)[counter % 3]
-        scores = rng.normal(0.0, sigma, (n_cells, 6))
-        inked = states > 0
-        scores[np.flatnonzero(inked),
-               states[inked].astype(np.int64) - 1] += magnitude
-        scores[~inked] -= magnitude
-        observed = np.ones(n_cells, dtype=bool)
-        if counter % 4 == 1:
-            observed[rng.integers(0, n_cells, 30)] = False
-        mine_llr = h3_tc.cmy7_demap_payload(scores, observed, CMY7_BANK,
-                                            interleave, dither)
-        v1_llr = v1_color_tile.cmy7_demap_payload(scores, observed, v1_bank,
-                                                  interleave, dither)
-        assert np.array_equal(mine_llr, v1_llr)
-        mine = h3_tc.cmy7_iterated_decode(mine_llr, scores, observed,
-                                          CMY7_BANK, interleave, dither, 60,
-                                          0.8, 3)
-        theirs = v1_color_tile.cmy7_iterated_decode(
-            v1_llr, scores, observed, v1_bank, interleave, dither,
-            max_iters=60, alpha=0.8, demap_iterations=3)
-        _same_frame_outcome(mine, theirs, check_extrinsic=False)
-        assert mine[5] is None
-        single = h3_tc.cmy7_iterated_decode(mine_llr, scores, observed,
-                                            CMY7_BANK, interleave, dither, 60,
-                                            0.8, 1)
-        first = v1_frame.decode_frame(v1_llr, v1_bank, max_iters=60,
-                                      alpha=0.8)
-        _same_frame_outcome(single, first, check_extrinsic=False)
-        if theirs.ok:
-            assert np.array_equal(theirs.certified_user_bits, user)
-            outcomes["pass1" if first.ok else "iterated"] += 1
-        else:
-            outcomes["failed"] += 1
-    assert sum(outcomes.values()) == _n(2, 104)
-    assert outcomes["pass1"] + outcomes["iterated"] > 0
-
-
-def test_cmy8_encode_and_per_stream_decode_match_v1_color_tile():
-    rng = np.random.default_rng(FORMAT_SEED + 8)
-    v1_banks = _v1_cmy8_banks()
-    outcomes = {True: 0, False: 0}
-    for counter in range(_n(3, 35)):
-        users = {stream_id: rng.integers(0, 2, 2088, dtype=np.uint8)
-                 for stream_id in ("C", "M", "Y")}
-        dithers = {stream_id: v1_ks.cmy8_dither_bits(TC_SEED, stream_id,
-                                                     counter, 3976)
-                   for stream_id in ("C", "M", "Y")}
-        v1_states = v1_color_tile.cmy8_encode_payload(users, v1_banks, dithers)
-        mine_states = h3_tc.cmy8_encode_payload(
-            tuple(users[s] for s in ("C", "M", "Y")),
-            tuple((CMY8_BANKS[s],) for s in ("C", "M", "Y")),
-            tuple(dithers[s] for s in ("C", "M", "Y")))
-        assert np.array_equal(mine_states, v1_states)
-        for stream_id in ("C", "M", "Y"):
-            wire = v1_frame.encode_frame(users[stream_id],
-                                         v1_banks[stream_id]) \
-                ^ dithers[stream_id]
-            p_flip = (0.0, 0.04, 0.08)[counter % 3]
-            llr = (2.0 * wire.astype(np.float64) - 1.0) * rng.uniform(
-                0.8, 6.0, 3976)
-            llr[rng.random(3976) < p_flip] *= -1.0
-            llr[rng.random(3976) < 0.02] = 0.0
-            mine = h3_tc.cmy8_decode_stream(llr, (CMY8_BANKS[stream_id],),
-                                            dithers[stream_id], 60, 0.8)
-            theirs = v1_color_tile.cmy8_decode_stream(
-                llr, v1_banks[stream_id], dithers[stream_id], max_iters=60,
-                alpha=0.8)
-            _same_frame_outcome(mine, theirs, check_extrinsic=True)
-            if theirs.ok:
-                assert np.array_equal(theirs.certified_user_bits,
-                                      users[stream_id])
-            outcomes[bool(theirs.ok)] += 1
-    assert outcomes[True] > 0

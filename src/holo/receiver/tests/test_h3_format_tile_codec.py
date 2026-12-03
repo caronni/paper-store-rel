@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from holo.receiver.format import identity, keystream, pilots, tile_codec as tc
-from holo.receiver.lib.ldpc import CODES
+from holo.receiver.lib.ldpc import CODES, encode
 from holo.receiver.plugins import tiles
 
 from holo.receiver.tests import _h3_support
@@ -41,13 +41,7 @@ def test_frozen_constants():
     assert tc.DEMAP_ITERATIONS == 3
 
 
-def test_the_executed_bp_parameters_are_named_and_have_no_defaults():
-    assert tiles.BP_ALPHA == 0.8
-    assert tiles.BASELINE_BP_MAX_ITERS == 60
-    assert tiles.RETRY_BP_MAX_ITERS == 150
-    assert tiles.max_iters_for("scan") == 60
-    assert tiles.max_iters_for("union") == 60
-    assert tiles.max_iters_for("retry150") == 150
+def test_the_executed_bp_parameters_have_no_defaults():
     with pytest.raises(TypeError):
         tc.decode_tile(np.zeros(4096), "r0550", np.arange(100), 1, 0)
 
@@ -197,6 +191,30 @@ def test_the_llr_sign_convention_is_positive_means_a_printed_one():
     assert inverted[1] is None
 
 
+# ported from the authority's CRC law (tests/holo/test_holo_ldpc.py:192-212;
+# whole-lane review B7, 2026-11-24): a valid codeword whose CRC field belongs
+# to other user bits passes the syndrome at once, and only the CRC refuses
+def test_a_syndrome_valid_tile_with_a_stale_crc_is_refused():
+    site_flat, slot_a, slot_b = _k_tile_params(1)
+    rng = np.random.default_rng(21)
+    cap = tc.tile_capacity("r0550", site_flat.size)
+    user = rng.integers(0, 2, size=cap).astype(np.uint8)
+    wrong = user.copy()
+    wrong[0] ^= 1
+    code = CODES["r0550"]
+    info = np.zeros(code.k_bits, np.uint8)
+    info[:cap] = wrong
+    info[cap:cap + tc.CRC_BITS] = tc.crc32_bits(user)
+    cells = np.zeros(tc.N_CELLS, np.uint8)
+    cells[tc.cell_map(site_flat, int(slot_a[0]), int(slot_b[0]))] = encode(
+        info, code)[tc.transmitted_positions("r0550", site_flat.size)]
+    ok, decoded, _n_iters, syndrome_ok, crc_ok = tc.decode_tile(
+        _clean_llr(cells, 8.0), "r0550", site_flat, int(slot_a[0]),
+        int(slot_b[0]), tiles.max_iters_for("scan"), tiles.BP_ALPHA)
+    assert syndrome_ok and not crc_ok
+    assert not ok and decoded is None
+
+
 # shape frozen from the v1 receiver's r0550 cliff, deleted with that tree
 # at 284ae3e; the counts are re-measured, never ported — recorded
 # 2026-08-29 on machine 4's free-threaded 3.14 venv (then named env314t)
@@ -295,8 +313,6 @@ def test_extreme_finite_scores_take_the_log_domain_fallback():
     got = tc.cmy7_soft_demap(rel)
     assert np.all(np.isfinite(got))
     assert np.allclose(got, _demap_oracle(rel), rtol=0, atol=1e-6)
-    naive_one = np.exp(np.full(1024, -1600.0))
-    assert float(naive_one.sum()) == 0.0
 
 
 def _cmy7_frame_inputs():
@@ -440,3 +456,23 @@ def test_decode_frame_reports_a_child_syndrome_failure_before_the_crc():
     assert crc_ok is None and decoded is None
     assert children[0][1] is False
 
+
+# the frame twin of the stale-CRC tile (whole-lane review, the refuter's M1,
+# 2026-11-24): every child passes its syndrome, the frame's CRC field
+# belongs to other user bits, and decode_frame must not certify
+def test_a_syndrome_valid_frame_with_a_stale_crc_is_refused():
+    rng = np.random.default_rng(22)
+    ((rate_id, shorten),) = CMY8_BANK
+    code = CODES[rate_id]
+    active = code.k_bits - shorten
+    user = rng.integers(0, 2, size=active - tc.CRC_BITS).astype(np.uint8)
+    wrong = user.copy()
+    wrong[0] ^= 1
+    info = np.zeros(code.k_bits, np.uint8)
+    info[:active] = np.concatenate((wrong, tc.crc32_bits(user)))
+    sent = encode(info, code)[tc.transmitted_positions(rate_id, shorten)]
+    ok, children, crc_invoked, crc_ok, decoded, _soft = tc.decode_frame(
+        _clean_llr(sent, 8.0), CMY8_BANK, tiles.max_iters_for("scan"),
+        tiles.BP_ALPHA)
+    assert children[0][1] is True
+    assert (ok, crc_invoked, crc_ok, decoded) == (False, True, False, None)

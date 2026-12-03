@@ -1,0 +1,10 @@
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group md --bytes 262144 --cfg 5
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group md --bytes 262144 --cfg 9
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group md --bytes 262144 --cfg 17
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group md --bytes 262144 --cfg 33
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group json --bytes 262144 --cfg 1
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group json --bytes 262144 --cfg 6
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group json --bytes 262144 --cfg 10
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group json --bytes 262144 --cfg 18
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group xzraw --bytes 262144 --cfg 2
+screen bootstrap/build/stage5/cm/dec_e_v2.py --group text --bytes 262144 --cfg 1

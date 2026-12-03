@@ -284,7 +284,14 @@ def test_production_page_closes_through_standalone_tiff_transformer(
     tmp_path: Path,
     coding_id: str,
 ) -> None:
-    """PS -> GS TIFF -> standalone TIFF tool -> receiver -> replayed bytes."""
+    """PS -> GS TIFF -> standalone TIFF tool -> receiver -> replayed bytes.
+
+    The 64-byte payload is a fountain of about one source symbol per
+    stream, so this proves the chain to metadata trust only, not a
+    binding fountain close; that lives in test_backbone_payload_gates
+    (2026-11-24: kept small; the v1 receiver's -v1 decodes took 2:02
+    and 3:51, docs/CMY8-POOLED-FOUNTAIN.md, holo3's are untimed).
+    """
     payload = _qualification_payload(coding_id, 64)
     spec = _fossil_spec(coding_id)
     volume = emit_volume(

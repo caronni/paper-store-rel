@@ -1,0 +1,31 @@
+a.py with everything applied, orders (0,1,2,3,4,6): 762 chars, 27 lines; data 1885 glyphs on 32 lines; TYPED TOTAL 2775 (-19 against 2,794); round trip True; bound 60, slice c[:377], d() 365 chars / 12 lines
+whole-file code f(0,c) = T3Q0; longest line 67
+
+ 1 def d(y,r,o=(0,1,2,3,4,6)):                                            27
+ 2  m,s,u,i=len(r),0,{},0                                                 22
+ 3  while y:                                                               9
+ 4   for x in range(8):                                                   20
+ 5    z=[u.setdefault((s&(1<<8*q+x)-1,x),[0,0])for q in o]                55
+ 6    g=[1+sum(c[y]<<q+(c[~y]<1)for(q,c)in enumerate(z))for y in[0,1]]    67
+ 7    if m>i:h=r[i]>>7-x&1                                                23
+ 8    else:a=sum(g);n=y%a;h=n>=g[0];y=y//a*g[h]+n-g[0]*h                  53
+ 9    for c in z:c[h]+=1;c[~h]=min(c[~h]//4+2,c[~h])                      49
+10    s+=s+h                                                               9
+11   i+=1                                                                  6
+12  return s.to_bytes(i)[m:]                                              25
+13 c=open('a.py').read().strip().encode()                                 38
+14 i,m,n=0,'0123456789ABCDEFGHJKMNPQRSTVWXYZ',1                           44
+15 def f(t,r):                                                            11
+16  for x in r:t=(x+t)*1000003                                            27
+17  return''.join(m[t>>r&31]for r in(15,10,5,0))                          45
+18 for t in c.splitlines():print(n,f(n,t));n+=1                           44
+19 print(f(0,c))                                                          13
+20 while n<60:                                                            11
+21  s=input([n]).replace(' ','')                                          29
+22  if s[-4:]==f(n,s[:-4].encode()):                                      33
+23   n+=1                                                                  6
+24   for j in s[:-4]:i=32*i+m.find(j)                                     34
+25 y=d(i,c)                                                                8
+26 assert'G6RZ'==f(0,y)                                                   20
+27 open('b.py','wb').write(c[:377]+y)                                     34
+wrote a_all_param.py, orders/reader.bin (3143 B), orders/b_new.py (3520 B)

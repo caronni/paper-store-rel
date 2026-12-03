@@ -8,12 +8,15 @@ import pytest
 
 from holo.receiver.tests import _h3_sims, _h3_support
 from holo.receiver.tests import _h3_fixture_build
-from holo.receiver.tests import test_h3_e2e_sims as sims_pins
+from holo.receiver.tests import _h3_e2e_audit as audit
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
 # `test_the_widened_rotations_are_this_modules_only_oracle_gated_witness`.
+# 2026-11-27: the floors K_SERIAL_CERTIFICATES and COLOR_SOURCE_SYMBOLS
+# and the colour tile's cell budget are read from `_h3_e2e_audit`, their
+# home; the two pins are dated in test_h3_e2e_sims's ledger.
 
 # frozen 2026-08-29 from np.rot90 of the frozen rot0 bases; re-frozen
 # 2026-09-03 for the b8471fc re-key — pure functions of the bases, the
@@ -30,8 +33,6 @@ COLOR_ROT_TIFF_SHA256 = {
 }
 
 K_RASTER_SHAPE = (3072, 3072)
-
-SWEEP_LANE_ROTATIONS = ("color-rot2", "color-rot3")
 
 
 def k_record(rot_k: int, decode_k_w8, decode_k_rot):
@@ -50,7 +51,7 @@ def test_k_sim_decodes_verified_at_every_rotation(rot_k, decode_k_w8,
                               record.payload_sha256,
                               _h3_sims.K_PAYLOAD_SHA256)
     assert len(record.payload) == 6000
-    assert record.certified >= sims_pins.K_SERIAL_CERTIFICATES
+    assert record.certified >= audit.K_SERIAL_CERTIFICATES
 
 
 @pytest.mark.parametrize("rot_k", [1, 2, 3])
@@ -92,7 +93,7 @@ def test_colour_sim_decodes_verified_at_rot1(decode_color_rot1, sim_color):
                               _h3_sims.COLOR_PAYLOAD_SHA256)
     assert len(decode_color_rot1.payload) == 20000
     assert (decode_color_rot1.certified
-            >= sims_pins.COLOR_SOURCE_SYMBOLS)
+            >= audit.COLOR_SOURCE_SYMBOLS)
 
 
 def test_rotated_colour_raster_matches_its_frozen_sha(sim_color_rot,
@@ -107,23 +108,23 @@ def test_rotated_colour_raster_matches_its_frozen_sha(sim_color_rot,
 
 def test_colour_rot1_mints_zero_wrong_certificates(decode_color_rot1,
                                                    sim_color):
-    page_bits = sims_pins.colour_page_bits(sim_color)
+    page_bits = audit.colour_page_bits(sim_color)
     assert page_bits.shape[:2] == (640, 640)
-    checks, known_total, n_addresses = sims_pins.audit_colour_certificates(
+    checks, known_total, n_addresses = audit.audit_colour_certificates(
         decode_color_rot1, sim_color, page_bits)
     checks.assert_clean()
     assert n_addresses > 0
     assert known_total == (
-        n_addresses * sims_pins.COLOR_PLANES
-        * (sims_pins.COLOR_WORD_SITES + sims_pins.COLOR_DUST_SITES)
-        + decode_color_rot1.certified * sims_pins.COLOR_PAYLOAD_CELLS)
+        n_addresses * audit.COLOR_PLANES
+        * (audit.COLOR_WORD_SITES + audit.COLOR_DUST_SITES)
+        + decode_color_rot1.certified * audit.COLOR_PAYLOAD_CELLS)
 
 
 def test_k_rot2_mints_zero_wrong_certificates(decode_k_rot, sim_k):
     record = decode_k_rot(2)
-    page_cells = (sims_pins.k_page_cells(sim_k)
-                  < sims_pins.GT_INK_BELOW).astype(np.uint8)
-    checks = sims_pins.audit_k_certificates(record, sim_k, page_cells)
+    page_cells = (audit.k_page_cells(sim_k)
+                  < audit.GT_INK_BELOW).astype(np.uint8)
+    checks = audit.audit_k_certificates(record, sim_k, page_cells)
     assert checks.n_total == record.certified >= 48
     checks.assert_clean()
 
@@ -145,24 +146,11 @@ def test_colour_sim_decodes_verified_at_the_widened_rotations(
     _h3_support.assert_golden(f"colour rot{rot_k} recovered payload sha256",
                               record.payload_sha256,
                               _h3_sims.COLOR_PAYLOAD_SHA256)
-    checks, _known, addresses = sims_pins.audit_colour_certificates(
-        record, sim_color, sims_pins.colour_page_bits(sim_color))
+    checks, _known, addresses = audit.audit_colour_certificates(
+        record, sim_color, audit.colour_page_bits(sim_color))
     checks.assert_clean()
     assert addresses > 0
 
-
-CORE_LANE_WITNESS = {
-    "k-rot0": ("test_k_sim_decodes_verified_at_every_rotation",
-               "decode_k_w8"),
-    "k-rot1": ("test_k_sim_decodes_verified_at_every_rotation",
-               "decode_k_rot"),
-    "k-rot2": ("test_k_sim_decodes_verified_at_every_rotation",
-               "decode_k_rot"),
-    "k-rot3": ("test_k_sim_decodes_verified_at_every_rotation",
-               "decode_k_rot"),
-    "color-rot1": ("test_colour_sim_decodes_verified_at_rot1",
-                   "decode_color_rot1"),
-}
 
 SWEEP_LANE_WITNESS = "test_colour_sim_decodes_verified_at_the_widened_rotations"
 
@@ -180,23 +168,9 @@ def _rotation_parameters(function: object) -> tuple:
     raise AssertionError(f"{function.__name__} carries no rot_k parametrize")
 
 
-def test_every_core_lane_rotation_has_an_ungated_decoding_witness():
-    module = _this_module()
-    checks = _h3_support.Checks("core-lane rotation witnesses")
-    for rotation, (test_name, fixture) in sorted(CORE_LANE_WITNESS.items()):
-        function = getattr(module, test_name, None)
-        if not checks.check(f"{rotation}: {test_name} exists",
-                            callable(function)):
-            continue
-        parameters = inspect.signature(function).parameters
-        checks.check(f"{rotation}: {test_name} requests {fixture}",
-                     fixture in parameters,
-                     f"requests {sorted(parameters)}")
-        checks.check(f"{rotation}: {test_name} is not oracle-gated",
-                     ORACLE_GATE_CALL not in inspect.getsource(function),
-                     "a core-lane rotation behind the sweep gate is a "
-                     "silent demotion")
-    checks.assert_clean()
+def test_the_k_rotation_witness_parametrizes_all_four_frames():
+    assert set(_rotation_parameters(
+        test_k_sim_decodes_verified_at_every_rotation)) == {0, 1, 2, 3}
 
 
 def test_the_widened_rotations_are_this_modules_only_oracle_gated_witness():
@@ -216,7 +190,6 @@ def test_the_widened_rotations_are_this_modules_only_oracle_gated_witness():
     assert ORACLE_GATE_CALL in source
     _h3_support.assert_measured("widened rotation parametrize",
                                _rotation_parameters(widened), (2, 3))
-    assert set(SWEEP_LANE_ROTATIONS) == {"color-rot2", "color-rot3"}
     gated = sorted(
         name for name, member in vars(module).items()
         if name.startswith("test_") and callable(member)

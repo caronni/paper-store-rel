@@ -1,9 +1,11 @@
 """FORMAT-SPACE P5: the receiver on the v2 lattice.
 
 Gate E re-home: the resolver half never touched a receiver and is
-unchanged; the two decode halves now drive holo3 — the production
-receiver — through `_receive_free.decode_with_holo3`, on the same
-rendered page and the same one format string.
+unchanged; the decode half drives holo3, the production receiver,
+through `_receive_free.decode_with_holo3`, on one rendered K page and
+one format string. Its pooled colour arm left at the 2026-09-20 diet
+(SUITE-AUDIT-2026-09.md:46), so one decode test remains (text made true
+2026-11-24).
 
 Two things are proven here:
 

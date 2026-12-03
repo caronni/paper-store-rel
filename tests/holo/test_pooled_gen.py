@@ -5,11 +5,13 @@ predicate/policy split: the dead-plane tier is dial-conditional and
 reported, never a refusal — ruling 2026-08-14), the per-stream
 metadata-bit compose seam, and the frozen row-seed emission goldens
 (PS + packed-GT digests per -v1 row — the format anchors of the pooled
-rows).
+rows; printed size, so in the slow lane).
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +19,7 @@ import pytest
 
 from holo.core import capacity
 from holo.format import metadata
+from holo.format.lattice import parse_format_id
 from holo.format.registry import get_format_row
 from holo.gen.color_compose import _metadata_bits_for_tile
 from holo.gen.emit import emit_volume
@@ -120,8 +123,16 @@ EMIT_GOLDENS = {
 }
 
 
+# Both -v1 rows are printed size (35x24, 52x36): a fork guard on a
+# separate identity, not per-commit feedback, so they ride the slow lane
+# as the siblings' printed-size goldens do (the test diet of 2026-11-24);
+# the manifest keys pinned only here stay per commit on a 10x10 row below.
+@pytest.mark.skipif(
+    os.environ.get("HOLO_RUN_SLOW_TESTS") != "1",
+    reason="set HOLO_RUN_SLOW_TESTS=1 for the printed-size emission goldens",
+)
 @pytest.mark.parametrize("row_id", sorted(EMIT_GOLDENS))
-def test_pooled_emit_round_trip_smoke_and_frozen_goldens(row_id, tmp_path):
+def test_pooled_emit_frozen_goldens(row_id: str, tmp_path: Path) -> None:
     spec = get_format_row(row_id)
     golden = EMIT_GOLDENS[row_id]
     payload = bytes(i % 251 for i in range(golden["payload_bytes"]))
@@ -145,6 +156,27 @@ def test_pooled_emit_round_trip_smoke_and_frozen_goldens(row_id, tmp_path):
     assert manifest["volume"]["k_total"] == 3 * golden["k_meta"]
     # GT on disk matches the digest of the canonical packed bytes
     packed = np.load(tmp_path / "vol" / "page000_gt.npy")
-    import hashlib
     assert hashlib.sha256(
         packed.tobytes(order="C")).hexdigest() == golden["gt_sha256"]
+
+
+def test_a_uniform_cmy8_manifest_spells_the_plane_tier_and_no_groups(
+        tmp_path: Path) -> None:
+    """The pooled block of a uniform cmy8 row at 10x10: the cmy8 tier key
+    is spelled ``plane_tier`` and no ``column_groups`` block appears (the
+    per-commit half of the printed-size goldens above)."""
+    spec = parse_format_id("c3-cmy8-r0550@10x10")
+    payload_bytes = 2_000
+    vol = emit_volume(spec, bytes(i % 251 for i in range(payload_bytes)),
+                      0.5, tmp_path / "vol")
+    assert vol.plan.n_pages == 1
+    manifest = json.loads((tmp_path / "vol" / "manifest.json").read_text())
+    assert manifest["pooled_fountain"] == {
+        "pooled": True,
+        "k_meta": vol.plan.k_meta,
+        "n_streams": 3,
+        "esi": "counter*n_streams + stream_idx",
+        "metadata_k_field": "k_meta (k_total = n_streams*k_meta)",
+        "plane_tier": "guaranteed",
+    }
+    assert manifest["volume"]["k_total"] == 3 * vol.plan.k_meta

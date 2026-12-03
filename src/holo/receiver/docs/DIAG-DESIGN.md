@@ -18,11 +18,25 @@ frames always land in the run dir (ruling 13-2).
   freshly built frozen `EngineStat` to the slot; the viewer thread
   reads the slot reference once and uses whatever snapshot it saw.
   No shared object is ever mutated in place (the free-threading
-  discipline), and no third channel exists.
+  discipline), and no third channel exists (amended 2026-11-21, next
+  bullet).
+- AMENDED 2026-11-21 (the owner: "play with priorities and yield
+  interactively"): ONE door leads back, the operator's row switch
+  (`operator.PluginSwitch`) behind the checkboxes left of the plugin
+  names in the SCHEDULER pane. It is an operator control like the stop
+  signal, not an observation, and the viewer only carries the click:
+  `POST /switch` replaces the switch's immutable `(rev, off)` pair, the
+  engine applies it at its loop top (parks the off rows' seats,
+  re-seats the on rows', records one `PluginSwitched` event per
+  change), and flips every row on itself when nothing is in flight and
+  nothing is left to pop but a live parked seat. Untouched, the switch is
+  invisible and byte-identity holds; a run the operator clicked on is a
+  different run, and `events.jsonl` says where (SCHEDULE.md, "the
+  operator holds a row by hand").
 - No diag failure may change payload, status, or exit code. Every diag
   entry point is guarded; failures are one stderr line.
-- Byte-identity: a run with the viewer on is byte-identical to the same
-  run with it off.
+- Byte-identity: for a run nobody clicks on, a run with the viewer on
+  is byte-identical to the same run with it off.
 - Never print zero where the fact is unavailable — say
   "unavailable before <producer>". A value becoming known must not move
   a row.
@@ -188,6 +202,77 @@ capture at a time.
 - Per-pass refusals are not painted as terminal; refusal causes are
   tallied as text under the pane (cause → count), never one guessed
   cause.
+- SAWTOOTH OVERLAY (2026-11-22, the owner's go: "the result on pane
+  A"; made quiet 2026-11-26, the owner: "it is very domainant right
+  now", and on ticks at a page's edge "doesn't work on confetti"). When
+  the capture's `StepsMeasured` folds (§4), the `--sawtooth` file's
+  marks are drawn through the pane's one transform (native px edge × the
+  pane scale, the centre of px i at edge i + ½), over the region masks
+  and the wash and under the window rectangles and labels
+  (`diag/panes_sawtooth.py`, split out of `panes.py` for the line cap).
+  By default each line is two ticks of `STEPS_TICK_PX` pane px, each at
+  most `STEPS_TICK_SHARE` (a quarter) of the line's own length on the
+  pane, one at each of its ends, drawn along the line's own first and
+  last stretch from the end inward; a line ends at its own region's
+  edge, so this holds on a capture of many scraps, and a short line's
+  middle stays undrawn. Each joint is two ticks of the same length at
+  both edges of the capture, at its scan row (rows) or scan column
+  (cols). Thin strokes, no casing, never a fill: the print's lines in
+  the ruled evidence blue, the scanner's joints in a magenta of their
+  own (never the contradiction red); a repeated line and a doubled joint
+  are dashed, a dropped line and a lost joint solid. The full lines and
+  joints, one pane px wide, are behind pane A's switch, off by default:
+  one small checkbox for the whole run, between the A of the capture
+  line and its colon (`A[ ]: 0.… 1.…`), adds `lines=1` to the pane's
+  image request for whichever capture is on show; a view option only,
+  the run never sees it, and the
+  pinned final frame is the switch-off one (the switched frame is drawn
+  from the same final model on request). The checkbox is shown only
+  where some capture has a file's event (`/status`'s `sawtooth` flag);
+  with none the line reads `A: …` as before. 2026-11-27 (the owner,
+  after the live page: "put the checkbox next to each capture line A",
+  "remove the extra A: ...sawtooth' line", "make sure the checkbox is
+  small, and does not extend line spacing", then "no, just one global
+  on-off checkbox next to the A[]:"): the separate line with its words
+  is gone; the box is a fixed element of the page's markup with a
+  tooltip naming what it shows, never rebuilt by the script, and a rule
+  of the stylesheet holds it about 10 px square on the text's middle
+  with no margin above or below, so the A line is no taller than the
+  `pages:` line (a default checkbox is taller than the 13 px line).
+  One text line under the pane for each axis:
+  `sawtooth  rows: N lines, M joints, cell C px` and
+  `sawtooth  cols: …`, the cell sizes the file gives the axis (at most
+  three regions', the rest counted, `STEPS_CELLS_SHOWN`; `cell as
+  declared` where it gives none), then, on an axis the file measured in
+  some regions and left out of others, `, N regions not measured
+  (region I: <reason>)` for the first region left out; an axis the file
+  marks unmeasured written as its reason (each reason whole: the
+  pane's width is the one cut, `report.json` carries it whole);
+  `sawtooth  no file`
+  with no file for the capture. Every sawtooth line is cut to the
+  pane's width at the rows' font, measured by the glyphs the pane
+  draws, with `...` where it is cut. A malformed event never raises
+  through the pane: what it drew stays, and the line reads
+  `sawtooth  unreadable (<error>)`. A fact replayed from a snapshot
+  carries no event and is not drawn (the replay precedent of surveys,
+  poses and certificates). The replay event counts facts by type and
+  names no capture, so where no event stands for the capture the line
+  says what the counts know: with as many `CaptureSteps` replayed as
+  the run has captures, `sawtooth  no file; the resumed snapshot's
+  lines are in force, not drawn`, since the run applies those lines;
+  with fewer, `sawtooth  no file; the resumed snapshot holds line lists
+  for N of M captures, not drawn`. 2026-11-27 (SAWTOOTH-SPLIT step 6,
+  the whole-diff review): the module split, a text line for each axis
+  cut to the pane's width (one line of both axes ran past the pane on a
+  capture of many scraps), the tick capped at a quarter of its line
+  (the two ticks covered a short line at twice the switch's width), the
+  resumed words counted (they were said for every capture of a resume
+  of several), the reasons no longer cut at a count of characters,
+  the checkbox hidden with no file (`/status`, and with it
+  `report.json`, gains a top-level `sawtooth` flag, false with no file
+  for any capture), and the report's `steps` key moved after the
+  block's other keys in the report's dict (`report.json` is written
+  with sorted keys, where `steps` already sorted last).
 
 ### B PAGE (page space; page selector)
 
@@ -195,6 +280,17 @@ PAGE-DOMAIN 2026-09-01: page selectors are live ∪ `{0}` (the
 `field_pages` pattern plus the page-0 prior), clipped against possible.
 A single-sheet run never grows pane slots for pages 1..`max_pages-1`.
 Tile denominators count live pages.
+2026-11-27 (the owner: "provide pages links for all 'known' pages, not
+only 0 ... currently new logical pages only get added at placement.
+this is a bad trigger for resumes"): live is KNOWN, a page the run
+holds a placement or a certificate on however it came to hold it. The
+model keeps one set, grown as events fold: an accepted
+`PoseCommitted`'s page, a `TileOutcome`'s, a `FieldSolved`'s, and a
+`SnapshotReplayed`'s `pages`, so a resume lists its replayed pages
+from the replay on. The selector lines' links are rebuilt only when
+what they show changes (the captures and the one on show; the pages
+and the one on show); a poll that changes neither leaves both lines'
+DOM untouched.
 
 - Placed scraps shaded in their pane-A region hue at their page
   position, labelled `N.M` — regions of one capture may land on
@@ -233,6 +329,38 @@ block max). Below: attempts histogram (workers by attempt count —
 1 / 2 / 3-5 / 6-10 / >10; the re-work band = churn), stale-skip count,
 retired-worker count, wakes per merge. Only numbers the engine
 actually produces — no promises without producers.
+
+Since 2026-11-21 a checkbox stands left of each plugin name (§0,
+amended): ticked, the default, the row is scheduled; unticked, its
+seats wait beside the frontier and `queued` still counts them
+(SCHEDULE.md, "the operator holds a row by hand"). The box shows what
+was ASKED, not what is applied — `PluginSwitched` records that: the
+click lands at the engine's next loop top, which is the next merge,
+free slots or not (the loop waits on the jobs in flight); a job of the
+row already in flight runs to its end; a click during a drain, or
+after the loop's last turn, is never applied. When a fill leaves
+nothing in flight and a live waiting seat stands, every row flips on
+and the boxes re-tick by themselves; while any job is in flight the
+clicked set stands, so switching rows off can leave slots idle (the
+strict all-on rule, SCHEDULE.md).
+
+A row and its box appear once the status counts a seat or a job in
+flight of it, or a job of it has finished (never a row of zeros). A row
+that never fired leaves the table with its last seat, still off if it
+was: the page keeps it in the posted set. A row not yet in the table
+can be switched off only by `POST /switch` (§5).
+
+The page's guard: posts go out one at a time, the boxes show the
+clicked set at once, and a poll in flight across a click is ignored
+until the post answers, so a stale poll cannot un-tick a box; past
+that the page keeps the highest switch revision it has seen. This
+logic is not under test — the repo has no JS runner and none may be
+installed. Verified by hand 2026-11-21 on a fixture-fed viewer
+(untick `place` -> rev 1 off [place]; tick -> rev 2 off []), across
+the 1 Hz re-render. A manual check on a live `--diag` run should
+confirm: the box stays unticked across polls; a row that left the
+table stays in the posted set; the boxes re-tick by themselves when the
+all-on rule fires.
 
 ### CLOSE (html)
 
@@ -286,7 +414,7 @@ mid-grey base, BLACK = blind spot, dark green = done.
   solved page has a field); then the per-capture residual TABLE, one
   line per capture — its ordinal, its residual energy over its own
   noise expectation, and its observation count — LOUDEST FIRST. The
-  table is how "which footing disagrees with the page" is read off the
+  table is how "which capture disagrees with the page" is read off the
   pane (PAGE-FIELD-DESIGN §7); it is an
   ordering over a sheet's whole scan history, thirteen captures on
   sheet H, and an ordering does not survive being packed onto one line.
@@ -343,11 +471,14 @@ Changed/new event types in `data.py` (all frozen dataclasses):
   from origin + rot + extent (fixes the region-local ADDRESSED bug).
   Producer: place.
 - `WindowSettled` — vocabulary is place's production strings
-  (`pose_refused`, `insufficient_support`,
+  (`pose_refused`, `terms_refused`, `insufficient_support`,
   `nothing_to_try`, `wide_refused`, `consult_refused`,
   `no_word_candidate_*`, `cold_refused_*`, `straddle_audit_refused`);
   diag groups them for display and tallies causes. Tests use the
-  production vocabulary. AMENDED 2026-08-31: `done_covered` LEFT this
+  production vocabulary. `terms_refused` (2026-11-26) is settled by the
+  placement pass where a window's lines or joints from a `--sawtooth`
+  file could not be applied to its fitted pose; the ladder treats it as
+  `pose_refused`. AMENDED 2026-08-31: `done_covered` LEFT this
   vocabulary. Every settle is a refusal that leaves the window live;
   leaving the frontier is a retirement event with a cause. The pass could
   never emit `done_covered` anyway — the scheduler's own consult retires
@@ -413,11 +544,14 @@ Changed/new event types in `data.py` (all frozen dataclasses):
   ORs masks per tile, displays popcount (exact union).
 - `CalibrateAdopted` — unchanged, gains its consumer (row 2
   `calibrated k/n`; refusal reasons tallied in the pane-A text block).
-- NEW `SnapshotReplayed(facts, certified)` — engine, once, at
+- NEW `SnapshotReplayed(facts, certified, pages)` — engine, once, at
   `--resume` fold time (after the captures, before any work): the
   per-family fact counts and the certificate total the fold left
-  standing. Diag-only accounting; nothing in the engine reads it. A
-  resumed run regenerates evidence but not events, so its tile map
+  standing, and (2026-11-27) `pages`, the pages of the replayed
+  placements and certificates, sorted and unique, default empty, the
+  page selectors' known pages of a resume (§3B). Diag-only
+  accounting; nothing in the engine reads it. A resumed run
+  regenerates evidence but not events, so its tile map
   holds only this run's own outcomes — row 5 leads with `replayed N
   certificates · this run …` and the capture/payload panes carry the
   same line, rather than letting an empty grid read as an empty run
@@ -431,6 +565,31 @@ Changed/new event types in `data.py` (all frozen dataclasses):
   event and works at the DECLARED pitch. Report:
   `capture_facts[].pitch_fallback`, null when the capture voted. A
   CONTRADICTING vote still refuses the run and produces no event.
+- NEW `StepsMeasured(capture, measured, reason, k, rows, cols)` — the
+  engine, once per `--sawtooth` file it folds, beside the file's
+  `CaptureSteps` (ADDED 2026-11-22 with pane A's overlay, the owner's
+  go; since 2026-11-26 built from the file by `lib/sawtooth_file.to_event`
+  and trimmed to what the pane draws and says; the fact stays the record,
+  and nothing in the engine reads the event). Per analysis axis a
+  `StepsAxisMark(axis, measured, reason, regions, lines_yx, line_sign,
+  line_region, joints)`: `measured` where any region of the file
+  measured the axis, `reason` naming each region that did not;
+  `regions` per region of the file `(region index, measured, reason,
+  verdict, device_px, cell_px)` as the file gives them, the two sizes
+  null where it gives none; `lines_yx` the fact's own polylines turned
+  to `(y, x)` native px by centre, read-only views and never copies (the
+  store's fact buffers stay writeable underneath, so §0's "values only"
+  holds by the rule that facts are never written); the signs (+1
+  dropped, −1 repeated) and regions parallel to them; `joints` as
+  `(position px, signed size px)`, positive lost, negative doubled. In
+  `events.jsonl` each line is shape and dtype only, like every array.
+  Report: `capture_facts[].steps` (the block's last key), with the
+  top-level `sawtooth` flag of `/status` (some capture has a file's
+  event), measured,
+  reason and k, per axis the
+  counts (lines, joints), measured and reason, and per region its
+  index, measured flag, reason, verdict, `device_px` and `cell_px`
+  (null where the file gives none), never an array; null with no file.
 - `TileOutcome`, `CloseCheck`, `SurveyDone`, `JobDone`, `RunDone` —
   unchanged (diag stops collapsing floor into attempted).
 - 2026-10-12 (cmy receiver A7): `RunOpen += family` (the row's family
@@ -451,17 +610,35 @@ Changed/new event types in `data.py` (all frozen dataclasses):
   Nothing consumes it: admission, evidence, done projection and
   certificates are untouched, and a resume that re-folds the same
   placements says so again.
+- NEW `PluginSwitched(off, cause)` (2026-11-21, §0 amended) — engine,
+  at its loop top, once per change of the APPLIED off-set; `cause` is
+  `operator` (a click) or `all_on` (the engine's own flip). Nothing in
+  diag consumes it: model and readout do not fold it, the pane reads
+  `scheduler.switch` off the switch itself, and `report.json` and the
+  CLI epilogue carry no switch. So `events.jsonl` is the record that a
+  run was held by hand.
 
 ## 5. Transport
 
 - `/status` (1 Hz poll): folds `events[cursor:]`, returns rows,
   revision (= `len(events)` at fold), now/last, scheduler block, close
   block, capture list (`ordinal · sha12`), page list, per-pane
-  revision.
+  revision, and `sawtooth` (2026-11-27: whether any capture has a
+  `--sawtooth` file's event; the page shows pane A's full-lines switch
+  only then).
 - `/pane/<pane>-<selector>.png?rev=…` (selector = capture ordinal for
   the capture pane, page otherwise): rendered from the last `/status`
   fold, cached by (pane, selector, revision). A request for an unknown
   pane or selector 404s with a naming line.
+- `POST /switch` with `{"off": [row, ...]}` (the whole set the pane
+  wants off, 2026-11-21): sets the operator's switch and answers its
+  standing `{"rev", "off"}`; `/status` carries the same under
+  `scheduler.switch`, and a viewer with no engine behind it carries
+  none. 400 names the refusal — a Content-Length that is not an
+  integer in 0..65536, a body that is not a JSON object, an `off` that
+  is missing or not a list of strings, an unknown row; 404 the
+  engine-less viewer; 409 the pinned viewer (the run has ended). The
+  one route that writes.
 - End of run: pin final panes for every capture/page BEFORE the server
   stops; bounded grace (~2.5 s) only if a browser ever connected —
   the e018 lesson (0/40 final frames seen without it).
@@ -493,7 +670,8 @@ Changed/new event types in `data.py` (all frozen dataclasses):
 - Palette: carried semantic palette — certified green, below-floor
   amber, attempted-failed orange, addressed pale blue, done cyan,
   transient purple, contradiction deep red (sticky), region hues from
-  the 12-hue table.
+  the 12-hue table; on pane A the step lines in evidence blue and the
+  scanner's joints in their own magenta (§3A).
 
 ## 7. Not built (deliberate)
 

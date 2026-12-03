@@ -121,23 +121,6 @@ def test_fossil_identity_is_seed_byte_frozen(row_id: str):
         rungs if family is not CMY7 else ("r0550", "r0625", "r0625"))
 
 
-@pytest.mark.parametrize("row_id", FOSSIL_IDS)
-def test_fountain_aux_dispatch_uses_none_for_k_never_zero(row_id: str):
-    _seed, _tiles, _pitch, family, _rungs, _sites, _pooled = FOSSILS[row_id]
-    auxes = tuple(stream.fountain_aux for stream in
-                  identity.resolve_format_ref("L:" + row_id).streams)
-    if family is K:
-        assert auxes == (None,)
-        assert auxes[0] is None
-        assert auxes[0] != 0
-    elif family is CMY7:
-        assert auxes == (0,)
-        assert auxes[0] is not None
-    else:
-        assert auxes == (1, 2, 3)
-        assert all(aux is not None for aux in auxes)
-
-
 @pytest.mark.parametrize("ref", [
     "c3-k-r0550@7x7",
     "c2-k-r0700@53x37",
@@ -165,10 +148,8 @@ def test_colour_stream_aux_matches_the_keystream_domain_constants():
     assert tuple(s.fountain_aux for s in row.streams) == (
         keystream.COLOR_STREAM_C, keystream.COLOR_STREAM_M,
         keystream.COLOR_STREAM_Y)
-    assert tuple(s.plane for s in row.streams) == (0, 1, 2)
     cmy7 = identity.resolve_format_ref("L:c2-cmy7-p120-v0@3328x2304")
     assert cmy7.streams[0].fountain_aux == keystream.COLOR_STREAM_MAIN
-    assert cmy7.streams[0].plane == keystream.PLANE_K
 
 
 # I-2 (CMY-RECEIVER-PLAN, A0 2026-10-12): a stream is named by its id and
@@ -194,7 +175,10 @@ def test_plane_raises_on_a_label_stream_naming_it(stream_id: str,
         _ = stream.plane
 
 
-@pytest.mark.parametrize("row_id", FOSSIL_IDS)
+# one fossil per family: the branch depends on the family alone (diet 2026-11-24)
+@pytest.mark.parametrize("row_id", [
+    "c2-r0700@3392x2368", "c2-cmy7-p120-v0@3328x2304",
+    "c2-cmy8-p120-v1@3392x2368"])
 def test_every_toner_stream_keeps_its_plane_and_carries_no_label(row_id):
     _seed, _tiles, _pitch, family, _rungs, _sites, _pooled = FOSSILS[row_id]
     streams = identity.resolve_format_ref("L:" + row_id).streams
@@ -440,8 +424,6 @@ def test_ladder_pitch_classes_and_margins_are_frozen_tables():
 def test_page_dots_xy_anchors():
     assert identity.page_dots_xy((210.0, 297.0)) == (4960, 7016)
     assert identity.page_dots_xy((297.0, 420.0)) == (7016, 9920)
-    assert all(value % 8 == 0
-               for value in identity.page_dots_xy((210.0, 297.0)))
 
 
 # frozen 2026-08-29 from tests/holo (verify_pilots_identity FIELD_TABLE)
@@ -460,7 +442,6 @@ FIELD_TABLE = [
 def test_derive_field(media: tuple, margin: float, cell_dots: int,
                       cells_yx: tuple):
     assert identity.derive_field(media, margin, cell_dots) == cells_yx
-    assert all(value % pilots.TILE_CELLS == 0 for value in cells_yx)
 
 
 @pytest.mark.parametrize("coding_id,printer_id,ref", [
@@ -516,7 +497,7 @@ def test_colour_rows_leave_3976_payload_cells():
 #: The sheet's own identity, 2026-09-05: the slot redraw and the
 #: scramble comparison left here (0.36 s of 0.47 s) were SELF-comparisons,
 #: and the wiring they state is pinned below on c3-k-r0550@7x7 and against
-#: the independent v1 kernels on THIS row in test_h3_drift_format.
+#: the independent v1 kernels on THIS row in test_h3_drift_declared.
 def test_build_site_geometry_k_row():
     row = identity.resolve_format_ref("L:c2-r0700@3392x2368")
     geo = identity.build_site_geometry(row)

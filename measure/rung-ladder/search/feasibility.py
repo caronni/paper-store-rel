@@ -1,6 +1,9 @@
 """Build feasibility of the overnight grid, seed 0 of every config (build only, no audit)."""
 import sys, time, json, itertools
-sys.path.insert(0, "scratch/rung-ladder-20260930/search")
+from pathlib import Path
+_ROOT: Path = Path(__file__).resolve().parents[3]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+sys.path.insert(0, str(MAIN / "scratch/rung-ladder-20260930/search"))
 import common
 from concurrent.futures import ProcessPoolExecutor
 import multiprocessing as mp

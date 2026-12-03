@@ -4,6 +4,8 @@ import importlib.util
 from fractions import Fraction
 from types import SimpleNamespace
 
+import pytest
+
 from holo.receiver import engine, schedule
 from holo.receiver.descriptor import KEY_KINDS
 from holo.receiver.format import identity
@@ -33,6 +35,18 @@ from holo.receiver.tests import _h3_support
 # cold placement), so the ladder gains `241 tiles.retry retry_cmy` and
 # the generated block follows; the descriptor rows and every other price
 # unchanged, `tiles.cond` stays at the scan's 20.
+# 2026-11-21 (STEP-TERMS-PLAN F1): the fold dispatch types `CaptureSteps`
+# (`_fold_capture_steps`, in store_folds_steps); SCHEDULE.md's block
+# regenerated: `place` reads `window_steps`, the twentieth key family,
+# which no fold writes yet.  No row, price or escalation moved.
+# 2026-11-26 (SAWTOOTH-SPLIT step 2a): the `steps` row (F5, price 10) left
+# the engine; SCHEDULE.md's block regenerated: eighteen descriptor rows
+# again and the survey alone at 10, no longer a same-price peer.  The fold
+# dispatch, every other row, price and escalation unchanged.
+# 2026-11-26 (SAWTOOTH-SPLIT step 3): `window_steps` left the vocabulary;
+# SCHEDULE.md's block regenerated: `place` reads its five families of
+# before 2026-11-21, nineteen key families.  The fold dispatch, every row,
+# price and escalation unchanged.
 
 SCHEDULE_MD = _h3_support.HOLO3_ROOT / "docs" / "SCHEDULE.md"
 
@@ -51,6 +65,7 @@ POOLED_LINE = "  170*n  color.pooled_ctx pooled_ctx"
 FOLD_DISPATCH_GOLDEN = {
     "AttemptFact": "_fold_attempt",
     "Capture": "_fold_capture",
+    "CaptureSteps": "_fold_capture_steps",
     "CaptureSurvey": "_fold_survey",
     "Certificate": "_fold_certificate",
     "ColorCtxPopulation": "_fold_color_pop",
@@ -68,6 +83,19 @@ FOLD_DISPATCH_GOLDEN = {
     "Window": "_fold_window",
     "WindowEvidence": "_fold_evidence",
 }
+
+@pytest.fixture(scope="module")
+def rendered() -> tuple[str, ...]:
+    """The table rendered once for the module (test diet, 2026-11-24)."""
+    return schedule.render(engine.DESCRIPTORS)
+
+
+@pytest.fixture(scope="module")
+def ladder() -> tuple[tuple[int, str, str, bool, int], ...]:
+    """The price ladder computed once for the module (whole-lane review,
+    2026-11-24: each call re-parses the plugin sources)."""
+    return schedule.price_ladder(engine.DESCRIPTORS)
+
 
 def _fenced_block(text: str) -> tuple[str, ...]:
     lines = text.splitlines()
@@ -99,12 +127,12 @@ def _rendered_ladder_block(lines: tuple[str, ...]) -> tuple[str, ...]:
     return lines[start + 1:lines.index("", start)]
 
 
-def test_every_ladder_row_is_the_line_the_rendered_block_carries():
+def test_every_ladder_row_is_the_line_the_rendered_block_carries(rendered,
+                                                                 ladder):
     # SCHEDULE.md pins the RENDERING byte for byte (below); this pins the
     # structured return against it, so a row that changed price or stage
     # without the doc moving is a failure here and not a silent re-spell.
-    ladder = schedule.price_ladder(engine.DESCRIPTORS)
-    block = _rendered_ladder_block(schedule.render(engine.DESCRIPTORS))
+    block = _rendered_ladder_block(rendered)
     checks = _h3_support.Checks("price_ladder rows vs rendered block")
     checks.equal("one rendered line per ladder row", len(block), len(ladder))
     for (price, name, stage, shared, ordinal), line in zip(ladder, block):
@@ -115,8 +143,7 @@ def test_every_ladder_row_is_the_line_the_rendered_block_carries():
     checks.assert_clean()
 
 
-def test_the_ladder_is_sorted_and_marks_exactly_the_shared_prices():
-    ladder = schedule.price_ladder(engine.DESCRIPTORS)
+def test_the_ladder_is_sorted_and_marks_exactly_the_shared_prices(ladder):
     assert [row[0] for row in ladder] == sorted(row[0] for row in ladder)
     shared = {price for price, _n, _s, mark, _e in ladder if mark}
     counts = {price: sum(1 for row in ladder if row[0] == price)
@@ -182,14 +209,6 @@ def test_a_declared_price_is_what_the_row_charges_on_its_first_fire():
     checks.assert_clean()
 
 
-def test_the_push_price_is_the_descriptor_cost_and_nothing_else():
-    source = (_h3_support.HOLO3_ROOT / "engine.py").read_text()
-    assert ("cost = descriptor.cost(self, worker.subject, stage, "
-            "worker.attempts," in source)
-    assert "worker.last_cost = cost" in source
-    assert "job_price" not in source and "REWORK" not in source
-
-
 def test_the_escalating_rows_are_derived_from_their_own_cost_functions():
     found = {descriptor.name: tuple(sorted(
         schedule.escalating_prices(descriptor)))
@@ -200,13 +219,13 @@ def test_the_escalating_rows_are_derived_from_their_own_cost_functions():
         ESCALATING_GOLDEN)
 
 
-def test_the_ladder_prints_the_escalation_instead_of_a_flat_lie():
-    assert ESCALATION_LINE in schedule.ladder_rows(engine.DESCRIPTORS)
-    assert POOLED_LINE in schedule.ladder_rows(engine.DESCRIPTORS), (
+def test_the_ladder_prints_the_escalation_instead_of_a_flat_lie(rendered):
+    # `render` carries `ladder_rows` verbatim (schedule.render), so the
+    # rendered lines are the ladder's (whole-lane review, 2026-11-24).
+    assert ESCALATION_LINE in rendered
+    assert POOLED_LINE in rendered, (
         "the ladder columns are derived from the widest row: a fixed "
         "width silently ran the name into the stage")
-    rendered = schedule.render(engine.DESCRIPTORS)
-    assert ESCALATION_LINE in rendered
     assert any(line.startswith("price ladder")
                and schedule.ESCALATION in line for line in rendered), (
         "the ladder legend must say what the mark means")
@@ -257,14 +276,14 @@ def test_the_key_derivation_still_detects_a_planted_subscription(tmp_path):
     assert schedule._key_constants(module, "_absent") == ()
 
 
-def test_the_rendered_table_is_what_schedule_md_carries():
+def test_the_rendered_table_is_what_schedule_md_carries(rendered):
     _h3_support.assert_measured("SCHEDULE.md generated block",
                                _fenced_block(SCHEDULE_MD.read_text()),
-                               schedule.render(engine.DESCRIPTORS))
+                               rendered)
 
 
-def test_the_rendered_table_names_every_row_and_every_key_family():
-    lines = schedule.render(engine.DESCRIPTORS)
+def test_the_rendered_table_names_every_row_and_every_key_family(rendered):
+    lines = rendered
     checks = _h3_support.Checks("rendered coverage")
     for descriptor in engine.DESCRIPTORS:
         checks.check(f"row {descriptor.name} is rendered",
@@ -275,9 +294,8 @@ def test_the_rendered_table_names_every_row_and_every_key_family():
     checks.assert_clean()
 
 
-def test_a_declared_format_only_adds_its_header_line():
+def test_a_declared_format_only_adds_its_header_line(rendered):
     row = identity.resolve_format_ref(FORMAT_REF)
-    bare = schedule.render(engine.DESCRIPTORS)
     named = schedule.render(engine.DESCRIPTORS, row)
     assert named[0] == f"format {row.display_id}  family K"
-    assert named[2:] == bare
+    assert named[2:] == rendered

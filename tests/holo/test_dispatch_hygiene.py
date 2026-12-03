@@ -7,9 +7,6 @@ review-time greps, pinned so a regression cannot land silently:
    src/holo/format/.
 2. codec-id string comparison is never used as a dispatch key outside
    src/holo/format/ (codec_id remains an informative label).
-3. Nothing calls ``scale_plan``/``_scale_plan`` with the retired
-   ``codec_id=`` keyword (the P1 signature is (codec_family, n_streams))
-   — anywhere, including the corpus-replay harness.
 """
 from __future__ import annotations
 

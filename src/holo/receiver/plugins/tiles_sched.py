@@ -13,6 +13,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
+import numpy as np
+
 from .. import sched_trace
 from ..data import (
     AttemptFact,
@@ -84,20 +86,37 @@ def _uncertified_streams(store: object, page: int, ty: int,
 #: The trace's redundancy probe (sched_trace, DEFAULT OFF): the digest
 #: is of the ACTUAL decode input -- the assembled cut's values and cell
 #: map, the component signature, the stage and the pending streams --
-#: and it is RECORDED, NEVER ACTED ON.  The job below is submitted
-#: whatever the digest says; only the trace record carries
-#: `redundant_input`.
-def _note_cut(components: Sequence[tiles.TileCut], stage: str,
-              pending: Sequence[str]) -> None:
-    trace = sched_trace.TRACE
-    if not trace.enabled:
-        return
-    bare: list[object] = [tiles.component_signature(components)]
-    for cut in components:
-        bare.append(cut.values)
-        bare.append(cut.observed_flat)
-    trace.note_input("tile_cut", (stage, tuple(pending), *bare),
-                     bare_parts=tuple(bare))
+#: and it is RECORDED, NEVER ACTED ON.  The job is submitted whatever
+#: the digest says; only the trace record carries `redundant_input`.
+#: Since the cut is built in the job (MAIN-THREAD-2026-11-27 4.4), so
+#: are its digests: prepare reads on the engine thread whether the trace
+#: is armed and, if it is, hands the job this function, which
+#: `tiles.attempt_many` calls on the built cut after its meter is read.
+#: The parts are the ones prepare digested before, so a cut's digest is
+#: the same bytes; the merge hands them to `sched_trace.fire_done`,
+#: which makes the repeat test.  No job reads `sched_trace.TRACE`.
+CUT_DIGEST_KIND: str = "tile_cut"
+
+
+def _cut_digests(stage: str, pending: Sequence[str],
+                 ) -> Callable[[tuple[tiles.TileCut, ...]],
+                               tuple[str, str, str]] | None:
+    if not sched_trace.TRACE.enabled:
+        return None
+    streams = tuple(pending)
+
+    def digests(components: tuple[tiles.TileCut, ...],
+                ) -> tuple[str, str, str]:
+        bare: list[object] = [tiles.component_signature(components)]
+        for cut in components:
+            bare.append(cut.values)
+            bare.append(cut.observed_flat)
+        return (CUT_DIGEST_KIND,
+                sched_trace.digest_of(CUT_DIGEST_KIND,
+                                      (stage, streams, *bare)),
+                sched_trace.digest_of("bare", tuple(bare)))
+
+    return digests
 
 
 #: ALREADY READ AT THIS GENERATION (2026-10-03, S9).  A scan's reads
@@ -144,17 +163,21 @@ def prepare_scan(store: object, subject: Subject,
     if _scanned_at(store, page, ty, tx, (capture_id, level_index), pending,
                    generation):
         return None
-    cut = tiles.assemble_tile(store, page, ty, tx, capture_id, level_index)
-    if cut is None:
+    # The lane yields a cut exactly when its cover holds a record
+    # (`tiles.lane_cover`): the refusal is made here, the cut is built
+    # in the job.
+    cover = tiles.lane_cover(store, page, ty, tx, capture_id, level_index)
+    if cover is None:
         return None
-    components = (cut,)
+    plan = tiles.cut_plan(store, page, ty, tx, (cover,))
     row = store.row
     site_geometry = store.geometry
-    _note_cut(components, tiles.STAGE_SCAN, pending)
+    digests = _cut_digests(tiles.STAGE_SCAN, pending)
 
     def job() -> JobResult:
-        return tiles.attempt_many(row, site_geometry, components, pending,
-                                  tiles.STAGE_SCAN, generation)
+        return tiles.attempt_many(row, site_geometry, plan, pending,
+                                  tiles.STAGE_SCAN, generation,
+                                  digests=digests)
 
     return job
 
@@ -194,16 +217,18 @@ def prepare_union(store: object, subject: Subject,
     # no current verdict, falls through and returns None at `arms_union`.
     if _unioned_at(store, page, ty, tx, ppc, pending, generation):
         return None
-    components = tiles.assemble_union(store, page, ty, tx, ppc)
-    if not tiles.arms_union(components):
+    covers = tiles.union_covers(store, page, ty, tx, ppc)
+    if not tiles.arms_union(covers):
         return None
+    plan = tiles.cut_plan(store, page, ty, tx, covers)
     row = store.row
     site_geometry = store.geometry
-    _note_cut(components, tiles.STAGE_UNION, pending)
+    digests = _cut_digests(tiles.STAGE_UNION, pending)
 
     def job() -> JobResult:
-        return tiles.attempt_many(row, site_geometry, components, pending,
-                                  tiles.STAGE_UNION, generation)
+        return tiles.attempt_many(row, site_geometry, plan, pending,
+                                  tiles.STAGE_UNION, generation,
+                                  digests=digests)
 
     return job
 
@@ -233,26 +258,28 @@ COND_BASELINES: frozenset[str] = frozenset({tiles.OUTCOME_FAILED,
 #: generation, and only while its stream is uncertified and the
 #: component-keyed ledger still holds a baseline in `outcomes` on
 #: exactly these components -- `tiles.retry`'s and `tiles.cond`'s one
-#: floor.
+#: floor.  Decided from the covers, which name the lanes the cut will
+#: have (`tiles.lane_cover`); the cut itself is the job's.
 def _baseline_cut(store: object, subject: Subject,
                   outcomes: frozenset[str],
-                  ) -> tuple[tuple[tiles.TileCut, ...], int] | None:
+                  ) -> tuple[tiles.CutPlan, int] | None:
     origin, page, ty, tx, stream_id, lane, capture_id = subject
     if origin == tiles.STAGE_SCAN:
-        cut = tiles.assemble_tile(store, page, ty, tx, capture_id, lane)
-        components = () if cut is None else (cut,)
+        cover = tiles.lane_cover(store, page, ty, tx, capture_id, lane)
+        covers = () if cover is None else (cover,)
     else:
-        components = tiles.assemble_union(store, page, ty, tx, lane)
-        if not tiles.arms_union(components):
+        covers = tiles.union_covers(store, page, ty, tx, lane)
+        if not tiles.arms_union(covers):
             return None
-    if not components:
+    if not covers:
         return None
     if store.has_certificate((page, ty, tx, stream_id)):
         return None
-    baseline = tiles.attempt_key(page, ty, tx, stream_id, origin, components)
+    baseline = tiles.attempt_key(page, ty, tx, stream_id, origin, covers)
     if store.attempt_outcome(baseline) not in outcomes:
         return None
-    return components, _origin_generation(store, subject)
+    return (tiles.cut_plan(store, page, ty, tx, covers),
+            _origin_generation(store, subject))
 
 
 #: Retry is ordinary priced work.  v1 suppressed it on a terminal
@@ -265,15 +292,15 @@ def prepare_retry(store: object, subject: Subject,
     baseline_cut = _baseline_cut(store, subject, RETRY_BASELINES)
     if baseline_cut is None:
         return None
-    components, generation = baseline_cut
+    plan, generation = baseline_cut
     row = store.row
     site_geometry = store.geometry
-    _note_cut(components, tiles.STAGE_RETRY150, (stream_id,))
+    digests = _cut_digests(tiles.STAGE_RETRY150, (stream_id,))
 
     def job() -> JobResult:
-        return tiles.attempt_many(row, site_geometry, components,
-                                  (stream_id,), tiles.STAGE_RETRY150,
-                                  generation)
+        return tiles.attempt_many(row, site_geometry, plan, (stream_id,),
+                                  tiles.STAGE_RETRY150, generation,
+                                  digests=digests)
 
     return job
 
@@ -532,16 +559,16 @@ def _cond_eligible(store: object, subject: Subject) -> bool:
 
 #: The retry's cut, decoded given the sibling: its label bits re-encoded
 #: from its certificate (`color_sites.certified_stream_bits`, sequential,
-#: what the demap reads) in the job, off the engine thread.  A
-#: certificate it mints is an ordinary one, and a conflicting one raises
-#: as every certificate does.
+#: what the demap reads) in the job, off the engine thread, inside the
+#: job's meter (2026-11-27).  A certificate it mints is an ordinary one,
+#: and a conflicting one raises as every certificate does.
 def prepare_cond(store: object, subject: Subject,
                  stage: str) -> Job | None:
     _origin, page, ty, tx, stream_id, _lane, _capture_id = subject
     baseline_cut = _baseline_cut(store, subject, COND_BASELINES)
     if baseline_cut is None:
         return None
-    components, generation = baseline_cut
+    plan, generation = baseline_cut
     row = store.row
     sibling = _label_sibling(row, stream_id)
     certificate = store.certificate((page, ty, tx, sibling.stream_id))
@@ -549,14 +576,16 @@ def prepare_cond(store: object, subject: Subject,
         return None
     counter = row.tile_counter(page, ty, tx)
     site_geometry = store.geometry
-    _note_cut(components, tiles.STAGE_COND150, (stream_id,))
+    digests = _cut_digests(tiles.STAGE_COND150, (stream_id,))
+
+    def sibling_bits() -> np.ndarray:
+        return color_sites.certified_stream_bits(row, sibling, counter,
+                                                 certificate)
 
     def job() -> JobResult:
-        bits = color_sites.certified_stream_bits(row, sibling, counter,
-                                                 certificate)
-        return tiles.attempt_many(row, site_geometry, components,
-                                  (stream_id,), tiles.STAGE_COND150,
-                                  generation, bits)
+        return tiles.attempt_many(row, site_geometry, plan, (stream_id,),
+                                  tiles.STAGE_COND150, generation,
+                                  sibling_bits, digests)
 
     return job
 

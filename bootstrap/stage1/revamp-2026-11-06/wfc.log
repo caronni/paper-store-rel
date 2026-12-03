@@ -1,0 +1,8 @@
+V0 today                                     a.py 786 chars 28 lines | glyphs 1880 on 32 lines | TOTAL 2794 (-51) | round trip True 
+V1 print(f(0,c)) after the dump  (+13)       a.py 799 chars 29 lines | glyphs 1880 on 32 lines | TOTAL 2807 (-38) | round trip True | prints VF61
+V1b print(n,f(0,c))             (+15)        a.py 801 chars 29 lines | glyphs 1880 on 32 lines | TOTAL 2809 (-36) | round trip True 
+V2 chain by prefix c[:j]         (+20)       a.py 806 chars 28 lines | glyphs 1881 on 32 lines | TOTAL 2815 (-30) | round trip True 
+V3 chain by the seed q (global)  (+17)       a.py 803 chars 30 lines | glyphs 1883 on 32 lines | TOTAL 2814 (-31) | round trip True 
+V4 owner's chain through the codes (+26)     a.py 812 chars 28 lines | glyphs 1881 on 32 lines | TOTAL 2821 (-24) | round trip True 
+V5 d() first, slice c[:414]      (-2)        a.py 784 chars 28 lines | glyphs 1880 on 32 lines | TOTAL 2792 (-53) | round trip True | b.py would be 3557 B (today 3688)
+V6 = V5 + V1                      (+11)      a.py 797 chars 29 lines | glyphs 1880 on 32 lines | TOTAL 2805 (-40) | round trip True 

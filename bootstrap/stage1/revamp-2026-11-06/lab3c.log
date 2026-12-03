@@ -1,0 +1,10 @@
+== tuples under Astra's nested form with ~, no parameter (& key); base 2,794
+orders (0,1,2,3,4,6)                                 d() 360 chars 12 lines | a.py 746 | glyphs 1887 on 32 | TOTAL 2761 (-33) | rt True
+orders (0,1,2,3,4,6,17)                              d() 363 chars 12 lines | a.py 749 | glyphs 1886 on 32 | TOTAL 2763 (-31) | rt True
+orders (0,1,2,3,4,6,13)                              d() 363 chars 12 lines | a.py 749 | glyphs 1886 on 32 | TOTAL 2763 (-31) | rt True
+orders (0,1,2,3,4,6,8)                               d() 362 chars 12 lines | a.py 748 | glyphs 1890 on 32 | TOTAL 2766 (-28) | rt True
+orders (0,1,2,3,5,6)                                 d() 360 chars 12 lines | a.py 746 | glyphs 1893 on 32 | TOTAL 2767 (-27) | rt True
+orders (0,1,2,3,4,5,6)                               d() 362 chars 12 lines | a.py 748 | glyphs 1897 on 32 | TOTAL 2773 (-21) | rt True
+orders (0,1,2,3,4,6,17,22)                           d() 366 chars 12 lines | a.py 752 | glyphs 1885 on 32 | TOTAL 2765 (-29) | rt True
+orders (0,1,2,3,4,7)                                 d() 360 chars 12 lines | a.py 746 | glyphs 1890 on 32 | TOTAL 2764 (-30) | rt True
+orders (0,1,2,3,4)                                   d() 358 chars 12 lines | a.py 744 | glyphs 1900 on 32 | TOTAL 2772 (-22) | rt True

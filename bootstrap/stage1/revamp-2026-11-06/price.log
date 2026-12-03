@@ -1,0 +1,6 @@
+R2 payload: c.py 15262 B under b.py 3688 B; stage-4 block: d.py 13004 B cold
+  R2 at the chain's orders (0,1,2,3,4,6):     5587 B in 1.7 s   [sizes.txt 5,587]
+  R2 under today's seven masks:             5510 B in 1.8 s
+  stage-4 at the header's (0,1,2,3,5,8,13,16): 3908 B in 1.2 s   [record 3,908]
+  stage-4 at the chain's orders:             3946 B in 1.1 s   [record 3,946]
+  stage-4 under today's seven masks:         3983 B in 1.1 s

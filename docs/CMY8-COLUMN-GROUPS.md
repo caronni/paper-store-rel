@@ -57,7 +57,7 @@ encoded symbol has one width S; at a fixed cell count per plane
 (4096 − p) and a fixed S, the rate is fixed. Asymmetry therefore has
 exactly two axes: change the bits a tile carries (this design), or
 change the cells a codeword spans (§7: supertiles, cross-plane
-borrowing, furniture — rejected or dominated).
+borrowing, pilots — rejected or dominated).
 
 ## 2. The fundament: the pool is column-separable
 
@@ -313,7 +313,7 @@ INDEPENDENT-PLANES §H's "~4 pp Y margin" stands as its own estimate.
 
 ## 5. What does not change
 
-p120 furniture, dust, BCH words and counters, slot permutation,
+p120 pilots, dust, BCH words and counters, slot permutation,
 detection, registration, per-(tile, stream) LDPC certification (the
 tile codec already produced per-stream widths — holo3 `StreamFact`
 carries `user_bits`/`symbol_bits` per stream; src/holo
@@ -374,7 +374,7 @@ fountain's only job is to accept the narrower result without waste.
   grained and fountain-free, but the C/M codewords get shorter and more
   fragile exactly when Y is dead and they are all that is left —
   strictly worse than today under plane death.
-- **Moving furniture** (drop Y's address word for ~100 cells, a ~2.4%
+- **Moving pilots** (drop Y's address word for ~100 cells, a ~2.4%
   rate cut): small, and Y loses its own placement anchor.
 - **Y at c3** — DOMINATED per INDEPENDENT-PLANES §H, and it changes
   Y's bits per tile, so it needs this mechanism anyway. Solving the
@@ -384,7 +384,7 @@ fountain's only job is to accept the narrower result without waste.
 
 §4's worked examples say "exact widths, p120" and mean it more strongly
 than it reads. A stream's width is `S = k_bits − p − 33`, so every
-width moves with the furniture density `p`, and `(Z, bounds, carried)`
+width moves with the pilot density `p`, and `(Z, bounds, carried)`
 is a pure function of the widths — which makes Z a function of `p` too.
 Since the p axis became emittable and readable (FORMAT-SPACE §18,
 HOLO-DESIGN §13.37), a triplet can be spelled at any lawful `p`, and

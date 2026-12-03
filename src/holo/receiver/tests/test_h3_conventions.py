@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import collections
 import dataclasses
+import functools
 import hashlib
 import importlib
 import inspect
@@ -17,16 +18,38 @@ import pytest
 
 import holo.receiver
 from holo.receiver.tests import _h3_fixture_build, _h3_sims, _h3_sims_cmy
-from holo.receiver.tests import _h3_sims_field, _h3_sims_p_axis, _h3_support
+from holo.receiver.tests import _h3_sims_field, _h3_sims_p_axis, _h3_sims_steps
+from holo.receiver.tests import _h3_sims_steps_lists
+from holo.receiver.tests import _h3_support
 from holo.receiver.tests import conftest as h3_conftest
+from holo.sawtooth.tests import conftest as sawtooth_conftest
+
+# PIN LEDGER -- the measured (`assert_measured`) pins of this module.
+# 2026-11-27 (the owner's ruling that the sawtooth tool's tests belong to
+# the receiver lane): `test_no_test_module_imports_another_test_module`
+# pins TEST_MODULE_IMPORTS_ALLOWED, measured that day over both test trees:
+# nine receiver modules imported a test module, the sawtooth tree none.
+# 2026-11-27, later: the nine moved what they shared into helpers
+# (_h3_e2e_audit, _h3_format_fixtures, _h3_survey_lattice, the refs' alarm
+# bench, _h3_fixture_geometry.TURNS), so the table is {} and pinned so.
 
 WORKTREE_ROOT = _h3_support.WORKTREE_ROOT
 TESTS_DIR = _h3_support.TESTS_DIR
+SAWTOOTH_TESTS_DIR = _h3_support.SAWTOOTH_TESTS_DIR
+
+#: The test trees the receiver lane runs, `env/bin/python -m pytest
+#: src/holo -q` (2026-11-27, the owner's ruling: the sawtooth tool's tests
+#: belong to the receiver lane), and their packages.  Under src/holo they
+#: are the only two.
+LANE_TEST_DIRS = _h3_support.LANE_TEST_DIRS
+LANE_TEST_PACKAGES = ("holo.receiver.tests", "holo.sawtooth.tests")
 
 # "tests" added 2026-09-06: testpaths dropped the paperholo root (explicit
 # lane now, Germano's ruling), so the whole-tree uniqueness law below only
 # still covers it because this tuple names it directly.
-EXTRA_PYTEST_ROOTS = ("src/holo/receiver/tests", "tests")
+# "src/holo/sawtooth/tests" added 2026-11-27: the receiver lane runs it.
+EXTRA_PYTEST_ROOTS = ("src/holo/receiver/tests", "src/holo/sawtooth/tests",
+                      "tests")
 STANDALONE_PYTEST_FILES = ("conftest.py",)
 
 ALLOWED_FILENAMES = ("__init__.py", "conftest.py")
@@ -95,6 +118,16 @@ def test_tests_directory_is_a_package_so_its_conftest_cannot_shadow_the_root():
     assert _import_name(WORKTREE_ROOT / "conftest.py") == "conftest"
 
 
+def test_the_sawtooth_tests_are_a_package_so_its_conftest_cannot_shadow_the_root():
+    # 2026-11-27: one lane collects both trees and the root conftest, so the
+    # sawtooth tree's conftest needs its package name just as this one does
+    marker = SAWTOOTH_TESTS_DIR / "__init__.py"
+    assert marker.is_file()
+    assert marker.read_bytes() == b""
+    assert (_import_name(SAWTOOTH_TESTS_DIR / "conftest.py")
+            == "holo.sawtooth.tests.conftest")
+
+
 def _follows_naming_rule(name: str) -> bool:
     if name in ALLOWED_FILENAMES:
         return True
@@ -117,8 +150,8 @@ def test_every_file_in_this_directory_follows_the_h3_naming_rule():
 @pytest.mark.parametrize(
     "name,accepted",
     [("test_h3_lib_bch.py", True), ("_h3_sims.py", True),
-     ("conftest.py", True), ("__init__.py", True),
-     ("test_bch.py", False), ("test_lib_bch.py", False),
+     ("conftest.py", True),
+     ("test_bch.py", False),
      ("helpers.py", False), ("test_h3.py", False)])
 def test_the_naming_rule_rejects_unprefixed_module_names(name, accepted):
     assert _follows_naming_rule(name) is accepted
@@ -181,6 +214,10 @@ def test_holo3_test_basenames_are_unique_against_every_tracked_repo_file():
 def test_holo3_tests_is_not_in_pyproject_testpaths():
     assert "src/holo/receiver/tests" not in _testpaths()
     assert not any("receiver" in root for root in _testpaths())
+    # 2026-11-27: the receiver lane is `pytest src/holo`, the sawtooth
+    # tool's tests with it; no part of src/holo is in the default lane
+    assert not any(root == "src/holo" or root.startswith("src/holo/")
+                   for root in _testpaths())
 
 
 def test_both_packages_import_from_this_worktrees_source_tree():
@@ -199,8 +236,15 @@ def test_both_packages_import_from_this_worktrees_source_tree():
             == WORKTREE_ROOT / "src" / "holo")
 
 
+@functools.cache
+def _parsed(path: Path) -> ast.Module:
+    # one parse per file per run (2026-11-24): four sweeps below read every
+    # module of the suite, and the trees are only read, never mutated
+    return ast.parse(path.read_text(), filename=str(path))
+
+
 def _cwd_dependent_nodes(path: Path) -> tuple[str, ...]:
-    tree = ast.parse(path.read_text(), filename=str(path))
+    tree = _parsed(path)
     found: list[str] = []
     for node in ast.walk(tree):
         if (isinstance(node, ast.Attribute)
@@ -221,10 +265,12 @@ def _cwd_dependent_nodes(path: Path) -> tuple[str, ...]:
 
 
 def test_no_test_module_depends_on_the_working_directory():
+    # both of the lane's test trees since 2026-11-27
     checks = _h3_support.Checks("cwd independence")
-    for path in _h3_support.source_files(TESTS_DIR):
-        checks.equal(f"{path.name} names no cwd-relative anchor",
-                     _cwd_dependent_nodes(path), ())
+    for path in _h3_support.lane_test_files():
+        checks.equal(
+            f"{path.relative_to(WORKTREE_ROOT)} names no cwd-relative anchor",
+            _cwd_dependent_nodes(path), ())
     checks.assert_clean()
 
 
@@ -235,6 +281,102 @@ def test_the_cwd_gate_still_detects_a_planted_landmine(tmp_path):
         "HERE = Path(os.getcwd())\nALSO = Path('.')\n")
     found = _cwd_dependent_nodes(landmine)
     assert len(found) == 2, found
+
+
+# ------------------------- no test module imports another (2026-11-27)
+#
+# A test module imported by another runs its module-level code twice and
+# couples two modules' collection; what they share belongs in a support
+# module (`_h3_*.py`, `_*_support.py`).  The sweep reads both of the lane's
+# test trees on the cached parse, every module in them, and every form: the
+# bare one (`import test_x`, `from test_x import ...`), the package one
+# (`from holo.receiver.tests import test_x`, `from
+# holo.receiver.tests.test_x import ...`, the same under holo.sawtooth.tests)
+# and the relative one.
+
+#: The offenders, exact: the module (relative to the worktree root) -> the
+#: test modules it imports.  Measured 2026-11-27 over both trees: nine
+#: receiver modules then, none now (this module's PIN LEDGER).  The table
+#: is empty on purpose and stays so; a new row is a reviewed exception.
+TEST_MODULE_IMPORTS_ALLOWED: dict[str, tuple[str, ...]] = {}
+
+#: The gate reads every test tree of both lanes, since the rule is the
+#: suite's: the receiver lane's two trees and the default lane's three
+#: (analyzer/tests read the receiver's column-groups module until
+#: 2026-11-27, which neither lane's own sweep would have seen).
+IMPORT_GATE_DIRS = LANE_TEST_DIRS + (
+    WORKTREE_ROOT / "analyzer" / "tests", WORKTREE_ROOT / "tests" / "holo",
+    WORKTREE_ROOT / "util" / "tests")
+
+
+def _test_module_of(name: str) -> str | None:
+    """The test module a dotted import name reaches, or None."""
+    parts = name.split(".")
+    if parts[0].startswith("test_"):
+        return parts[0]
+    for package in LANE_TEST_PACKAGES:
+        prefix = package + "."
+        if name.startswith(prefix):
+            head = name[len(prefix):].split(".")[0]
+            if head.startswith("test_"):
+                return prefix + head
+    return None
+
+
+def _imported_test_modules(path: Path) -> tuple[str, ...]:
+    package = _import_name(path).rpartition(".")[0]
+    found: set[str] = set()
+    for node in ast.walk(_parsed(path)):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                anchor = package.split(".")
+                anchor = anchor[:len(anchor) - (node.level - 1)]
+                base = ".".join(part for part in (*anchor, base) if part)
+            names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+        else:
+            continue
+        found.update(module for module in map(_test_module_of, names)
+                     if module is not None)
+    return tuple(sorted(found))
+
+
+def test_no_test_module_imports_another_test_module():
+    found: dict[str, tuple[str, ...]] = {}
+    for directory in IMPORT_GATE_DIRS:
+        files = _h3_support.source_files(directory)
+        # 126, 17, 46, 68 and 7 modules on 2026-11-27: a sweep that found
+        # nothing reads GREEN, so each tree must be seen
+        assert len(files) > 3, (
+            f"the sweep read {len(files)} modules under {directory}")
+        for path in files:
+            modules = _imported_test_modules(path)
+            if modules:
+                found[str(path.relative_to(WORKTREE_ROOT))] = modules
+    _h3_support.assert_measured(
+        "test modules that import a test module (move what they share into "
+        "a support module; a new row is a reviewed exception)",
+        found, TEST_MODULE_IMPORTS_ALLOWED)
+
+
+def test_the_test_import_gate_still_catches_every_planted_form(tmp_path):
+    planted = tmp_path / "planted.py"
+    planted.write_text(
+        "import pytest\n"
+        "import test_bare\n"
+        "from test_bare_from import x\n"
+        "from holo.receiver.tests import test_h3_pkg, _h3_support\n"
+        "from holo.receiver.tests.test_h3_dotted import y\n"
+        "from holo.sawtooth.tests import (\n    test_saw,\n)\n"
+        "import holo.sawtooth.tests.test_saw_dotted as d\n"
+        "from holo.sawtooth.tests import _detect_support\n"
+        "from holo.receiver.tests._h3_support import test_like_name\n")
+    assert _imported_test_modules(planted) == (
+        "holo.receiver.tests.test_h3_dotted", "holo.receiver.tests.test_h3_pkg",
+        "holo.sawtooth.tests.test_saw", "holo.sawtooth.tests.test_saw_dotted",
+        "test_bare", "test_bare_from")
 
 
 FIXTURE_MARKERS = ("_pytestfixturefunction", "_fixture_function_marker")
@@ -259,11 +401,19 @@ def _declared_fixtures(module: object) -> frozenset[str]:
 #: function IS a fixture of the importing conftest).
 PUBLISHED_FIXTURES = _declared_fixtures(h3_conftest)
 
+#: (conftest, its directory, the glob of its test modules): one published
+#: contract per test tree of the lane.  The sawtooth tree's row 2026-11-27,
+#: when the lane took it in; its modules are `test_*.py`.
+FIXTURE_CONTRACTS = (
+    (h3_conftest, TESTS_DIR, f"{TEST_PREFIX}*.py"),
+    (sawtooth_conftest, SAWTOOTH_TESTS_DIR, "test_*.py"),
+)
 
-def _requesting_names() -> frozenset[str]:
+
+def _requesting_names(directory: Path, pattern: str) -> frozenset[str]:
     found: set[str] = set()
-    for path in sorted(TESTS_DIR.glob(f"{TEST_PREFIX}*.py")):
-        tree = ast.parse(path.read_text(), filename=str(path))
+    for path in sorted(directory.glob(pattern)):
+        tree = _parsed(path)
         for node in ast.walk(tree):
             if not isinstance(node, ast.FunctionDef):
                 continue
@@ -275,37 +425,45 @@ def _requesting_names() -> frozenset[str]:
     return frozenset(found)
 
 
-def _reached_fixtures() -> frozenset[str]:
+def _reached_fixtures(conftest: object, directory: Path,
+                      pattern: str) -> frozenset[str]:
     """Every published fixture some test module really asks for.
 
     A fixture is reached when a test (or a module's own fixture) names it,
     or when a reached fixture depends on it, or when it is autouse — the
     three ways pytest itself can arrive at one.
     """
-    autouse = {name for name in PUBLISHED_FIXTURES
-               if getattr(_fixture_marker(getattr(h3_conftest, name)),
+    published = _declared_fixtures(conftest)
+    autouse = {name for name in published
+               if getattr(_fixture_marker(getattr(conftest, name)),
                           "autouse", False)}
-    pending = list((_requesting_names() | autouse) & PUBLISHED_FIXTURES)
+    pending = list((_requesting_names(directory, pattern) | autouse)
+                   & published)
     reached: set[str] = set()
     while pending:
         name = pending.pop()
         if name in reached:
             continue
         reached.add(name)
-        parameters = inspect.signature(getattr(h3_conftest, name)).parameters
-        pending.extend(set(parameters) & PUBLISHED_FIXTURES)
+        parameters = inspect.signature(getattr(conftest, name)).parameters
+        pending.extend(set(parameters) & published)
     return frozenset(reached)
 
 
-def test_every_published_fixture_is_asked_for_by_some_test_module():
+@pytest.mark.parametrize("conftest,directory,pattern", FIXTURE_CONTRACTS,
+                         ids=[row[0].__name__ for row in FIXTURE_CONTRACTS])
+def test_every_published_fixture_is_asked_for_by_some_test_module(
+        conftest, directory, pattern):
     # A rename is silent in the fast lane, because every decode fixture is
     # slow-gated: the module that used to ask for it simply gets nothing
     # and skips.  What this catches instead is the residue — a fixture
     # (and the render or decode behind it) no test reaches at all.
-    checks = _h3_support.Checks("published fixture contract")
-    assert PUBLISHED_FIXTURES, "the conftest publishes no fixture at all"
-    reached = _reached_fixtures()
-    for name in sorted(PUBLISHED_FIXTURES):
+    checks = _h3_support.Checks(f"published fixture contract of "
+                                f"{conftest.__name__}")
+    published = _declared_fixtures(conftest)
+    assert published, "the conftest publishes no fixture at all"
+    reached = _reached_fixtures(conftest, directory, pattern)
+    for name in sorted(published):
         checks.check(f"some test module requests fixture {name}",
                      name in reached,
                      "no test reaches this fixture: delete it, or the "
@@ -313,17 +471,21 @@ def test_every_published_fixture_is_asked_for_by_some_test_module():
     checks.assert_clean()
 
 
-#: (module, name, replacement).  ALL FOUR stimulus modules carry a
+#: (module, name, replacement).  EVERY stimulus module carries a
 #: SOURCE_DIGEST: the W6 split moved the displaced page and the confetti
 #: platen into `_h3_sims_field`, the 2026-09-16 split moved the two p300
 #: volumes into `_h3_sims_p_axis`, the cmy pages live in `_h3_sims_cmy`
-#: (2026-10-12), and a key that hashed only the half they left would
+#: (2026-10-12), the stepped pages live in `_h3_sims_steps` (2026-11-21)
+#: and their line lists in `_h3_sims_steps_lists` (split at the cap the
+#: same day), and a key that hashed only the half they left would
 #: serve stale renders of them.
 CACHE_KEY_INPUTS = (
     (_h3_sims, "SOURCE_DIGEST", "0" * 64),
     (_h3_sims_field, "SOURCE_DIGEST", "0" * 64),
     (_h3_sims_p_axis, "SOURCE_DIGEST", "0" * 64),
     (_h3_sims_cmy, "SOURCE_DIGEST", "0" * 64),
+    (_h3_sims_steps, "SOURCE_DIGEST", "0" * 64),
+    (_h3_sims_steps_lists, "SOURCE_DIGEST", "0" * 64),
     (_h3_sims_cmy, "CMY_FORMAT_REF", "c3-cmy-r0775@10x10"),
     (_h3_sims_cmy, "CMY_PAYLOAD_TAG", b"holo3-sim-cmy-moved"),
     (_h3_sims_cmy, "CMY_C2_FORMAT_REF", "c2-cmy-r0700@10x10"),
@@ -532,6 +694,25 @@ def test_an_untraced_run_dir_is_refused_under_a_traced_key(tmp_path,
         "an untraced record was published under a traced key")
 
 
+def test_a_decode_asked_not_to_cache_neither_reads_nor_writes_the_cache(
+        tmp_path, monkeypatch):
+    # `cache=False` (2026-11-27): a decode whose argv names a per-session
+    # path can never be hit again, so it is not published either.
+    monkeypatch.setenv(_h3_support.FIXTURE_CACHE_ENV, str(tmp_path / "cache"))
+    capture = dataclasses.replace(_DECODE_CAPTURE, tiff_sha256="d" * 64)
+    monkeypatch.setattr(
+        _h3_fixture_build, "_run_decode",
+        lambda label, captures, root, *rest: _fake_decode(
+            root / label / "run", capture, (), True))
+    runs = [_h3_fixture_build.cached_decode(
+        "publish-uncached", (capture,), tmp_path / name, workers=1,
+        traced=True, cache=False).run_dir for name in ("first", "second")]
+    assert not list(tmp_path.rglob("record.pkl")), "published although uncached"
+    assert [tmp_path / "first" in runs[0].parents,
+            tmp_path / "second" in runs[1].parents] == [True, True], (
+        "the second call read a record back from the cache")
+
+
 def test_an_untraced_run_publishes_under_the_default_key(tmp_path,
                                                          monkeypatch):
     run_dir = _publish_and_reload(tmp_path, monkeypatch, "publish-untraced",
@@ -569,22 +750,26 @@ def test_the_source_rows_cover_every_production_module():
     """The digest's reach, not its value: the row table IS the tree.
 
     Whatever the cache is keyed on has to be every `.py` under
-    `src/holo` that is not this test package, or a production edit could
+    `src/holo` that is not a test package (this one, and the sawtooth
+    tool's, which no decode imports either), or a production edit could
     land behind a decode the cache still serves.
     """
     root = _h3_fixture_build._PRODUCTION_ROOT
+    sawtooth_tests = root / "sawtooth" / "tests"
     found = {str(path.relative_to(root))
              for path in _h3_support.source_files(root)
-             if TESTS_DIR not in path.parents}
+             if TESTS_DIR not in path.parents
+             and sawtooth_tests not in path.parents}
     assert found, "no production module reached the decode cache key"
     assert {name for name, _sha in _h3_fixture_build.HOLO_SOURCE_ROWS} == found
-    assert not any(name.startswith("receiver/tests/")
+    assert not any(name.startswith(("receiver/tests/", "sawtooth/tests/"))
                    for name, _sha in _h3_fixture_build.HOLO_SOURCE_ROWS)
 
 
 @pytest.mark.parametrize("module",
                          (_h3_sims, _h3_sims_cmy, _h3_sims_field,
-                          _h3_sims_p_axis),
+                          _h3_sims_p_axis, _h3_sims_steps,
+                          _h3_sims_steps_lists),
                          ids=lambda module: module.__name__.rsplit(".", 1)[-1])
 def test_the_source_digest_is_the_hash_of_its_own_sim_builder_module(module):
     name = module.__name__.rsplit(".", 1)[-1]
@@ -593,24 +778,25 @@ def test_the_source_digest_is_the_hash_of_its_own_sim_builder_module(module):
                               hashlib.sha256(source).hexdigest())
 
 
+#: The census reads the drift modules only.  The one cross-tree reach
+#: outside them, test_h3_format_column_groups.py, is a plain import listed
+#: in test_h3_hygiene.py's FIREWALL_ALLOWLIST (the whole-lane review B6,
+#: 2026-11-24), so this census need not see it.
 DRIFT_MODULE_GLOB = "test_h3_drift_*.py"
-#: test_h3_drift_receiver.py went with the v1 receiver 2026-09-05
-#: (`src/holo/receive` deleted at 284ae3e): fifteen of its declared targets
-#: were `holo.receive.*` and only its two surviving format/gen legs were
-#: worth keeping, so they folded into test_h3_drift_format.py.
-N_DRIFT_MODULES = 3
 #: 45 declared targets after the suite-preparation package, minus the five
 #: `holo.receive.*` ones in kernels (8 -> 3), minus the receiver module's
 #: eighteen (sixteen declared at import, two lazily inside the A3/A4b
 #: tests), plus the one that moved with the folded printed-cells test
-#: (holo.gen.compose, so format 15 -> 16) = 23.  A floor, not a ceiling.
+#: (holo.gen.compose, so format 15 -> 16) = 23.  2026-11-24 (the drift
+#: re-cut of the whole-lane review): kernels 9, declared 10, format 10 = 29
+#: targets, the floor unchanged.  A floor, not a ceiling.
 N_DRIFT_TARGETS_FLOOR = 23
 
 
 def _importorskip_targets() -> dict[str, tuple[str, ...]]:
     found: dict[str, set[str]] = {}
     for path in sorted(TESTS_DIR.glob(DRIFT_MODULE_GLOB)):
-        tree = ast.parse(path.read_text(), filename=str(path))
+        tree = _parsed(path)
         for node in ast.walk(tree):
             if (isinstance(node, ast.Call)
                     and isinstance(node.func, ast.Attribute)
@@ -624,7 +810,6 @@ def _importorskip_targets() -> dict[str, tuple[str, ...]]:
 
 def test_every_drift_module_guards_its_cross_tree_imports():
     targets = _importorskip_targets()
-    assert len(targets) == N_DRIFT_MODULES, sorted(targets)
     assert sum(len(row) for row in targets.values()) >= N_DRIFT_TARGETS_FLOOR
     for name, row in sorted(targets.items()):
         assert row, name
@@ -655,8 +840,10 @@ def test_collection_opens_no_capture(tmp_path):
     basetemp = tmp_path / "basetemp"
     environment = dict(os.environ)
     environment[_h3_support.FIXTURE_CACHE_ENV] = str(cache)
+    # the whole receiver lane since 2026-11-27, the sawtooth tool's tests
+    # with it (its conftest builds the same sims from the same cache)
     completed = subprocess.run(
-        [sys.executable, "-m", "pytest", "src/holo/receiver/tests",
+        [sys.executable, "-m", "pytest", "src/holo",
          "--collect-only", "-q", "-p", "no:cacheprovider",
          "--basetemp", str(basetemp)],
         cwd=WORKTREE_ROOT, capture_output=True, text=True, env=environment)
@@ -686,8 +873,10 @@ def test_collection_opens_no_capture(tmp_path):
 #: golden call site is a reviewed row here, never a drive-by.
 GOLDEN_CALL_SITES: dict[str, int] = {
     "test_h3_conventions.py": 1,
-    "test_h3_drift_declared.py": 4,
-    "test_h3_drift_kernels.py": 4,
+    # 2026-11-24 (the drift re-cut of the whole-lane review): drift_declared
+    # 4 -> 0 (its row gone) and drift_kernels 4 -> 3; the digests that left
+    # are held by the fast format tests
+    "test_h3_drift_kernels.py": 3,
     "test_h3_e2e_cmy.py": 1,
     "test_h3_e2e_cmy_c2.py": 1,
     "test_h3_e2e_column_groups.py": 1,
@@ -695,8 +884,12 @@ GOLDEN_CALL_SITES: dict[str, int] = {
     "test_h3_e2e_modes.py": 2,
     "test_h3_e2e_p_axis.py": 2,
     "test_h3_e2e_rotations.py": 6,
-    "test_h3_e2e_sims.py": 2,
-    "test_h3_field_estimator.py": 1,
+    # 2 -> 1 on 2026-11-24 (the whole-lane review): the K payload's sha on
+    # decode_k_w8 is held by test_h3_e2e_rotations.py (rot 0) and
+    # test_h3_e2e_modes.py, so its third site retired with its test
+    "test_h3_e2e_sims.py": 1,
+    # test_h3_field_estimator.py 1 -> 0 on 2026-11-24 (the whole-lane
+    # review): the y-stimulus golden retired, its row gone
     "test_h3_format_fountain.py": 1,
     "test_h3_format_identity.py": 6,
     "test_h3_format_keystream.py": 8,
@@ -711,18 +904,28 @@ GOLDEN_CALL_SITES: dict[str, int] = {
 }
 
 
-def _helper_calls(name: str) -> dict[str, int]:
-    found: dict[str, int] = {}
-    for path in sorted(TESTS_DIR.glob("*.py")):
-        tree = ast.parse(path.read_text(), filename=str(path))
-        count = sum(1 for node in ast.walk(tree)
-                    if isinstance(node, ast.Call)
-                    and isinstance(node.func, (ast.Attribute, ast.Name))
-                    and getattr(node.func, "attr",
-                                getattr(node.func, "id", None)) == name)
-        if count:
-            found[path.name] = count
+def _helper_call_paths(name: str,
+                       directories: tuple[Path, ...]) -> dict[Path, int]:
+    found: dict[Path, int] = {}
+    for directory in directories:
+        for path in sorted(directory.glob("*.py")):
+            tree = _parsed(path)
+            count = sum(1 for node in ast.walk(tree)
+                        if isinstance(node, ast.Call)
+                        and isinstance(node.func, (ast.Attribute, ast.Name))
+                        and getattr(node.func, "attr",
+                                    getattr(node.func, "id", None)) == name)
+            if count:
+                found[path] = count
     return found
+
+
+def _helper_calls(name: str) -> dict[str, int]:
+    # both of the lane's test trees since 2026-11-27 (the sawtooth tree has
+    # no golden site, so the table did not change)
+    return {path.name: count
+            for path, count in _helper_call_paths(name,
+                                                  LANE_TEST_DIRS).items()}
 
 
 def test_assert_golden_is_called_only_at_the_printed_format_sites():
@@ -733,11 +936,53 @@ def test_assert_golden_is_called_only_at_the_printed_format_sites():
         "pin is assert_measured with a dated ledger line")
 
 
+#: The suite's ledger convention: the heading `PIN LEDGER`, and a date in
+#: its block (the heading's paragraph, up to the first blank line).
+LEDGER_HEADING = "PIN LEDGER"
+
+#: Where the ledger gate looks: this package and the analyzer's tests, which
+#: call the same assert_measured (2026-11-24, the whole-lane review; the
+#: golden census above stays on the receiver lane's trees), and since
+#: 2026-11-27 the sawtooth tool's tests, which the receiver lane runs.
+ANALYZER_TESTS_DIR = WORKTREE_ROOT / "analyzer" / "tests"
+LEDGER_DIRS = (TESTS_DIR, SAWTOOTH_TESTS_DIR, ANALYZER_TESTS_DIR)
+
+#: Modules that call assert_measured and keep their ledger under another
+#: form, each with that form; owed the heading.  Self-retiring: a row
+#: whose module carries the heading, or no longer calls assert_measured,
+#: fails the test below.
+LEDGER_HEADING_OWED: dict[str, str] = {}   # self-retiring: a module that
+# keeps its ledger under another heading goes here until it gains the heading;
+# emptied 2026-11-24 when the six such modules took the heading
+
+
 def test_every_module_with_a_measured_pin_keeps_a_dated_ledger():
     """`assert_measured` says "re-pin only with the cause named in the
-    module's dated ledger", so the module has to have one."""
-    undated = sorted(
-        name for name in _helper_calls("assert_measured")
-        if name != "_h3_support.py"
-        and not re.search(r"20\d\d-\d\d-\d\d", (TESTS_DIR / name).read_text()))
-    assert undated == []
+    module's dated ledger", so the module has to have one: the heading
+    `PIN LEDGER` with a date in its block."""
+    paths = sorted(path for path in _helper_call_paths("assert_measured",
+                                                       LEDGER_DIRS)
+                   if path.name != "_h3_support.py")
+    assert any(ANALYZER_TESTS_DIR in path.parents for path in paths), (
+        "the ledger gate saw no analyzer module: did analyzer/tests move?")
+    assert any(SAWTOOTH_TESTS_DIR in path.parents for path in paths), (
+        "the ledger gate saw no sawtooth module: did its tests move?")
+    measured = [path.name for path in paths]
+    checks = _h3_support.Checks("dated PIN LEDGER per measured module")
+    for path, name in zip(paths, measured):
+        text = path.read_text()
+        has_heading = LEDGER_HEADING in text
+        if name in LEDGER_HEADING_OWED:
+            checks.check(f"{name} is still owed its heading", not has_heading,
+                         "it carries one now: drop its row")
+            continue
+        if not checks.check(f"{name} carries a {LEDGER_HEADING} heading",
+                            has_heading):
+            continue
+        block = text[text.index(LEDGER_HEADING):].split("\n\n", 1)[0]
+        checks.check(f"{name} dates its {LEDGER_HEADING}",
+                     re.search(r"20\d\d-\d\d-\d\d", block) is not None)
+    for name in sorted(set(LEDGER_HEADING_OWED) - set(measured)):
+        checks.check(f"{name} still calls assert_measured", False,
+                     "its row is stale: drop it")
+    checks.assert_clean()

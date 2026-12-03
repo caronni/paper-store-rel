@@ -37,6 +37,11 @@ and ``flush`` runs immediately after it in ``_Engine._ingest`` on that
 same thread.  Between the two the records sit in a list because the
 subscriber count they want lives on the ENGINE (``_index``) and the
 fold that produced them cannot see it.
+
+THE TRACER'S OWN TIME (2026-11-27, MAIN-THREAD 4.1): ``note`` and a
+``flush`` that writes run inside the trace clock's ``tracer`` bucket
+(``sched_trace_clock.TRACER``), so the comparisons and the writes are
+charged there and leave the fold seconds they ran inside.
 """
 from __future__ import annotations
 
@@ -45,6 +50,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from .sched_trace_clock import TRACER, Clock
 
 __all__ = ["FoldRecorder", "NullFolds", "FOLD_KINDS", "value_stats",
            "PENDING_CAP"]
@@ -149,7 +156,10 @@ class FoldRecorder:
 
     enabled = True
 
-    def __init__(self, out_dir: Path) -> None:
+    def __init__(self, out_dir: Path, clock: Clock | None = None) -> None:
+        #: The armed trace's clock (`SchedTrace` hands its own); a
+        #: recorder built alone keeps a clock of its own nobody reads.
+        self._clock = Clock() if clock is None else clock
         self.out_dir = Path(out_dir)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self._fh = (self.out_dir / "folds.jsonl").open("a", encoding="utf-8")
@@ -182,6 +192,22 @@ class FoldRecorder:
         over one tile — because only a contested tile can change its
         cut when a loss moves.
         """
+        self._clock.enter(TRACER)
+        try:
+            self._note(kind, key, changed, standing, fact, standing_cells,
+                       standing_values, new_cells, new_values, keys, reason,
+                       wall_s, cover)
+        finally:
+            self._clock.leave()
+
+    def _note(self, kind: str, key: tuple, changed: bool,
+              standing: object | None, fact: object,
+              standing_cells: np.ndarray | None,
+              standing_values: np.ndarray | None,
+              new_cells: np.ndarray | None,
+              new_values: np.ndarray | None,
+              keys: tuple, reason: str, wall_s: float,
+              cover: tuple) -> None:
         standing_loss = _loss_of(standing)
         new_loss = _loss_of(fact)
         stats = value_stats(standing_cells, standing_values,
@@ -228,6 +254,13 @@ class FoldRecorder:
         """
         if not self._pending:
             return
+        self._clock.enter(TRACER)
+        try:
+            self._write_pending(index)
+        finally:
+            self._clock.leave()
+
+    def _write_pending(self, index: Any) -> None:
         for record in self._pending:
             if index is not None:
                 total = 0

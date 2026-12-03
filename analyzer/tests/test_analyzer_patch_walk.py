@@ -3,8 +3,8 @@
 The page and the `World` over it live in `_patch_world.py`; B1's grid,
 extraction and discriminant are in `test_analyzer_patch.py`, B3's tiers and
 local5 scope in `test_analyzer_patch_tiers.py`.  What is pinned here is
-B7's coordinate pass — the window axis the coreless third layer widens, the
-tie-break to the inherited value, the blindness of the walk's own fold —
+B7's coordinate pass — the tie-break to the inherited value, the
+blindness of the walk's own fold —
 and B8's fast pure pass, which must change no number.
 """
 
@@ -21,12 +21,23 @@ from analyzer import arms, calibrate as cal, patch as patch_mod
 from analyzer import patchcache, pure as pure_module, unmix
 from analyzer.types import Evidence
 
-from ._patch_world import World, _auto_spec, _unknown_y, _walk, d_prime
+from ._patch_world import World, _auto_spec, _walk
+
+#: 2026-11-24: the three B7 claims recorded on the off-centre patch world
+#: (strict xfails since 2026-11-14) are retired; their record is
+#: src/holo/receiver/docs/MAPPING-PLAN.md section 4, the aperture's centre.
 
 
 @pytest.fixture(scope="module")
 def world() -> World:
     return World()
+
+
+@pytest.fixture(scope="module")
+def auto_scored(world: World) -> tuple[np.ndarray, dict]:
+    """ONE `_auto_spec()` score, shared by the legs that read it; no leg
+    may mutate it (`World.score` has no memo)."""
+    return world.score(spec=_auto_spec())
 
 
 # ------------------------------------ W8 B7: the knobs the run decides
@@ -59,93 +70,6 @@ def test_naming_every_knob_is_byte_identical_to_the_wave_as_built(world):
     assert detail["auto_choices"] == {} and detail["auto_losses"] == {}
     assert detail["auto_refused"] == {}
     assert detail["patch_features"] == 144
-
-
-def test_the_run_chooses_a_wide_window_for_the_coreless_third_layer(world):
-    """THE claim of B7, and it is the MEASURED mechanism, discovered blind.
-
-    MEAS §3: the third C layer on an M+Y pile has no dot core — a flat
-    deficit spread over the cell and its surround — while every other C
-    cell is a dot.  `_state_raster` paints exactly that (a 1.5-cell flat
-    kernel for state 3, a half-cell dot otherwise).  Nobody tells the run
-    which state is which; it fits both windows on its fit fold, prices
-    them on its SEARCH fold (review 2026-09-06: the walk is a within-arm
-    search and the select fold is left to the arm choice), and comes back
-    with the WIDE window for the coreless state and no wider than the
-    inherited one for the dots.
-    """
-    score, detail = world.score(spec=_auto_spec())
-    chosen = detail["auto_choices"]
-    print()
-    for tag in ("state0", "state1", "state3", "agnostic"):
-        print(f"  {tag}: {chosen[tag]}")
-    assert chosen["state3"]["window_cells"] == 2.0
-    # A DOT STATE NEVER ASKS FOR THE CORELESS WINDOW.  state1 comes back
-    # with the narrow one outright; state0's 1.0 candidate does not clear
-    # the 2-SE margin against the inherited 1.5 on the search fold (it did
-    # on the select fold, which is the fold this walk no longer spends),
-    # so the pin here is "never wider than inherited", not an exact width.
-    assert chosen["state0"]["window_cells"] <= _auto_spec().window_cells
-    assert chosen["state1"]["window_cells"] == 1.0
-    assert chosen["state3"]["window_cells"] > chosen["state0"]["window_cells"]
-    # the 16-samples candidate collapses onto the lane's own 8 px/cell and
-    # therefore never wins; the aperture the page was printed for stays
-    assert chosen["state3"]["samples_per_cell"] == 8
-    assert chosen["tile"]["aperture_cells"] == world.crops.aperture_cells
-    # every candidate's held-out loss is on the record, small numbers
-    for tag in ("state0", "state3", "tile"):
-        assert 2 <= len(detail["auto_losses"][tag]) <= 9
-    assert detail["auto_losses"]["state3"]["window_cells=2"] < detail[
-        "auto_losses"]["state3"]["inherited"]
-    # ... and the chosen filters read the held-out cells at least as well
-    box = world.box_score()
-    plain, _plain_detail = world.score()
-    target = world.frame.bits[:, 0] == 1
-    for state in (0, 1, 3):
-        rows = world.heldout(state)
-        d_auto = d_prime(score[rows], target[rows])
-        d_plain = d_prime(plain[rows], target[rows])
-        print(f"  state {state}: held-out d' auto {d_auto:.2f} vs named "
-              f"{d_plain:.2f} vs box {d_prime(box[rows], target[rows]):.2f}")
-        assert d_auto > d_prime(box[rows], target[rows])
-        assert d_auto > 0.95 * d_plain
-
-
-def test_the_open_y_tile_gets_an_admitted_agnostic_tier_and_a_wide_window(
-        world):
-    """The live/marginal C row of MEAS §5b, where per-state is unavailable.
-
-    Nothing in the tile proves Y, so the sibling state is unknown on its
-    cargo and only the state-agnostic tier can reach those cells.  Under
-    `auto` it is admitted on its own cross-fit numbers over the WHOLE fit
-    set — not on a label count — and it chooses the wide window the
-    coreless third layer needs.
-    """
-    frame = _unknown_y(world)
-    named, named_detail = world.score(frame=frame)
-    auto, detail = world.score(spec=_auto_spec(), frame=frame)
-    agnostic = detail["patch_agnostic"]
-    assert agnostic["fitted"] is True
-    assert agnostic["admission"]["reason"] == "admitted"
-    assert agnostic["admission"]["n"] == int(agnostic["n_fit_rows"])
-    assert detail["patch_agnostic_cells"] == named_detail["patch_agnostic_cells"]
-    assert detail["patch_fallback_cells"] == 0
-    assert detail["auto_choices"]["agnostic"]["window_cells"] == 2.0
-    truth_state = (world.page_bits[world.cells[:, 0], world.cells[:, 1], 1]
-                   .astype(int)
-                   + 2 * world.page_bits[world.cells[:, 0],
-                                         world.cells[:, 1], 2].astype(int))
-    proven = (np.asarray(frame.known[:, 1], bool)
-              & np.asarray(frame.known[:, 2], bool))
-    rows = np.flatnonzero(~proven & (truth_state == 3))
-    assert rows.size > 100
-    target = world.frame.bits[:, 0] == 1
-    d_auto = d_prime(auto[rows], target[rows])
-    d_named = d_prime(named[rows], target[rows])
-    d_box = d_prime(world.box_score()[rows], target[rows])
-    print(f"\nopen-Y three-ink cells: d' auto {d_auto:.2f} vs named "
-          f"{d_named:.2f} vs box {d_box:.2f} over {rows.size} cells")
-    assert d_auto > d_named > d_box
 
 
 def test_a_decoder_pseudo_bit_is_not_reproduced_at_its_own_cell(world):
@@ -206,7 +130,7 @@ def test_a_decoder_row_is_never_also_a_self_training_label(world):
     assert fed["patch_self_cells"] == 0
 
 
-def test_the_walk_never_reads_a_select_fold_label(world):
+def test_the_walk_never_reads_a_select_fold_label(world, auto_scored):
     """DESIGN §4.8's fold contract, one level down (review 2026-09-06).
 
     A knob walk MINIMISES, so it is given the SEARCH fold and the select
@@ -220,7 +144,7 @@ def test_the_walk_never_reads_a_select_fold_label(world):
     assert select_rows.size > 200
     bits[select_rows, 0] ^= 1
     permuted = dc_replace(world.frame, bits=bits)
-    _base, honest = world.score(spec=_auto_spec())
+    _base, honest = auto_scored
     _other, moved = world.score(spec=_auto_spec(), frame=permuted)
     assert honest["auto_choices"] == moved["auto_choices"]
     assert honest["auto_losses"] == moved["auto_losses"]
@@ -270,44 +194,16 @@ def _evidence_stub(arm: str, blind: dict) -> Evidence:
                "label_discriminating": np.ones(rows.size, bool), **blind})
 
 
-def test_the_admission_rule_refuses_every_tier_under_shuffled_labels(world):
-    """The permutation control, one level stronger than B1's.
-
-    With the label COUNT pin replaced by `autoknobs.admit`, a filter
-    fitted on shuffled labels is not merely collapsed to chance — it is
-    REFUSED, tier by tier, on its own cross-fit numbers, and the tile
-    falls back to `subtract` everywhere.
-    """
-    bits = np.asarray(world.frame.bits, np.uint8).copy()
-    fit_rows = np.flatnonzero(world.frame.known[:, 0] & world.folds.fit)
-    rng = np.random.default_rng(1)
-    bits[fit_rows, 0] = bits[rng.permutation(fit_rows), 0]
-    shuffled = dc_replace(world.frame, bits=bits)
-    _score, detail = world.score(spec=_auto_spec(), frame=shuffled)
-    assert detail["patch_fitted_states"] == ()
-    assert detail["patch_agnostic"]["fitted"] is False
-    assert detail["patch_fallback_cells"] == int(
-        np.count_nonzero(world.lfp.observed))
-    print()
-    for state in (0, 1, 3):
-        entry = detail["patch_states"][state]
-        admission = entry["admission"]
-        print(f"  state {state}: e_in {admission['error_insample']:.3f} "
-              f"e_oof {admission['error_crossfit']:.3f} "
-              f"majority {admission['majority_rate']:.3f} "
-              f"-> {admission['reason']}")
-        assert entry["reason"].startswith("refused:")
-        assert admission["reason"] in ("crossfit_no_better_than_majority",
-                                       "optimism_exceeds_the_gain")
-        assert admission["error_crossfit"] > admission["error_insample"]
-    # ... and the HONEST labels are admitted on the same page
-    _s, honest = world.score(spec=_auto_spec())
-    for state in (0, 1, 3):
-        assert honest["patch_states"][state]["admission"]["reason"] == \
-            "admitted"
+#: 2026-11-24, the whole-lane review: the admission rule's permutation
+#: control (shuffled fit-fold labels, every tier refused) is retired from
+#: here.  Its per-state refusal lines live on in test_analyzer_walkeval.py's
+#: permuted-halo test, which held its other assertions word for word over
+#: both walk directions; what went is the shuffle under B7's walk-off spec
+#: (auto ridge and aperture, inherited franchise).
 
 
-def test_the_auto_spec_travels_through_the_unmix_dispatch_arms_uses(world):
+def test_the_auto_spec_travels_through_the_unmix_dispatch_arms_uses(
+        world, auto_scored):
     """`arms.evidence_for` reaches the filter through `unmix_score` with a
     (crops, read, lfp, folds, spec) context; an auto spec must arrive
     there whole — that is the only door a real pass uses."""
@@ -315,14 +211,15 @@ def test_the_auto_spec_travels_through_the_unmix_dispatch_arms_uses(world):
     context = (world.crops, world.read, world.lfp, world.folds, spec)
     got = unmix.unmix_score("patch", 0, world.mix, world.read.values_rgb,
                             world.frame, context=context)
-    direct, _detail = world.score(spec=spec)
+    direct, _detail = auto_scored
     assert np.array_equal(got, direct, equal_nan=True)
     assert patch_mod.objective_mode("patch", spec, grid=True) == "subtract"
 
 
-def test_the_auto_score_is_deterministic_in_process_and_across_threads(world):
+def test_the_auto_score_is_deterministic_in_process_and_across_threads(
+        world, auto_scored):
     spec = _auto_spec()
-    first, first_detail = world.score(spec=spec)
+    first, first_detail = auto_scored
     second, second_detail = world.score(spec=spec)
     assert np.array_equal(first, second, equal_nan=True)
     assert first_detail["auto_choices"] == second_detail["auto_choices"]
@@ -334,8 +231,8 @@ def test_the_auto_score_is_deterministic_in_process_and_across_threads(world):
         assert np.array_equal(first, result, equal_nan=True)
 
 
-def test_the_auto_record_is_small_and_carries_no_arrays(world):
-    _score, detail = world.score(spec=_auto_spec())
+def test_the_auto_record_is_small_and_carries_no_arrays(auto_scored):
+    _score, detail = auto_scored
     _walk(detail["auto_choices"], "auto_choices")
     _walk(detail["auto_losses"], "auto_losses")
     _walk(detail["auto_refused"], "auto_refused")

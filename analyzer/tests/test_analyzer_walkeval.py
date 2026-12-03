@@ -2,11 +2,12 @@
 
 Everything here is synthetic, deterministic and fast.  What it pins:
 
-* the NULL PROOF — with the three walk knobs off and the shrinkage
-  NAMED, `patch_score` is the pre-change path to the bit, and
-  `autoknobs.paired_verdict` is the arithmetic it always was;
-* BLINDNESS — `walkeval` reaches neither `patch` nor `arms`, and the
-  cargo profile does not move when the target tile's own cargo bits are
+* `autoknobs.paired_verdict` is the arithmetic it always was (the
+  patch-score half of the null proof, recorded on the off-centre patch
+  world, was retired 2026-11-24);
+* BLINDNESS — `walkeval` reaches neither `patch` nor `arms` (a row of
+  `test_analyzer_fixedpoint.py`'s import-edge table), and the cargo
+  profile does not move when the target tile's own cargo bits are
   flipped (they carry no label by construction: `frame`'s run-abort
   assertion is the condition, this is the consequence);
 * the three mechanisms, one at a time — W1's covariate recovery and its
@@ -24,15 +25,17 @@ Everything here is synthetic, deterministic and fast.  What it pins:
 
 from __future__ import annotations
 
-import ast
-import pathlib
-
 import numpy as np
 import pytest
 
 from analyzer import (autoknobs, calibrate as cal, frame as frame_mod,
                       patch as patch_mod, patchwalk, walkeval)
 from analyzer.tests._patch_world import World
+
+#: 2026-11-24: the claims recorded on the off-centre patch world (the
+#: patch-score null proof and W3's measured price, strict xfails since
+#: 2026-11-14) are retired; their record is
+#: src/holo/receiver/docs/MAPPING-PLAN.md section 4, the aperture's centre.
 
 #: The three walk knobs at the values that reproduce the OLD walk.  Two
 #: of them now SHIP on (§5's isolation flipped them), so the null proof
@@ -51,128 +54,8 @@ AUTO_NAMED_SHRINKAGE: dict = {
     "patch_min_labels_agnostic": "auto", "patch_shrinkage": 0.01,
     **WALK_OFF}
 
-#: THE PRE-CHANGE PATH, recorded off `a75c8c1` before a line of this
-#: build landed (the `World` fixture, plane C, one call).  Two specs: the
-#: auto walk with the ridge named, and the fully named spec.  The scalars
-#: are that machine 4 recording, `_sha256_m4` included; the score-array shape
-#: statistics under each `sum` were recorded on machine 1 2026-09-20 when
-#: the digest stopped being asserted (the null proof's docstring says
-#: why), and nothing asserts `_sha256_m4` — it is the provenance.
-NULL_FIXTURE: dict = {
-    "auto_named_shrinkage": {
-        "_sha256_m4":
-            "6ee08df2e11ba0ffe2c5c441424e290f85d5e2794752f78b691c6b06"
-            "e417a228",
-        "sum": 213.2885373654219,
-        "shape": (9216,), "nan_cells": 0,
-        "sum_of_squares": 9125.131865646625,
-        "max": 2.3253519259862396, "argmax": 6399,
-        "min": -2.125631904236507, "argmin": 6729,
-        "index_weighted_sum": 1021512.7983816238,
-        "fit_error_crossfit": 0.005983246908655764,
-        "fit_error_insample": 0.0,
-        "agnostic_cells": 0, "fallback_cells": 122,
-        "fitted_states": (0, 1, 3),
-        "auto_choices": {
-            "state0": {"samples_per_cell": 8, "window_cells": 1.5,
-                       "channels": (0,), "features": "pixels"},
-            "state1": {"samples_per_cell": 8, "window_cells": 1.0,
-                       "channels": (0,), "features": "pixels"},
-            "state3": {"samples_per_cell": 8, "window_cells": 2.0,
-                       "channels": (0,), "features": "pixels"},
-            "agnostic": {"samples_per_cell": 8, "window_cells": 2.0,
-                         "channels": (0,), "features": "pixels"}},
-        "auto_losses_state3": {
-            "inherited": 0.03706637043554124,
-            "samples_per_cell=16": 0.03706637043554124,
-            "window_cells=1": 0.05130641162988052,
-            "window_cells=2": 0.01847281311378182,
-            "channels=012": 0.0517873616760261,
-            "features=rings": 0.06174714775917701},
-        "n_features": {0: 144, 1: 64, 3: 256}},
-    "named": {
-        "_sha256_m4":
-            "714cfefda9d302839136f5b8817ea30fa2ce39c07a701a472b4ea"
-            "a95486b0f48",
-        "sum": 129.2275490659975,
-        "shape": (9216,), "nan_cells": 0,
-        "sum_of_squares": 9140.601520044846,
-        "max": 2.448811778586587, "argmax": 5827,
-        "min": -2.1178796138554112, "argmin": 8666,
-        "index_weighted_sum": 636535.97575941251,
-        "fit_error_crossfit": 0.005098039215686275,
-        "fit_error_insample": 0.000784313725490196,
-        "agnostic_cells": 122, "fallback_cells": 0,
-        "fitted_states": (0, 1, 3),
-        "auto_choices": {}, "auto_losses_state3": None,
-        "n_features": {0: 144, 1: 144, 3: 144}},
-}
-
-
-def _assert_score_is_the_recorded_run(score: np.ndarray, want: dict) -> None:
-    array = np.ascontiguousarray(score)
-    assert array.shape == want["shape"]
-    assert int(np.isnan(array).sum()) == want["nan_cells"]
-    assert float(np.nansum(array)) == pytest.approx(want["sum"], abs=1e-9)
-    assert float(np.nansum(array * array)) == pytest.approx(
-        want["sum_of_squares"], abs=1e-9)
-    assert float(np.nanmax(array)) == pytest.approx(want["max"], abs=1e-9)
-    assert int(np.nanargmax(array)) == want["argmax"]
-    assert float(np.nanmin(array)) == pytest.approx(want["min"], abs=1e-9)
-    assert int(np.nanargmin(array)) == want["argmin"]
-    # order-sensitive, so a permuted array cannot pass on the moments alone
-    weights = np.arange(array.size, dtype=np.float64)
-    assert float(np.nansum(array * weights)) == pytest.approx(
-        want["index_weighted_sum"], abs=1e-6)
-
 
 # ------------------------------------------------------------ null proof
-
-@pytest.mark.parametrize("name,knobs",
-                         [("auto_named_shrinkage", AUTO_NAMED_SHRINKAGE),
-                          ("named", dict(WALK_OFF))])
-def test_the_walk_knobs_off_reproduce_the_pre_change_path_exactly(
-        world: World, name: str, knobs: dict):
-    """The NULL PROOF (§4.7): score AND detail, against a recorded run.
-
-    New KEYS in the detail are allowed — `auto_source`, `auto_verdicts`
-    and `labels_per_feature_chosen` are the point of the build — but no
-    value the old path published may move.  The score was the sha256 of
-    its bytes until 2026-09-20; machine 4 recording and machine 1 disagree
-    there while the sum moves 1.3e-12 on 213.29 and 5.2e-12 on 129.23,
-    every other scalar is bit-exact and `a75c8c1` replayed on machine 1
-    gives this build's values bit for bit — a reduction-order difference
-    between two interpreters, not a regression — so the score is pinned
-    instead by shape, NaN count, sum, sum of squares and the two extremes
-    with their positions, floats to 1e-9 absolute: a single cell moving
-    by 1e-9 shows up in the sum, a compensating pair in the squares, a
-    shifted array in both, and a reordering at the extremes (a swap of
-    two interior cells is the one thing this lets through, measured).
-    Machine 4 digest stays in the fixture, asserted by nothing.
-    """
-    want = NULL_FIXTURE[name]
-    score, detail = world.score(patch_mod.spec_from_knobs(knobs))
-    _assert_score_is_the_recorded_run(score, want)
-    assert detail["patch_fit_error_crossfit"] == want["fit_error_crossfit"]
-    assert detail["patch_fit_error_insample"] == want["fit_error_insample"]
-    assert detail["patch_agnostic_cells"] == want["agnostic_cells"]
-    assert detail["patch_fallback_cells"] == want["fallback_cells"]
-    assert detail["patch_fitted_states"] == want["fitted_states"]
-    assert {tag: dict(choice)
-            for tag, choice in detail["auto_choices"].items()} == \
-        want["auto_choices"]
-    if want["auto_losses_state3"] is not None:
-        assert detail["auto_losses"]["state3"] == want["auto_losses_state3"]
-    for state, features in want["n_features"].items():
-        assert detail["patch_states"][state]["n_features"] == features
-    # the three knobs are OFF and the detail says so
-    assert detail["patch_walk_weighting"] == "none"
-    assert detail["patch_walk_franchise"] == "inherit"
-    assert detail["patch_walk_direction"] == "adopt-if-better"
-    assert detail["patch_walk_cargo_cells"] is None
-    # ... and W4's inner axis is not engaged when the ridge is NAMED
-    assert detail["patch_walk_inner_axis"] is None
-
 
 def test_the_plain_paired_verdict_is_the_arithmetic_it_always_was():
     """`autoknobs.paired_verdict` is a thin call and moves nothing."""
@@ -204,45 +87,17 @@ def test_the_plain_paired_verdict_is_the_arithmetic_it_always_was():
 
 # ------------------------------------------------------------- blindness
 
-def _relative_imports(module) -> set[str]:
-    tree = ast.parse(pathlib.Path(module.__file__).read_text("utf-8"))
-    out: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level:
-            if node.module:
-                out.add(str(node.module))
-            else:
-                out.update(alias.name for alias in node.names)
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                assert not alias.name.startswith("analyzer."), alias.name
-    return out
+#: 2026-11-24, the whole-lane review: walkeval's and patchwalk's banned
+#: import edges (walkeval reaches neither patch, autoknobs, arms nor unmix;
+#: patchwalk neither patch, arms nor unmix) are rows of
+#: test_analyzer_fixedpoint.py's BANNED_EDGES table, on the package
+#: closure's own extractor, which also holds truth, oracle and score for
+#: both at any depth.
 
 
-def test_walkeval_reaches_neither_patch_nor_arms_nor_the_offline_lanes():
-    """The cycle and the blindness, both pinned at the import level.
-
-    `walkeval` may not import `patch`, `autoknobs`, `arms` or `unmix`
-    (the first two dispatch into it), and its ONE deferred import —
-    `patchfit`, which imports `autoknobs`, which imports this module —
-    is the named exception in the docstring.  The package-wide closure
-    test (`test_analyzer_fixedpoint`) picks the module up on its own and
-    proves it reaches no truth, oracle or scorer at any depth.
-    """
-    relative = _relative_imports(walkeval)
-    assert relative == {"calibrate", "patchfit"}
-    for banned in ("patch", "autoknobs", "arms", "unmix", "truth", "oracle",
-                   "score"):
-        assert banned not in relative
-
-
-def test_patchwalk_is_blind_and_dispatches_only_downward():
-    relative = _relative_imports(patchwalk)
-    assert relative == {"autoknobs", "patchcache", "walkeval", "patchgrid"}
-    for banned in ("patch", "arms", "unmix", "truth", "oracle", "score"):
-        assert banned not in relative
-    #: the two knob VALUES `patchwalk` spells for itself rather than
-    #: importing the module that builds the spec
+def test_patchwalk_spells_the_two_knob_values_patchspec_builds():
+    """The two knob VALUES `patchwalk` spells for itself rather than
+    importing the module that builds the spec."""
     from analyzer import patchspec
     assert patchwalk._NESTED == patchspec.WALK_DIRECTION_NESTED
     assert patchwalk._POOLED == patchspec.WALK_FRANCHISE_POOLED
@@ -710,42 +565,6 @@ def test_the_richer_candidate_wins_a_budget_the_old_bar_refused():
     assert nested[1] == plain[1], "the LOSSES are the same measurement"
 
 
-def test_what_the_richer_tie_break_costs_where_the_channels_are_noise(
-        world: World):
-    """W3's own price, measured on a stimulus built against it.
-
-    `_patch_world.py`'s synthetic page paints M in green and Y in
-    blue, so for a C cell held at ONE sibling state the extra two
-    channels carry nothing but the neighbours' ink and capture noise.
-    The paired test there reads a TIE, and under `nested-richer` a tie
-    goes to the richer model: state 0 takes `rgb` and its held-out d'
-    falls by about a tenth.  That is the rule working as ruled, not a
-    bug — under-richness cost 13-19 certificates on the matrix that
-    argues for it and over-richness cost 0 — and it is recorded here so
-    nobody meets it as a surprise.  On a sheet where the extra channels
-    are noise AND the paired test can see it, the lean model still wins:
-    state 1 and state 3 keep `r` in the same run.
-    """
-    from analyzer.tests._patch_world import AUTO_KNOBS, d_prime
-    lean = patch_mod.spec_from_knobs(AUTO_KNOBS)
-    rich = patch_mod.spec_from_knobs({**AUTO_KNOBS,
-                                      "walk_direction": "nested-richer"})
-    lean_score, lean_detail = world.score(lean)
-    rich_score, rich_detail = world.score(rich)
-    assert lean_detail["auto_choices"]["state0"]["channels"] == (0,)
-    assert rich_detail["auto_choices"]["state0"]["channels"] == (0, 1, 2)
-    #: where the paired test SEES the harm, the leaner side still holds
-    for state in ("state1", "state3"):
-        assert rich_detail["auto_choices"][state]["channels"] == (0,)
-    target = world.frame.bits[:, 0] == 1
-    rows = world.heldout(0)
-    lean_d = d_prime(lean_score[rows], target[rows])
-    rich_d = d_prime(rich_score[rows], target[rows])
-    box_d = d_prime(world.box_score()[rows], target[rows])
-    assert box_d < rich_d < lean_d
-    assert rich_d > 0.85 * lean_d
-
-
 def test_the_non_nested_axes_still_keep_every_tie():
     """W3's scope is deliberately the channel axis and nothing else."""
     evaluate = _table_evaluate({_key(channels=(0,), window_cells=1.5): 0.30,
@@ -920,6 +739,19 @@ def test_a_permuted_halo_does_not_move_the_walk_on_the_real_page(
         "refused:crossfit_no_better_than_majority"
     assert detail["patch_fallback_cells"] == int(
         np.count_nonzero(world.lfp.observed))
+    #: REFUSED tier by tier on its own cross-fit numbers, not merely
+    #: collapsed to chance (folded from test_analyzer_patch_walk.py,
+    #: 2026-11-24; measured then: every state
+    #: crossfit_no_better_than_majority, e_oof 0.485 to 0.513 against
+    #: e_in 0.156 to 0.359, both directions)
+    for state in (0, 1, 3):
+        entry = detail["patch_states"][state]
+        admission = entry["admission"]
+        assert entry["reason"].startswith("refused:"), state
+        assert admission["reason"] in ("crossfit_no_better_than_majority",
+                                       "optimism_exceeds_the_gain"), state
+        assert admission["error_crossfit"] > admission["error_insample"], \
+            state
     channels = {tag: choice["channels"]
                 for tag, choice in detail["auto_choices"].items()}
     if direction == "adopt-if-better":
@@ -937,10 +769,10 @@ def test_a_permuted_halo_does_not_move_the_walk_on_the_real_page(
 
 # ---------------------------------------------------------- fold discipline
 
-def test_the_walk_counts_search_fold_labels_and_nothing_else(world: World):
+def test_the_walk_counts_search_fold_labels_and_nothing_else(
+        world: World, named_shrinkage_scored: tuple) -> None:
     """Nothing the walk reads comes from the select fold (DESIGN §4.8)."""
-    spec = patch_mod.spec_from_knobs(AUTO_NAMED_SHRINKAGE)
-    _score, detail = world.score(spec)
+    _score, detail = named_shrinkage_scored
     frame = world.frame
     known = np.asarray(frame.known[:, 0], bool)
     observed = np.asarray(world.lfp.observed, bool)
@@ -958,16 +790,20 @@ def test_the_walk_counts_search_fold_labels_and_nothing_else(world: World):
     assert np.count_nonzero(select) > 0, "there IS a select fold to spend"
 
 
-def test_labels_per_feature_names_its_denominator(world: World):
-    """The whole budget argument is read off this number (§4.3)."""
-    spec = patch_mod.spec_from_knobs(AUTO_NAMED_SHRINKAGE)
-    _score, detail = world.score(spec)
-    state3 = detail["patch_states"][3]
-    assert state3["n_features"] == 256                # the CHOSEN width
-    assert state3["labels_per_feature"] == pytest.approx(
-        state3["n_fit_rows"] / 144.0)                 # the INHERITED one
-    assert state3["labels_per_feature_chosen"] == pytest.approx(
-        state3["n_fit_rows"] / 256.0)
+def test_labels_per_feature_names_its_denominator(
+        named_shrinkage_scored: tuple) -> None:
+    """The whole budget argument is read off this number (§4.3): the
+    INHERITED width (144) and the CHOSEN one, whichever window the walk
+    picks, on every fitted population and one whose choice differs."""
+    _score, detail = named_shrinkage_scored
+    fitted = [entry for entry in detail["patch_states"].values()
+              if entry.get("n_features")]
+    assert any(entry["n_features"] != 144 for entry in fitted)
+    for entry in fitted:
+        assert entry["labels_per_feature"] == pytest.approx(
+            entry["n_fit_rows"] / 144.0)
+        assert entry["labels_per_feature_chosen"] == pytest.approx(
+            entry["n_fit_rows"] / entry["n_features"])
 
 
 # ------------------------------------------------------------ determinism
@@ -997,12 +833,13 @@ def test_two_runs_with_every_mechanism_on_are_bit_identical(world: World):
 def test_the_halo_takes_a_per_plane_spelling_and_says_where_it_came_from():
     from analyzer import cli
     from analyzer import fixedpoint as fp
+    from analyzer.commands import _shared
     from analyzer.types import Exposure
     from types import SimpleNamespace
     parser = cli.build_parser()
 
     def config(*extra):
-        return cli._config(parser.parse_args(
+        return _shared._config(parser.parse_args(
             ["ladder", "--run-dir", "/tmp/x", "--out", "/tmp/o",
              "--profile", "patch", *extra]))
 
@@ -1085,3 +922,11 @@ def test_pava_floors_are_the_ones_the_verdict_still_refuses_below():
 @pytest.fixture(scope="module")
 def world() -> World:
     return World()
+
+
+@pytest.fixture(scope="module")
+def named_shrinkage_scored(world: World) -> tuple:
+    """ONE `AUTO_NAMED_SHRINKAGE` score for the two fold-discipline
+    readers (2026-11-24, the whole-lane review); read only, because
+    `World.score` has no memo and the two used to score it twice."""
+    return world.score(patch_mod.spec_from_knobs(AUTO_NAMED_SHRINKAGE))

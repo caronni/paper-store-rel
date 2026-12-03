@@ -26,3 +26,9 @@ logs) are NOT here; their SHA-256 and the scripts that derive them are.
   notes (typer.py, mutate.py, kat.py, the degradation-matrix scripts and
   their JSON/CSV results); the PGM/PBM renders they ran on are regenerable
   from bootstrap/r2/gen.py + camera.py with the parameters in their notes.
+  [2026-11-09: of these only refute-typed/conformance.json and
+  refute-r2/NOTES.md are tracked. The harnesses (typer.py, mutate.py,
+  kat.py and the rest) and the degradation-matrix scripts were removed on
+  2026-10-23 in the thinning (commit 01b66196,
+  ../ARCHIVE-INDEX-2026-10-23.md); they are at tag
+  bootstrap-pre-thinning-2026-10-23. No CSV result is at that tag.]

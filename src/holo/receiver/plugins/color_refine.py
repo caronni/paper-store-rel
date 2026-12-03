@@ -24,17 +24,15 @@ from ..descriptor import (
     Subject,
 )
 from ..format.identity import Family, FormatRow, SiteGeometry
-from ..lib import page_map
-from ..lib.geometry import compose_to_native
+from ..lib import aperture, page_map
+from ..lib.page_map import Pose
 from . import color_region
 from . import color_region_anchor as anchor
-from . import pose as pose_plugin
 from .refine import (
     BLOCK_CELLS,
     CAP_HASH_X,
     CAP_HASH_Y,
     DEDUP_DECIMALS,
-    LocalPose,
     MIN_CERTIFIED_BLOCKS,
     MIN_HELDOUT_GAIN,
     MIN_PAYLOAD_TRAIN,
@@ -55,7 +53,6 @@ from .refine import (
     block_weights,
     candidate_grid,
     fine_grid,
-    pose_candidate,
     pose_key,
     pose_objective,
     select_best,
@@ -175,33 +172,14 @@ def select_pose_sites(labels: ColorLabels, validation: bool) -> np.ndarray:
         np.int64, copy=False)
 
 
-def window_pose(affine: anchor.Affine) -> LocalPose:
-    matrix = np.asarray(((affine[0], affine[1]), (affine[3], affine[4])),
-                        np.float64)
-    return LocalPose(
-        (float(affine[2]), float(affine[5])),
-        ((float(affine[0]), float(affine[1])),
-         (float(affine[3]), float(affine[4]))),
-        (0.0, 0.0),
-        0.5 * (float(np.hypot(*matrix[:, 0]))
-               + float(np.hypot(*matrix[:, 1]))),
-        float(np.degrees(np.arctan2(matrix[0, 1], matrix[1, 1]))))
-
-
-def revised_native_affine(pose: LocalPose, rot_k: int,
+def revised_native_affine(pose: Pose, rot_k: int,
                           shape_yx_cells: tuple[int, int],
                           page_origin_yx: tuple[int, int],
                           source_per_output: Fraction) -> tuple[float, ...]:
-    rotation, translation = pose_plugin.rotation_affine(rot_k,
-                                                        shape_yx_cells)
-    linear = pose.matrix() @ np.linalg.inv(rotation)
-    offset = (np.asarray(pose.origin_yx, np.float64)
-              - linear @ (translation
-                          + np.asarray(page_origin_yx, np.float64) + 0.5))
-    return compose_to_native(
-        (float(linear[0, 0]), float(linear[0, 1]), float(offset[0]),
-         float(linear[1, 0]), float(linear[1, 1]), float(offset[1])),
-        source_per_output)
+    return page_map.to_native(
+        pose, source_per_output,
+        page_map.CellFrame.window_cells(rot_k, shape_yx_cells,
+                                        page_origin_yx))
 
 
 def local_field_offsets(row: FormatRow,
@@ -222,24 +200,34 @@ def local_field_offsets(row: FormatRow,
     offsets = color_region.field_offsets(fields, page_cells_yx)
     if offsets is None:
         return None
-    cell_dots = float(color_region.cell_dots_of(row))
+    cell_dots = color_region.cell_dots_of(row)
     return tuple(
         None if entry is None
-        else page_map.local_axes(entry, window.rotation)[:, ::-1] / cell_dots
+        else page_map.cell_shift(entry, window.rotation, cell_dots)
         for entry in offsets)
 
 
-def sample_planes(filtered: np.ndarray, y0: int, x0: int, pose: LocalPose,
+def sample_planes(filtered: np.ndarray, y0: int, x0: int, pose: Pose,
                   local_cells: np.ndarray,
-                  offsets: tuple[np.ndarray | None, ...] | None,
-                  ) -> np.ndarray:
+                  offsets: tuple[np.ndarray | None, ...] | None, *,
+                  aperture_px: int) -> np.ndarray:
+    """The three planes at a pose's sample points, read through the crop.
+
+    `aperture_px` is the width the crop was filtered at; each point set
+    becomes the crop's lookup coordinates through `aperture.lookup_yx`
+    before it is read (`lib/aperture`).
+    """
     if offsets is None:
-        return anchor.sample_rgb(filtered, y0, x0, pose.points(local_cells))
+        return anchor.sample_rgb(filtered, y0, x0, aperture.lookup_yx(
+            page_map.to_pixels(pose, local_cells), aperture_px))
     out = np.empty((local_cells.shape[0], 3), np.float64)
     for plane, shift in enumerate(offsets):
-        cells = local_cells if shift is None else local_cells + shift
-        out[:, plane] = anchor.sample_plane(filtered, y0, x0,
-                                            pose.points(cells), plane)
+        out[:, plane] = anchor.sample_plane(
+            filtered, y0, x0,
+            aperture.lookup_yx(
+                page_map.to_pixels(pose, local_cells, shift_cells=shift),
+                aperture_px),
+            plane)
     return out
 
 
@@ -274,15 +262,18 @@ def refine_color_window(row: FormatRow, geometry: SiteGeometry,
             or valid_furniture.size < MIN_POSE_PILOTS):
         return Revision(False, "insufficient_pose_pilot_validation")
 
-    base = window_pose(window.affine)
+    base = window.pose
     local_cells = np.asarray(window.local_cells_yx, np.float64)
     field_offsets = local_field_offsets(row, plane_fields, window,
                                         rows.page_cells_yx)
+    width = aperture.width_px(pitch_px)
     crop_y0, crop_x0, raw = anchor.native_crop(
-        planes, anchor.window_points(window.shape_yx_cells, window.affine),
+        planes, aperture.lookup_yx(
+            anchor.window_points(window.shape_yx_cells, window.pose), width),
         anchor.window_halo(pitch_px))
     filtered = anchor.filtered_rgb(raw, pitch_px, 1.0)
-    baseline_points = base.points(local_cells)
+    baseline_points = aperture.lookup_yx(
+        page_map.to_pixels(base, local_cells), width)
     inside = ((baseline_points[:, 0] >= crop_y0)
               & (baseline_points[:, 1] >= crop_x0)
               & (baseline_points[:, 0] <= crop_y0 + filtered.shape[0] - 1)
@@ -294,7 +285,8 @@ def refine_color_window(row: FormatRow, geometry: SiteGeometry,
     # the gate ride the same transform and the comparison measures POSE, not
     # calibration.  It also cancels the RGB scale -- hence the undivided crop.
     baseline_all = sample_planes(filtered, crop_y0, crop_x0, base,
-                                 local_cells, field_offsets)
+                                 local_cells, field_offsets,
+                                 aperture_px=width)
     midpoint = np.median(baseline_all, axis=0)
     spread = np.maximum(np.mean(np.abs(baseline_all - midpoint), axis=0),
                         SCORE_SPREAD_FLOOR)
@@ -334,9 +326,9 @@ def refine_color_window(row: FormatRow, geometry: SiteGeometry,
                round(float(dv_cells), DEDUP_DECIMALS))
         if key in candidates:
             return
-        pose = pose_candidate(base, *key)
+        pose = base.moved(*key)
         samples = sample_planes(filtered, crop_y0, crop_x0, pose,
-                                train_local, train_field)
+                                train_local, train_field, aperture_px=width)
         scores = flat_scores(samples, train_inverse, train)
         # K's contrast objective maximizes mean(paper) - mean(ink), so it wants
         # PAPER-HIGH values; the frozen calibration is ink-positive, hence the
@@ -352,7 +344,7 @@ def refine_color_window(row: FormatRow, geometry: SiteGeometry,
     for entry in fine_grid(coarse):
         score(*entry)
     best = select_best(candidates, tuple(candidates))
-    pose = pose_candidate(base, *best)
+    pose = base.moved(*best)
     if pose == base:
         return Revision(False, "active_pose_selected",
                         baseline_logloss=base_loss,
@@ -361,7 +353,8 @@ def refine_color_window(row: FormatRow, geometry: SiteGeometry,
                                             return_inverse=True)
     samples = sample_planes(filtered, crop_y0, crop_x0, pose,
                             local_cells[valid_unique],
-                            _subset(field_offsets, valid_unique))
+                            _subset(field_offsets, valid_unique),
+                            aperture_px=width)
     scores = flat_scores(samples, valid_inverse, valid)
     loss = weighted_logloss(scores, valid_bits, valid_weights)
     furniture_loss = weighted_logloss(scores[furniture_in_valid],
@@ -469,7 +462,7 @@ def prepare_color_refine(store: object, subject: Subject,
         color_region.cargo_site_mask(store.geometry), page_cells)
     if not bool(np.any(cargo & emit)):
         return None
-    window = color_region.region_window(store, wid)
+    placed = color_region.placed_window(store, wid)
     scale = store.level(wid[0], wid[1]).scale
     pitch_values = tuple(
         store.placement(owid).pitch_px / float(scale)
@@ -482,6 +475,7 @@ def prepare_color_refine(store: object, subject: Subject,
 
     def job() -> JobResult:
         started = time.thread_time()
+        window = color_region.window_of(placed)
         planes = (plane_rasters[0].open(), plane_rasters[1].open(),
                   plane_rasters[2].open())
         revision = refine_color_window(row, site_geometry, window, planes,

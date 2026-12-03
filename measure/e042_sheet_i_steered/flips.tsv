@@ -1,0 +1,59 @@
+flip	cause	jobs_before	cpu_s_before	certs_before	off
+0	operator	38552	3698.0	143	tiles.retry
+1	operator	40738	3919.6	143	tiles.retry,tiles.swim
+2	operator	41222	3969.9	143	tiles.local,tiles.retry,tiles.swim
+3	operator	73573	6568.4	2151	place,tiles.local,tiles.retry,tiles.swim
+4	operator	97389	8584.4	3752	place,refine.color,tiles.local,tiles.retry,tiles.swim
+5	operator	105282	21092.8	4582	color,place,refine.color,tiles.local,tiles.retry,tiles.swim
+6	operator	105284	21095.0	4582	color,color.pooled_ctx,place,refine.color,tiles.local,tiles.retry,tiles.swim
+7	operator	105295	21111.7	4582	color,color.pooled_ctx,fields,place,refine.color,tiles.local,tiles.retry,tiles.swim
+8	operator	105299	21118.9	4582	color,color.pooled_ctx,fields,fields.collect,place,refine.color,tiles.local,tiles.retry,tiles.swim
+9	verified	119243	25843.4	4690	RUN DONE
+
+segment	row	jobs	cpu_s	certs
+0	color	51	72.8	0
+0	color.pooled_ctx	2	0.6	0
+0	place	2599	149.6	0
+0	survey	4	35.9	0
+0	tiles.retry	24591	2433.3	9
+0	tiles.scan	9167	797.9	124
+0	tiles.union	2138	208.1	10
+1	color	9	4.1	0
+1	place	200	11.9	0
+1	tiles.retry	17	1.7	0
+1	tiles.scan	983	94.5	0
+1	tiles.union	977	109.3	0
+2	color	3	1.7	0
+2	place	31	1.4	0
+2	tiles.scan	226	22.6	0
+2	tiles.union	224	24.6	0
+3	color	140	113.3	0
+3	color.pooled_ctx	1	0.3	0
+3	place	4436	264.8	0
+3	tiles.scan	13944	1008.8	1649
+3	tiles.union	13830	1211.3	359
+4	color	14	429.9	0
+4	color.pooled_ctx	3	1.5	0
+4	fields	1	22.7	0
+4	fields.collect	2	222.2	0
+4	place	1	0.0	0
+4	refine.color	144	13.4	0
+4	tiles.scan	17031	939.3	919
+4	tiles.union	6620	386.9	682
+5	color	3	132.2	0
+5	color.pooled_ctx	3	136.3	0
+5	fields	3	223.0	0
+5	fields.collect	9	705.8	0
+5	refine.color	1	0.1	0
+5	tiles.planek	5527	11202.5	825
+5	tiles.scan	1184	43.8	3
+5	tiles.union	1163	64.7	2
+6	tiles.planek	2	2.2	0
+7	tiles.planek	11	16.7	0
+8	tiles.planek	4	7.2	0
+9	color	9	1372.2	0
+9	fields	1	95.3	0
+9	fields.collect	1	54.5	0
+9	tiles.planek	1660	2631.1	46
+9	tiles.scan	8626	395.9	29
+9	tiles.union	3647	175.5	33

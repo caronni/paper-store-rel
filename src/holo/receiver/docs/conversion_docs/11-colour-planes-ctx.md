@@ -198,6 +198,10 @@ before the L∞ bound (cmy7).
    row via the selected fit (post-head for cmy7) and dropped immediately.
    Concatenate all windows; dedup by `y*width + x` (`np.unique`
    return_index/inverse — first occurrence in patch-id order wins).
+   2026-11-22: exact bits win at the READ; the FIT's bins are provisional
+   for every cell since the two-pass fit
+   (`color_region_ctx.region_context_bins_pair`), the reason measured in
+   `measure/e049_colour_head_labels/`.
 2. Counts (detect.py:280-315, copy): dense bounding grid, 3×3 ones kernel
    with centre 0, `ndimage.convolve` mode constant; valid ⇔ all 8
    neighbours present. Bins = counts 0..8, invalid → −1

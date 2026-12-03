@@ -21,7 +21,7 @@ output after approval.
 
 ## Detector scale
 
-`--cell-px` is the nominal payload-cell pitch in input pixels, not image DPI.
+`--cell-px` is the nominal data-cell pitch in input pixels, not image DPI.
 For a known architecture and scan resolution:
 
 ```text

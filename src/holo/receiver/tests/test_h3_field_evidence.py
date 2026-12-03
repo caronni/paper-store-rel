@@ -9,15 +9,14 @@ of that plane and that plane's furniture; the blind tier is retired
 because it publishes a field from noise (review F2), so a plane with no
 template reads unknown rather than zero.
 
-This module also owns `rows`, the builder the gauge and estimator
-modules construct their evidence with: the table is the interface those
-tests speak, so it has one builder and it lives beside the table.
+`rows`, the builder this module and the gauge, estimator and consumers
+modules construct their evidence with, lived here beside the table until
+2026-11-24; it is `_h3_field_support`'s now, with the collector
+fixtures this suite reads (the window, its rendered planes, the placed
+store), which came from `test_h3_plane_fields`.
 
 Seeded from the review's `collector_counterexamples.py`,
-`yellow_noise.py` and `estimator_counterexamples.py`.  The collector
-fixtures come from `test_h3_plane_fields`, whose collector-internal
-tests this suite supersedes; when that module goes its builders move to
-`_h3_fixtures_field` and this import follows them.
+`yellow_noise.py` and `estimator_counterexamples.py`.
 """
 
 from __future__ import annotations
@@ -34,9 +33,8 @@ from holo.receiver.lib.geometry import TILE_CELLS
 from holo.receiver.plugins import color_region_anchor as anchor
 from holo.receiver.plugins import field_tiers, fields, fields_collect
 from holo.receiver.tests import _h3_fixture_geometry as geom
-from holo.receiver.tests import _h3_support, test_h3_plane_fields as fx
-from holo.receiver.tests.test_h3_field_lifecycle import (_collect_fact,
-                                                         prior)
+from holo.receiver.tests import _h3_field_support as fx, _h3_support
+from holo.receiver.tests._h3_field_support import collect_fact, prior, rows
 
 #: how many independent noise draws item 9 asks for; the fast lane takes
 #: a subsample of them and the widened matrix takes all
@@ -47,35 +45,6 @@ NOISE_SIGMA = 0.1
 NOISE_BLUR_PX = 2.0
 
 
-def rows(delta_dots_xy: object, plane: object, *,
-         measured_xy: object = None, weight: object = None,
-         tile_code: object = 0, window: object = 0, capture: object = 0,
-         page: int = 0, source: int = plane_field.SOURCE_ANCHOR,
-         pose_generation: int = 1) -> evidence.Rows:
-    """An evidence table from the columns a test cares about.
-
-    Everything unstated is the ordinary case: both axes measured, unit
-    weight, one window of one capture on page 0.  The columns that do
-    vary are spelled at every call site, because they are what the test
-    is about.
-    """
-    delta = np.atleast_2d(np.asarray(delta_dots_xy, np.float64))
-    n = delta.shape[0]
-
-    def column(value: object, dtype: object) -> np.ndarray:
-        return np.broadcast_to(np.asarray(value, dtype), (n,)).copy()
-
-    return evidence.Rows(
-        capture=column(capture, np.int64), page=column(page, np.int64),
-        tile_code=column(tile_code, np.int64),
-        plane=column(plane, np.int64), delta_dots_xy=delta,
-        measured_xy=(np.ones((n, 2), bool) if measured_xy is None
-                     else np.atleast_2d(np.asarray(measured_xy, bool))),
-        weight=column(1.0 if weight is None else weight, np.float64),
-        source=column(source, np.int64), window=column(window, np.int64),
-        pose_generation=column(pose_generation, np.int64))
-
-
 def _certificates_of(*planes: int) -> dict:
     """The tile's certificates for SOME of its planes.
 
@@ -84,7 +53,7 @@ def _certificates_of(*planes: int) -> dict:
     being read — not a contrived one — and it is the state the field
     matters most in, before the page is finished.
     """
-    whole = fx._tile_certificates(0, 0)
+    whole = fx.tile_certificates(0, 0)
     keep = {fx.ROW.streams[plane].stream_id for plane in planes}
     return {key: value for key, value in whole.items()
             if value.stream_id in keep}
@@ -99,7 +68,7 @@ def _tile_rows(fact: object, plane: int, code: int = 0) -> np.ndarray:
 # 7. a certified plane carries its own template
 # --------------------------------------------------------------------
 
-@pytest.mark.parametrize("certified", [(0,), (2,), (0, 1)])
+@pytest.mark.parametrize("certified", [(2,), (0, 1)])
 def test_a_certified_plane_contributes_its_template_alone(certified):
     """Review F3: 3,976 authoritative cells per plane, discarded.
 
@@ -109,7 +78,7 @@ def test_a_certified_plane_contributes_its_template_alone(certified):
     exactly backwards, since strong C and M measurements are what
     stabilises the frame Y is measured in.
     """
-    fact = fx._collect(certificates=_certificates_of(*certified))
+    fact = fx.collected(certificates=_certificates_of(*certified))
     for plane in certified:
         source = np.asarray(fact.source)[_tile_rows(fact, plane)]
         assert source.size, f"plane {plane} certified and not measured"
@@ -143,7 +112,7 @@ def test_a_tile_pays_once_per_plane_and_says_which_source_paid():
     twice and the second count is the tier R-C retires.  C, meanwhile,
     reads from furniture while its own 4,096 certified cells sit unused.
     """
-    fact = fx._collect(certificates=_certificates_of(0))
+    fact = fx.collected(certificates=_certificates_of(0))
     keys = list(zip(np.asarray(fact.plane).tolist(),
                     np.asarray(fact.tile_code).tolist()))
     assert len(keys) == len(set(keys)), (
@@ -342,10 +311,16 @@ def test_a_row_is_keyed_to_the_tile_whose_cells_it_measured():
     landed = np.asarray(solution.support)[2] > 0.0
     assert list(zip(*np.nonzero(landed))) == [(ty, tx)]
 
+    # The reader's side: node (ty, tx) sits at the tile's centre, between
+    # cells 64t+31 and 64t+32 on each axis, so those four cells average
+    # to it (each cell is read at its centre, plane_field.evaluate).
     grid = np.zeros(tiles_yx + (2,), np.float64)
     grid[..., 0] = np.arange(tiles_yx[0] * tiles_yx[1]).reshape(tiles_yx)
-    assert plane_field.evaluate(grid, centre, TILE_CELLS)[0, 0] == \
-        pytest.approx(float(code[0]))
+    near = (-1, 0)
+    block = np.asarray([[centre[0, 0] + dy, centre[0, 1] + dx]
+                        for dy in near for dx in near], np.int64)
+    assert plane_field.evaluate(grid, block, TILE_CELLS)[:, 0].mean() == \
+        pytest.approx(float(code[0]), abs=1e-12)
 
 
 @pytest.mark.parametrize("code", [-1, 5 * 7])
@@ -371,6 +346,9 @@ OWNER_PITCH_PX = 5.0
 #: owner's own pitch keeps 4.  A real operating point, and the case the
 #: external review reproduced (R4).
 NEIGHBOUR_PITCH_PX = 4.998
+#: A plane printed in register reads within this of zero through either
+#: aperture, 4 px or 3 px (measured 2026-11-14: at most 0.0005 dots).
+IN_REGISTER_DOTS = 0.002
 
 
 def _exact_rows(fact: object) -> dict:
@@ -403,9 +381,15 @@ def test_a_neighbour_window_cannot_change_what_the_owner_measures(
     a fresh collection from identical inputs disagreed with it by up to
     0.67 dots (review R4, 0.181 dots C/M and 0.124 Y after solving).
     Deriving the preprocessing from the owning window makes the two
-    agree, and it is the accurate one of the pair here: the certified C
-    of tile 0, printed in register, reads (0.0003, -0.0005) dots through
-    the owner's own aperture and (-0.291, -0.291) through the lane's.
+    agree bit for bit.  RE-DERIVED 2026-11-14 with the aperture's centre:
+    most of R4's size was the even aperture's half pixel, not its width.
+    The certified C of tile 0, printed in register, read (0.0003, -0.0005)
+    dots through the owner's 4 px aperture and (-0.291, -0.291) through
+    the lane's 3 px one, because the fixture's pose sat half a pixel late,
+    where only the even read looked; with the pose where the cells are
+    and every read centred (`lib/aperture`), the two read (0.0003,
+    -0.0005) and (-0.0001, -0.0002).  The width still moves a row's
+    bits, and bit-exactness is the premise, so the test stands.
 
     The certificate is what makes this a MIXED collection — C's template
     at tile 0 is new work while every other row is carried — which is
@@ -414,7 +398,7 @@ def test_a_neighbour_window_cannot_change_what_the_owner_measures(
     """
     monkeypatch.setattr(fx, "PITCH_PX", OWNER_PITCH_PX)
     monkeypatch.setattr(fx, "_RENDERS", {})
-    window = fx._window()
+    window = fx.placed_window()
     neighbour = geom.window_pose(fx.ROW, geom.window_placement(
         fx.WID_B, geom.page_native_affine(NEIGHBOUR_PITCH_PX, 0.0),
         window.local_cells_yx))
@@ -424,17 +408,29 @@ def test_a_neighbour_window_cannot_change_what_the_owner_measures(
         "the stimulus no longer crosses an aperture rounding boundary")
 
     certified = _certificates_of(0)
-    planes = fx._render(window, 0, (0.0, 1.0), certified)
+    planes = fx.render_planes(window, 0, (0.0, 1.0), certified)
+    opened = tuple(plane.open() for plane in planes)
+    template = fields_collect.tile_template(fx.ROW, fx.GEOMETRY, fx.PAGE, 0,
+                                            0, certified, {})
+    for pitch_px in (window.pitch_px, pooled_pitch_px):
+        read = fields_collect.measure_window(
+            fx.ROW, window,
+            fields_collect.window_crop(window, opened, pitch_px, 1.0),
+            fields_collect.cell_lookup(window.page_cells_yx,
+                                       fx.ROW.tiles_yx[1]),
+            ((0, 0, template),), fx.CELL_DOTS)
+        assert np.abs(read.delta_dots_xy[0]).max() < IN_REGISTER_DOTS, (
+            pitch_px, read.delta_dots_xy[0])
     alone = fields_collect.LaneWindows(
         level_index=0, ppc=4.0, windows=(window,), window_ids=(fx.WID,),
         pose_generation=(1,), planes=planes)
     joined = dataclasses.replace(
         alone, windows=(window, neighbour),
         window_ids=(fx.WID, fx.WID_B), pose_generation=(1, 0))
-    standing = fx._collect(lanes=(alone,), revision=1)
-    warm = fx._collect(lanes=(joined,), certificates=certified,
+    standing = fx.collected(lanes=(alone,), revision=1)
+    warm = fx.collected(lanes=(joined,), certificates=certified,
                        standing=standing, revision=2)
-    cold = fx._collect(lanes=(joined,), certificates=certified,
+    cold = fx.collected(lanes=(joined,), certificates=certified,
                        standing=None, revision=2)
 
     assert warm.window_ids == cold.window_ids == (fx.WID,), (
@@ -472,12 +468,12 @@ def test_the_sampler_reads_one_plane_and_reads_it_whole(monkeypatch):
             anchor.sample_plane(filtered, y0, x0, points, plane),
             three[:, plane])
 
-    one_channel = _exact_rows(fx._collect())
+    one_channel = _exact_rows(fx.collected())
     monkeypatch.setattr(
         anchor, "sample_plane",
         lambda filtered, y0, x0, points_yx, plane: anchor.sample_rgb(
             filtered, y0, x0, points_yx)[:, plane])
-    assert one_channel and one_channel == _exact_rows(fx._collect())
+    assert one_channel and one_channel == _exact_rows(fx.collected())
 
 
 # --------------------------------------------------------------------
@@ -495,7 +491,7 @@ def _noise_raster(trial: int) -> object:
     """
     size = int(fx.SPAN_CELLS * fx.PITCH_PX)
     rng = np.random.default_rng((NOISE_SEED, trial))
-    return fx._Raster(0.5 + ndimage.gaussian_filter(
+    return fx.Raster(0.5 + ndimage.gaussian_filter(
         rng.normal(0, NOISE_SIGMA, (size, size)).astype(np.float32),
         NOISE_BLUR_PX))
 
@@ -516,9 +512,9 @@ def test_a_noise_plane_publishes_no_evidence_and_solves_to_unknown():
     trials = _h3_support.subsample(np.random.default_rng(NOISE_SEED),
                                    range(NOISE_TRIALS), NOISE_TRIALS_FAST)
     for trial in trials:
-        store = fx._placed_store({})
+        store = fx.placed_store({})
         store._planes_by_lane[(fx.CAPTURE_ID, 0)]["b"] = _noise_raster(trial)
-        fact = _collect_fact(store)
+        fact = collect_fact(store)
         assert not np.any(np.asarray(fact.plane) == 2), (
             f"trial {trial}: a plane of pure noise published a measurement")
         assert set(np.asarray(fact.source).tolist()) <= {

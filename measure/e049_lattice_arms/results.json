@@ -1,0 +1,1116 @@
+{
+ "n_windows": 40,
+ "levels": {
+  "1": {
+   "ppc": 7.84,
+   "prior": 8.0,
+   "mean_prior": 7.844077,
+   "record": {
+    "base": 0.075,
+    "mirror": 0.6,
+    "mean": 0.825
+   },
+   "reproduction": {
+    "origin_equal": 40,
+    "base_placed_equal": 40,
+    "base_lines_equal": 40
+   },
+   "identity_asserted": 40,
+   "base": {
+    "placed": 0.075,
+    "correct": 0.075,
+    "wrong": 0,
+    "lock": 0.075,
+    "route": {
+     "blind": 40
+    },
+    "lines_y": {
+     "mirror": 33,
+     "mean": 7
+    },
+    "lines_x": {
+     "mirror": 22,
+     "other": 9,
+     "mean": 9
+    },
+    "lines_y_placed": {
+     "mean": 3
+    },
+    "lines_x_placed": {
+     "mean": 3
+    },
+    "blind_y": {
+     "mirror": 33,
+     "mean": 7
+    },
+    "blind_x": {
+     "mirror": 22,
+     "other": 9,
+     "mean": 9
+    },
+    "blind_gate": {
+     "pass": 40
+    }
+   },
+   "mirror": {
+    "placed": 0.55,
+    "correct": 0.55,
+    "wrong": 0,
+    "lock": 0.55,
+    "axes": {
+     "[0, 1]": 15,
+     "[0]": 4,
+     "[1]": 3
+    }
+   },
+   "mean": {
+    "placed": 0.825,
+    "correct": 0.825,
+    "wrong": 0,
+    "lock": 0.825,
+    "route": {
+     "retry_declared": 36,
+     "blind": 4
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 40
+    },
+    "lines_y_placed": {
+     "mean": 33
+    },
+    "lines_x_placed": {
+     "mean": 33
+    },
+    "blind_y": {
+     "mirror": 33,
+     "mean": 7
+    },
+    "blind_x": {
+     "mirror": 19,
+     "mean": 13,
+     "other": 8
+    }
+   },
+   "annulus": {
+    "placed": 0.75,
+    "correct": 0.75,
+    "wrong": 0,
+    "lock": 0.75,
+    "route": {
+     "blind": 40
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 39,
+     "other": 1
+    },
+    "lines_y_placed": {
+     "mean": 30
+    },
+    "lines_x_placed": {
+     "mean": 30
+    },
+    "blind_y": {
+     "mean": 40
+    },
+    "blind_x": {
+     "mean": 39,
+     "other": 1
+    },
+    "blind_gate": {
+     "pass": 40
+    },
+    "terms": {
+     "lines_y": {
+      "9": 33,
+      "8": 7
+     },
+     "lines_x": {
+      "9": 32,
+      "8": 8
+     },
+     "share_y_range": [
+      0.02,
+      0.0225
+     ],
+     "share_x_range": [
+      0.02,
+      0.0225
+     ],
+     "axes_without_lines": 0
+    }
+   },
+   "annulus_vs_mean": {
+    "both": 28,
+    "annulus_only": 2,
+    "mean_only": 5,
+    "neither": 5
+   },
+   "any_of_2_3_4": 0.875
+  },
+  "2": {
+   "ppc": 3.92,
+   "prior": 4.0,
+   "mean_prior": 3.922039,
+   "record": {
+    "base": 0.05,
+    "mirror": 0.675,
+    "mean": 0.8
+   },
+   "reproduction": {
+    "origin_equal": 40,
+    "base_placed_equal": 40,
+    "base_lines_equal": 40
+   },
+   "identity_asserted": 40,
+   "base": {
+    "placed": 0.05,
+    "correct": 0.05,
+    "wrong": 0,
+    "lock": 0.05,
+    "route": {
+     "blind": 40
+    },
+    "lines_y": {
+     "mirror": 34,
+     "mean": 6
+    },
+    "lines_x": {
+     "mirror": 23,
+     "other": 9,
+     "mean": 8
+    },
+    "lines_y_placed": {
+     "mean": 2
+    },
+    "lines_x_placed": {
+     "mean": 2
+    },
+    "blind_y": {
+     "mirror": 34,
+     "mean": 6
+    },
+    "blind_x": {
+     "mirror": 23,
+     "other": 9,
+     "mean": 8
+    },
+    "blind_gate": {
+     "pass": 40
+    }
+   },
+   "mirror": {
+    "placed": 0.7,
+    "correct": 0.7,
+    "wrong": 0,
+    "lock": 0.7,
+    "axes": {
+     "[0, 1]": 20,
+     "[0]": 4,
+     "[1]": 4
+    }
+   },
+   "mean": {
+    "placed": 0.8,
+    "correct": 0.8,
+    "wrong": 0,
+    "lock": 0.8,
+    "route": {
+     "retry_declared": 37,
+     "blind": 3
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 40
+    },
+    "lines_y_placed": {
+     "mean": 32
+    },
+    "lines_x_placed": {
+     "mean": 32
+    },
+    "blind_y": {
+     "mirror": 34,
+     "mean": 6
+    },
+    "blind_x": {
+     "mirror": 20,
+     "mean": 11,
+     "other": 9
+    }
+   },
+   "annulus": {
+    "placed": 0.75,
+    "correct": 0.75,
+    "wrong": 0,
+    "lock": 0.75,
+    "route": {
+     "blind": 40
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 39,
+     "other": 1
+    },
+    "lines_y_placed": {
+     "mean": 30
+    },
+    "lines_x_placed": {
+     "mean": 30
+    },
+    "blind_y": {
+     "mean": 40
+    },
+    "blind_x": {
+     "mean": 39,
+     "other": 1
+    },
+    "blind_gate": {
+     "pass": 40
+    },
+    "terms": {
+     "lines_y": {
+      "9": 33,
+      "8": 7
+     },
+     "lines_x": {
+      "9": 32,
+      "8": 8
+     },
+     "share_y_range": [
+      0.02,
+      0.0225
+     ],
+     "share_x_range": [
+      0.02,
+      0.0225
+     ],
+     "axes_without_lines": 0
+    }
+   },
+   "annulus_vs_mean": {
+    "both": 30,
+    "annulus_only": 0,
+    "mean_only": 2,
+    "neither": 8
+   },
+   "any_of_2_3_4": 0.825
+  },
+  "3": {
+   "ppc": 2.61,
+   "prior": 2.666667,
+   "mean_prior": 2.614692,
+   "record": {
+    "base": 0.025,
+    "mirror": 0.625,
+    "mean": 0.75
+   },
+   "reproduction": {
+    "origin_equal": 40,
+    "base_placed_equal": 40,
+    "base_lines_equal": 40
+   },
+   "identity_asserted": 40,
+   "base": {
+    "placed": 0.025,
+    "correct": 0.025,
+    "wrong": 0,
+    "lock": 0.025,
+    "route": {
+     "blind": 39,
+     "retry_declared": 1
+    },
+    "lines_y": {
+     "mirror": 32,
+     "mean": 7,
+     "dev": 1
+    },
+    "lines_x": {
+     "mirror": 23,
+     "other": 9,
+     "mean": 8
+    },
+    "lines_y_placed": {
+     "mean": 1
+    },
+    "lines_x_placed": {
+     "mean": 1
+    },
+    "blind_y": {
+     "mirror": 32,
+     "mean": 7,
+     "other": 1
+    },
+    "blind_x": {
+     "mirror": 23,
+     "other": 9,
+     "mean": 8
+    },
+    "blind_gate": {
+     "pass": 39,
+     "pitch_y": 1
+    }
+   },
+   "mirror": {
+    "placed": 0.6,
+    "correct": 0.6,
+    "wrong": 0,
+    "lock": 0.6,
+    "axes": {
+     "[0, 1]": 16,
+     "[0]": 4,
+     "[1]": 4
+    }
+   },
+   "mean": {
+    "placed": 0.725,
+    "correct": 0.725,
+    "wrong": 0,
+    "lock": 0.725,
+    "route": {
+     "retry_declared": 37,
+     "blind": 3
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 40
+    },
+    "lines_y_placed": {
+     "mean": 29
+    },
+    "lines_x_placed": {
+     "mean": 29
+    },
+    "blind_y": {
+     "mirror": 33,
+     "mean": 6,
+     "other": 1
+    },
+    "blind_x": {
+     "mirror": 23,
+     "mean": 9,
+     "other": 8
+    }
+   },
+   "annulus": {
+    "placed": 0.65,
+    "correct": 0.65,
+    "wrong": 0,
+    "lock": 0.65,
+    "route": {
+     "blind": 40
+    },
+    "lines_y": {
+     "mean": 40
+    },
+    "lines_x": {
+     "mean": 37,
+     "other": 3
+    },
+    "lines_y_placed": {
+     "mean": 26
+    },
+    "lines_x_placed": {
+     "mean": 26
+    },
+    "blind_y": {
+     "mean": 40
+    },
+    "blind_x": {
+     "mean": 37,
+     "other": 3
+    },
+    "blind_gate": {
+     "pass": 40
+    },
+    "terms": {
+     "lines_y": {
+      "9": 33,
+      "8": 7
+     },
+     "lines_x": {
+      "9": 32,
+      "8": 8
+     },
+     "share_y_range": [
+      0.02,
+      0.0225
+     ],
+     "share_x_range": [
+      0.02,
+      0.0225
+     ],
+     "axes_without_lines": 0
+    }
+   },
+   "annulus_vs_mean": {
+    "both": 26,
+    "annulus_only": 0,
+    "mean_only": 3,
+    "neither": 11
+   },
+   "any_of_2_3_4": 0.725
+  },
+  "4": {
+   "ppc": 1.96,
+   "prior": 2.0,
+   "mean_prior": 1.961019,
+   "record": {
+    "base": 0.0,
+    "mirror": 0.325,
+    "mean": 0.475
+   },
+   "reproduction": {
+    "origin_equal": 40,
+    "base_placed_equal": 40,
+    "base_lines_equal": 40
+   },
+   "identity_asserted": 40,
+   "base": {
+    "placed": 0.0,
+    "correct": 0.0,
+    "wrong": 0,
+    "lock": 0.0,
+    "route": {
+     "blind": 25,
+     "retry_declared": 15
+    },
+    "lines_y": {
+     "mirror": 18,
+     "alias_mean": 6,
+     "dev": 5,
+     "other": 5,
+     "nyquist": 3,
+     "alias_dev": 3
+    },
+    "lines_x": {
+     "mirror": 14,
+     "alias_mean": 11,
+     "other": 6,
+     "dev": 6,
+     "nyquist": 3
+    },
+    "lines_y_placed": {},
+    "lines_x_placed": {},
+    "blind_y": {
+     "mirror": 19,
+     "other": 14,
+     "alias_mean": 7
+    },
+    "blind_x": {
+     "other": 14,
+     "mirror": 14,
+     "alias_mean": 12
+    },
+    "blind_gate": {
+     "pass": 25,
+     "pitch_y": 12,
+     "pitch_x": 3
+    }
+   },
+   "mirror": {
+    "placed": 0.25,
+    "correct": 0.25,
+    "wrong": 0,
+    "lock": 0.25,
+    "axes": {
+     "[0, 1]": 10
+    }
+   },
+   "mean": {
+    "placed": 0.425,
+    "correct": 0.425,
+    "wrong": 0,
+    "lock": 0.425,
+    "route": {
+     "retry_declared": 40
+    },
+    "lines_y": {
+     "mean": 28,
+     "other": 12
+    },
+    "lines_x": {
+     "mean": 32,
+     "other": 8
+    },
+    "lines_y_placed": {
+     "mean": 15,
+     "other": 2
+    },
+    "lines_x_placed": {
+     "mean": 15,
+     "other": 2
+    },
+    "blind_y": {
+     "mirror": 21,
+     "other": 11,
+     "alias_mean": 8
+    },
+    "blind_x": {
+     "mirror": 15,
+     "other": 13,
+     "alias_mean": 12
+    }
+   },
+   "annulus": {
+    "placed": 0.375,
+    "correct": 0.375,
+    "wrong": 0,
+    "lock": 0.375,
+    "route": {
+     "retry_centre": 39,
+     "blind": 1
+    },
+    "lines_y": {
+     "mean": 28,
+     "other": 12
+    },
+    "lines_x": {
+     "mean": 30,
+     "other": 10
+    },
+    "lines_y_placed": {
+     "mean": 14,
+     "other": 1
+    },
+    "lines_x_placed": {
+     "mean": 14,
+     "other": 1
+    },
+    "blind_y": {
+     "other": 16,
+     "dev": 6,
+     "alias_mean": 5,
+     "alias_dev": 4,
+     "mean": 4,
+     "nyquist": 3,
+     "mirror": 2
+    },
+    "blind_x": {
+     "other": 18,
+     "dev": 6,
+     "mirror": 5,
+     "alias_mean": 5,
+     "mean": 4,
+     "alias_dev": 1,
+     "nyquist": 1
+    },
+    "blind_gate": {
+     "shear": 37,
+     "pass": 1,
+     "pitch_x": 1,
+     "pitch_y": 1
+    },
+    "terms": {
+     "lines_y": {
+      "9": 33,
+      "8": 7
+     },
+     "lines_x": {
+      "9": 32,
+      "8": 8
+     },
+     "share_y_range": [
+      0.02,
+      0.0225
+     ],
+     "share_x_range": [
+      0.02,
+      0.0225
+     ],
+     "axes_without_lines": 0
+    }
+   },
+   "annulus_vs_mean": {
+    "both": 15,
+    "annulus_only": 0,
+    "mean_only": 2,
+    "neither": 23
+   },
+   "any_of_2_3_4": 0.45
+  },
+  "98/25": {
+   "ppc": 2.0,
+   "prior": 2.0,
+   "mean_prior": 2.00104,
+   "record": {
+    "base": 0.175,
+    "mirror": 0.425,
+    "mean": 0.65
+   },
+   "reproduction": {
+    "origin_equal": 40,
+    "base_placed_equal": 40,
+    "base_lines_equal": 40
+   },
+   "identity_asserted": 40,
+   "base": {
+    "placed": 0.175,
+    "correct": 0.175,
+    "wrong": 0,
+    "lock": 0.175,
+    "route": {
+     "blind": 30,
+     "retry_declared": 10
+    },
+    "lines_y": {
+     "nyquist": 16,
+     "mirror": 16,
+     "alias_mean": 4,
+     "mean": 3,
+     "other": 1
+    },
+    "lines_x": {
+     "mirror": 15,
+     "nyquist": 15,
+     "mean": 5,
+     "alias_mean": 3,
+     "other": 2
+    },
+    "lines_y_placed": {
+     "nyquist": 6,
+     "mean": 1
+    },
+    "lines_x_placed": {
+     "nyquist": 4,
+     "mean": 3
+    },
+    "blind_y": {
+     "mirror": 19,
+     "nyquist": 10,
+     "other": 7,
+     "mean": 2,
+     "alias_mean": 1,
+     "dev": 1
+    },
+    "blind_x": {
+     "mirror": 15,
+     "nyquist": 11,
+     "other": 11,
+     "alias_mean": 2,
+     "mean": 1
+    },
+    "blind_gate": {
+     "pass": 30,
+     "pitch_y": 6,
+     "pitch_x": 4
+    }
+   },
+   "mirror": {
+    "placed": 0.275,
+    "correct": 0.275,
+    "wrong": 0,
+    "lock": 0.275,
+    "axes": {
+     "[1]": 5,
+     "[0, 1]": 4,
+     "[0]": 2
+    }
+   },
+   "mean": {
+    "placed": 0.6,
+    "correct": 0.6,
+    "wrong": 0,
+    "lock": 0.6,
+    "route": {
+     "retry_declared": 35,
+     "blind": 5
+    },
+    "lines_y": {
+     "nyquist": 24,
+     "mean": 9,
+     "alias_mean": 4,
+     "other": 3
+    },
+    "lines_x": {
+     "nyquist": 23,
+     "mean": 9,
+     "alias_mean": 7,
+     "other": 1
+    },
+    "lines_y_placed": {
+     "nyquist": 15,
+     "mean": 8,
+     "alias_mean": 1
+    },
+    "lines_x_placed": {
+     "nyquist": 16,
+     "mean": 6,
+     "alias_mean": 2
+    },
+    "blind_y": {
+     "mirror": 19,
+     "nyquist": 10,
+     "other": 7,
+     "mean": 2,
+     "alias_mean": 1,
+     "dev": 1
+    },
+    "blind_x": {
+     "mirror": 15,
+     "nyquist": 11,
+     "other": 11,
+     "alias_mean": 2,
+     "mean": 1
+    }
+   },
+   "annulus": {
+    "placed": 0.275,
+    "correct": 0.275,
+    "wrong": 0,
+    "lock": 0.275,
+    "route": {
+     "blind": 23,
+     "retry_centre": 17
+    },
+    "lines_y": {
+     "other": 21,
+     "nyquist": 14,
+     "mean": 5
+    },
+    "lines_x": {
+     "other": 19,
+     "nyquist": 15,
+     "mean": 3,
+     "alias_mean": 3
+    },
+    "lines_y_placed": {
+     "nyquist": 8,
+     "mean": 3
+    },
+    "lines_x_placed": {
+     "nyquist": 8,
+     "mean": 3
+    },
+    "blind_y": {
+     "nyquist": 14,
+     "other": 12,
+     "mean": 6,
+     "dev": 4,
+     "alias_mean": 2,
+     "mirror": 2
+    },
+    "blind_x": {
+     "nyquist": 15,
+     "other": 11,
+     "mean": 6,
+     "dev": 4,
+     "alias_mean": 3,
+     "mirror": 1
+    },
+    "blind_gate": {
+     "pass": 23,
+     "shear": 15,
+     "pitch_x": 2
+    },
+    "terms": {
+     "lines_y": {
+      "9": 25,
+      "8": 15
+     },
+     "lines_x": {
+      "9": 32,
+      "8": 8
+     },
+     "share_y_range": [
+      0.02,
+      0.0225
+     ],
+     "share_x_range": [
+      0.02,
+      0.0225
+     ],
+     "axes_without_lines": 0
+    }
+   },
+   "annulus_vs_mean": {
+    "both": 10,
+    "annulus_only": 1,
+    "mean_only": 14,
+    "neither": 15
+   },
+   "any_of_2_3_4": 0.65,
+   "declared": {
+    "prior": 2.040816,
+    "identity_asserted": 40,
+    "base": {
+     "placed": 0.075,
+     "correct": 0.075,
+     "wrong": 0,
+     "lock": 0.075,
+     "route": {
+      "blind": 28,
+      "retry_declared": 12
+     },
+     "lines_y": {
+      "mirror": 15,
+      "nyquist": 8,
+      "other": 6,
+      "dev": 6,
+      "mean": 4,
+      "alias_mean": 1
+     },
+     "lines_x": {
+      "mirror": 14,
+      "other": 11,
+      "nyquist": 10,
+      "dev": 2,
+      "alias_mean": 2,
+      "mean": 1
+     },
+     "lines_y_placed": {
+      "nyquist": 2,
+      "mean": 1
+     },
+     "lines_x_placed": {
+      "nyquist": 2,
+      "mean": 1
+     },
+     "blind_y": {
+      "mirror": 18,
+      "other": 9,
+      "nyquist": 8,
+      "mean": 3,
+      "alias_mean": 1,
+      "dev": 1
+     },
+     "blind_x": {
+      "mirror": 14,
+      "other": 13,
+      "nyquist": 10,
+      "alias_mean": 2,
+      "mean": 1
+     },
+     "blind_gate": {
+      "pass": 28,
+      "pitch_y": 7,
+      "pitch_x": 5
+     }
+    },
+    "mirror": {
+     "placed": 0.275,
+     "correct": 0.275,
+     "wrong": 0,
+     "lock": 0.275,
+     "axes": {
+      "[1]": 6,
+      "[0, 1]": 3,
+      "[0]": 2
+     }
+    },
+    "annulus": {
+     "placed": 0.5,
+     "correct": 0.5,
+     "wrong": 0,
+     "lock": 0.5,
+     "route": {
+      "blind": 31,
+      "retry_centre": 9
+     },
+     "lines_y": {
+      "nyquist": 22,
+      "mean": 9,
+      "alias_mean": 5,
+      "other": 4
+     },
+     "lines_x": {
+      "nyquist": 22,
+      "mean": 11,
+      "alias_mean": 6,
+      "other": 1
+     },
+     "lines_y_placed": {
+      "nyquist": 11,
+      "mean": 8,
+      "alias_mean": 1
+     },
+     "lines_x_placed": {
+      "nyquist": 14,
+      "mean": 5,
+      "alias_mean": 1
+     },
+     "blind_y": {
+      "nyquist": 16,
+      "mean": 9,
+      "other": 7,
+      "alias_mean": 4,
+      "dev": 2,
+      "mirror": 2
+     },
+     "blind_x": {
+      "nyquist": 21,
+      "mean": 6,
+      "other": 5,
+      "alias_mean": 5,
+      "dev": 3
+     },
+     "blind_gate": {
+      "pass": 31,
+      "shear": 9
+     },
+     "terms": {
+      "lines_y": {
+       "9": 33,
+       "8": 7
+      },
+      "lines_x": {
+       "9": 32,
+       "8": 8
+      },
+      "share_y_range": [
+       0.02,
+       0.0225
+      ],
+      "share_x_range": [
+       0.02,
+       0.0225
+      ],
+      "axes_without_lines": 0
+     }
+    }
+   }
+  }
+ },
+ "reproduction_geometry_equal": 40,
+ "cost": {
+  "cpu_s_total": 1217.0,
+  "wall_s_per_window_median": 31.5,
+  "geometry_s_total": 301.2,
+  "diag_cpu_s_total": 464.7
+ },
+ "diag_zoom": {
+  "1 zoom": {
+   "prior": 8.0,
+   "placed": 0.75,
+   "wrong": 0,
+   "lines_y": {
+    "mean": 40
+   },
+   "lines_x": {
+    "mean": 40
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 29,
+    "gate_only": 4,
+    "zoom_only": 1
+   }
+  },
+  "2 zoom": {
+   "prior": 4.0,
+   "placed": 0.775,
+   "wrong": 0,
+   "lines_y": {
+    "mean": 40
+   },
+   "lines_x": {
+    "mean": 40
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 31,
+    "gate_only": 1,
+    "zoom_only": 0
+   }
+  },
+  "3 zoom": {
+   "prior": 2.6666666666666665,
+   "placed": 0.725,
+   "wrong": 0,
+   "lines_y": {
+    "mean": 40
+   },
+   "lines_x": {
+    "mean": 40
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 28,
+    "gate_only": 1,
+    "zoom_only": 1
+   }
+  },
+  "4 zoom": {
+   "prior": 2.0,
+   "placed": 0.375,
+   "wrong": 0,
+   "lines_y": {
+    "mean": 29,
+    "other": 11
+   },
+   "lines_x": {
+    "mean": 31,
+    "other": 9
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 15,
+    "gate_only": 2,
+    "zoom_only": 0
+   }
+  },
+  "98/25 zoom": {
+   "prior": 2.0,
+   "placed": 0.0,
+   "wrong": 0,
+   "lines_y": {
+    "other": 40
+   },
+   "lines_x": {
+    "other": 40
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 0,
+    "gate_only": 24,
+    "zoom_only": 0
+   }
+  },
+  "98/25 declared": {
+   "prior": 2.0408163265306123,
+   "placed": 0.4,
+   "wrong": 0,
+   "lines_y": {
+    "nyquist": 22,
+    "other": 9,
+    "alias_mean": 6,
+    "mean": 3
+   },
+   "lines_x": {
+    "nyquist": 22,
+    "mean": 13,
+    "other": 3,
+    "alias_mean": 2
+   },
+   "gate": {
+    "pass": 40
+   },
+   "with_gate": {
+    "both": 12,
+    "gate_only": 12,
+    "zoom_only": 4
+   }
+  }
+ }
+}

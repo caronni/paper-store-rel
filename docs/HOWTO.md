@@ -2,9 +2,10 @@
 
 The manual behind the front page (`README.md`): what to install, how to read a format
 id, the first run on a published scan, generating and decoding your own sheet, the test
-lanes, the document map, the evidence releases, and the note on references. Every
-command here was run on this tree. The measured results, with the failures, are in
-`RECORD.md`.
+lanes, the document map, the evidence releases, and the note on references. For release
+1, its test lanes and the first run below were run on 2026-10-28, on an exported tree of
+release 1, and its other commands were checked to run. The measured results, with the
+failures, are in `RECORD.md`.
 
 ## Status
 
@@ -14,14 +15,15 @@ command here was run on this tree. The measured results, with the failures, are 
 - The format is pre-freeze, identity v1; colour rows are provisional (`docs/HOLO-DESIGN.md`).
 - The HP M281's colour results before its toner change of 2026-09-13 were made with a weak
   yellow cartridge and are ruled invalid (`experiments/038-sheet-f-m281-fresh-toner.md`).
-- Not measured: real shredder output (`docs/PILOTS-DESIGN.md` section 14). No pilot density
-  other than the defaults (p100 black, p120 colour) has been printed or qualified on paper
-  (`docs/P-AXIS-DESIGN.md`).
+- Not measured: real shredder output (`docs/PILOTS-DESIGN.md` section 14). Beside the
+  defaults (p100 black, p120 colour), two pilot densities have been printed, p300 black and
+  p200 colour, one hand-cut sheet each on the HP M281 on 2026-10-30, PROVISIONAL
+  (`experiments/048-fine-k-cuts-p300.md`); none is qualified (`docs/P-AXIS-DESIGN.md`).
 
 ## What you need
 
-CPython 3.14, best the free-threaded build (`python3.14t`), which the receiver's workers gain
-from, and one virtualenv, `env/`, at the repository
+CPython 3.11 or newer, best the free-threaded build (`python3.15t`), which the receiver's
+workers gain from, and one virtualenv, `env/`, at the repository
 root; do not `pip install -e` anything, the tree runs from `src/` in place. Ghostscript
 (`gs`) for generated PostScript and `djxl` (libjxl) for the evidence. Production decodes
 want a 64 GB machine, one at a time (`src/holo/receiver/docs/API.md` section 9); the memory
@@ -30,7 +32,7 @@ with `#!env/bin/python`, so they run from the repository root, spelled below as
 `env/bin/python confetti3.py`.
 
 ```sh
-python3.14t -m venv env && env/bin/pip install -r requirements.txt
+python3.15t -m venv env && env/bin/pip install -r requirements.txt
 env/bin/python -c "import sys; print(sys._is_gil_enabled())"   # prints False
 ```
 
@@ -92,7 +94,9 @@ The HP M681's print closed from one scan too (`experiments/039-xerox-versalink-c
 in the release, `039-xerox-versalink/m681/A/captures/`). `--dpi` is the scan's true
 resolution, one per scan; `--out` refuses to overwrite; `--run-dir` keeps the state for a
 resume (the process id is appended), else it goes to a temporary folder. The full CLI is
-`src/holo/receiver/docs/API.md` section 9.
+`src/holo/receiver/docs/API.md` section 9; its section 9b is `confetti.py sawtooth`, which
+measures a scan's print steps and scanner joints into a file that `decode --sawtooth FILE`
+takes, one file a scan.
 
 Next steps up, each VERIFIED from one 1200 dpi grey scan: e039 sheet C `c2-k-r0700@53x37`
 (532,882 B, Canon, 3,313 cpu-seconds), e039 sheet D `c2-k-r0850@53x37` (657,042 B,
@@ -162,12 +166,15 @@ beside a decode. Manual: `analyzer/README.md` section 2.
 
 ```sh
 env/bin/python -m pytest                                  # default lane, 8 workers
-env/bin/python -m pytest src/holo/receiver/tests -q       # receiver fast lane, no decodes
-HOLO3_RUN_SLOW_TESTS=1 env/bin/python -m pytest src/holo/receiver/tests -q  # + sim decodes
+env/bin/python -m pytest src/holo -q                      # receiver and sawtooth fast lane, no decodes
+HOLO3_RUN_SLOW_TESTS=1 env/bin/python -m pytest src/holo -q  # + sim decodes
 env/bin/python -m pytest tests --ignore=tests/holo -q     # the paperholo (v1) lane
+PYTHONPATH=src:. env/bin/python -m pytest bootstrap -q    # the bootstrap lane
 ```
 
-`HOLO_RUN_GS_TESTS=1` adds the Ghostscript gates; the receiver lane calls `git ls-files`.
+`HOLO_RUN_GS_TESTS=1` adds the Ghostscript gates; `SAWTOOTH_RUN_BY_HAND=1` beside
+`HOLO3_RUN_SLOW_TESTS=1` adds the sawtooth tool's six by-hand tests; the receiver lane calls
+`git ls-files`.
 
 ## Where to look next
 
@@ -195,14 +202,18 @@ no tracker. Every file can also be fetched over plain HTTPS from the webseed URL
 | `paper-store-evidence-paperholo-era` | 001-026 | 38,186,288,448 | 223 |
 | `paper-store-evidence-holo-2026-10` | 027-042 (as of 2026-10-10) | 138,636,254,196 | 536 |
 
-Their READMEs name this repository's tag `release-1-export`. Every paperholo-era decode
+Their READMEs name this repository's earlier tag `release-1-export`. Every paperholo-era decode
 driver they name is in this tree (`docs/evidence-archive/REGENERATION-2026-10-22.md`
-section 5). Holo-era decodes have not been re-measured on this release.
+section 5). Holo-era decodes have not been re-measured on this release. The newest captures
+are in no evidence release yet, among them the scans and print jobs this release names from
+experiment 043 on and the bootstrap's prints, scans and photos.
 
 ## A note on references in the tree
 
 This is a squashed export of a private repository: the first commit is the tree of
-2026-09-04 that still carries the v1 and holo2 receivers, the second the tree at release.
+2026-09-04 that still carries the v1 and holo2 receivers, the second and third the trees of
+release 1 (the third, of 2026-10-30, tagged `release-1-export`), the fourth the tree of
+release 2 (`release-2-export`).
 Commit shas, tags and branch names cited in the documents resolve only in the private
 repository. The regeneration spans are in `docs/evidence-archive/REGENERATION-2026-10-22.md`
 (paperholo era) and `measure/evidence_regen/README.md` (holo era). That README's verdicts

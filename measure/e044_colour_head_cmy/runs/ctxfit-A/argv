@@ -1,0 +1,1 @@
+confetti3.py decode scratch/e044/captures/E044-A-c2-cmy-r0775x0700-hp-scan.tiff --dpi 2400 --format c2-cmy-r0775x0700@53x37 --max-pages 1 --workers 18 --diag 8023 --run-dir scratch/e044/ctxfit-A/rundir --out scratch/e044/ctxfit-A/payload.bin

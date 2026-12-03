@@ -1,0 +1,189 @@
+diff --git a/src/holo/receiver/plugins/color_region.py b/src/holo/receiver/plugins/color_region.py
+index 5f556566..4a34005a 100644
+--- a/src/holo/receiver/plugins/color_region.py
++++ b/src/holo/receiver/plugins/color_region.py
+@@ -61,6 +61,14 @@ STAGE_COLOR_REFIT: str = "color_refit"
+ COLOR_COST: int = 15
+ COLOR_REFIT_COST: int = 160
+ RUNG_COST: int = 2
++#: The growth rule (2026-11-22, the owner's ruling on the study
++#: docs/COLOUR-HEAD-2026-11-21.md): while the lane has assembly debt, a
++#: wake refits the head over the whole lane-page instead of assembling
++#: once the lane's placed windows number at least this factor times the
++#: windows the standing head was fitted on. About log2(N) fits at
++#: first-work price, their total cpu about twice the last one's; the head is
++#: measured saturated by about 64 windows on page 7 (§9 there).
++GROWTH_FACTOR: int = 2
+ PRICES: tuple[tuple[str, int], ...] = ((STAGE_COLOR, COLOR_COST),
+                                        (STAGE_COLOR_REFIT, COLOR_REFIT_COST))
+ TILE: int = pilots.TILE_CELLS
+@@ -306,6 +314,7 @@ def region_job(
+     pooled: ctx.ContextHead | None = None,
+     plane_fields: PlaneFields | None = None,
+     offsets_of: OffsetsOf | None = None,
++    growth: bool = False,
+ ) -> JobResult:
+     started = time.thread_time()
+     covered = tuple(window.patch_ordinal
+@@ -321,7 +330,7 @@ def region_job(
+             capture=capture_id, pool_id=pool_id, adopted=True,
+             reason="fully_certified_pruned")
+         pruned = ColorLaneFit(capture_id, level_index, page, covered,
+-                              False, None)
++                              False, None, growth)
+         return JobResult((pruned,), (event,),
+                          time.thread_time() - started)
+     payload_rows = inputs.payload_rows
+@@ -335,7 +344,7 @@ def region_job(
+             capture=capture_id, pool_id=pool_id, adopted=False,
+             reason=stack.refusal_reason)
+         refused = ColorLaneFit(capture_id, level_index, page, covered,
+-                               True, None)
++                               True, None, growth)
+         return JobResult((refused,), (event,),
+                          time.thread_time() - started)
+     fit = stack.selected
+@@ -376,10 +385,12 @@ def region_job(
+     facts.append(ColorLaneFit(
+         capture_id, level_index, page, covered, True,
+         LaneHead(fit, inputs.pitch_px, inputs.divisor, stack.adopted,
+-                 field_revision_of(plane_fields))))
++                 field_revision_of(plane_fields), len(windows)),
++        growth))
++    reason = "pooled_head" if stack.pooled_adopted else "accepted"
+     event = CalibrateAdopted(
+         capture=capture_id, pool_id=pool_id, adopted=True,
+-        reason="pooled_head" if stack.pooled_adopted else "accepted")
++        reason=reason + "_growth" if growth else reason)
+     return JobResult(
+         tuple(facts), (event,), time.thread_time() - started)
+ 
+@@ -742,8 +753,14 @@ def prepare_color(store: object, subject: Subject,
+                            int(store.color_lane_head_fits(lane)),
+                            int(store.field_revision(page)),
+                            len(certificates)))
++    growth = False
++    assemble: Callable[[], JobResult] | None = None
+     if head is not None and debt and not refit_owed(
+             head, store.field_revision(page)):
++        # The growth rule: a head fitted on few windows is first work
++        # still, and the lane refits it at this price once its placed
++        # windows have doubled; below that, the standing head is applied.
++        growth = growth_owed(head, len(wids))
+         owed = tuple(region_window(store, wid) for wid in debt)
+ 
+         def assemble() -> JobResult:
+@@ -752,7 +769,8 @@ def prepare_color(store: object, subject: Subject,
+                 certificates, capture_id, level_index,
+                 plane_fields=fields)
+ 
+-        return assemble
++        if not growth:
++            return assemble
+     windows = tuple(region_window(store, wid) for wid in wids)
+     config = StackConfig()
+     pools = pools_this_lane(store)
+@@ -760,15 +778,48 @@ def prepare_color(store: object, subject: Subject,
+     pooled = pooled_head_of(store, subject) if pools else None
+ 
+     def job() -> JobResult:
+-        return region_job(
++        result = region_job(
+             row, site_geometry, windows, (), plane_rasters,
+             certificates, config, capture_id, level_index,
+             pool_rung=pool_rung, pooled=pooled,
+-            plane_fields=fields)
++            plane_fields=fields, growth=growth)
++        if assemble is None or not fit_refused(result):
++            return result
++        # A refused growth fit may not leave the debt windows unread: the
++        # standing head reads them as the assembly it displaced would
++        # have.  Both facts fold: the refusal raises the head's window
++        # count, the assembly covers the debt and writes its rows.
++        fallback = assemble()
++        return JobResult(result.facts + fallback.facts,
++                         result.events + fallback.events,
++                         result.cpu_s + fallback.cpu_s)
+ 
+     return job
+ 
+ 
++def fit_refused(result: JobResult) -> bool:
++    """Did this fire run the fit and come back with no head?"""
++    return any(isinstance(fact, ColorLaneFit) and fact.head_fitted
++               and fact.head is None for fact in result.facts)
++
++
++def growth_owed(head: LaneHead, placed_windows: int) -> bool:
++    """Has the lane outgrown its standing head?
++
++    True once the lane-page's placed windows number at least
++    `GROWTH_FACTOR` times the windows the head was fitted on. A head
++    whose count is unknown (zero: a head built before the rule, or by
++    hand) never owes a growth fit. The fire this decides is a
++    `region_job` over the whole lane-page at the assembly price, with
++    `ColorLaneFit.growth` set, which the fold keeps out of the re-fit
++    ordinal (`store_folds_color._fold_color_lane_fit`).  A lane whose
++    every tile is certified prunes its growth fit before any raster is
++    read, at every wake, which is what its assembly would have done.
++    """
++    return (head.fitted_windows > 0
++            and placed_windows >= GROWTH_FACTOR * head.fitted_windows)
++
++
+ def _color_subjects(store: object, fact: object) -> tuple[Subject, ...]:
+     if store.row.family is Family.K:
+         return ()
+diff --git a/src/holo/receiver/plugins/color_region_head.py b/src/holo/receiver/plugins/color_region_head.py
+index a4b7f689..605aff9d 100644
+--- a/src/holo/receiver/plugins/color_region_head.py
++++ b/src/holo/receiver/plugins/color_region_head.py
+@@ -138,12 +138,23 @@ class LaneHead:
+     review F6, and it is what the head could not previously say enough
+     to refuse: a refit is owed whenever the standing revision differs,
+     and the cheap assembly stage may not clear that debt.
++
++    ``fitted_windows`` is the number of lane-page windows the fit
++    covered, the basis of the GROWTH test (`color_region.growth_owed`,
++    2026-11-22): a head fitted on few windows is refitted at first-work
++    price once the lane's placed windows have doubled, because a head
++    fitted on one window reads the page badly (one window knows six of
++    its eight classes from about twenty cells each) and the record
++    shows the head saturating by about 64 windows
++    (`docs/COLOUR-HEAD-2026-11-21.md` §1.6, §9). Zero means unknown, and
++    an unknown count never owes a growth fit.
+     """
+     fit: DetectorFit
+     pitch_px: float
+     divisor: float
+     corrected: bool
+     field_revision: int
++    fitted_windows: int = 0
+ 
+ 
+ @dataclass(frozen=True)
+@@ -161,6 +172,16 @@ class ColorLaneFit:
+     fire — which applies the standing head and fits nothing — never
+     inflates the next re-fit's price. ``head`` carries a fit forward,
+     and is None when the fire fitted nothing or the fit refused.
++
++    ``growth`` is true when the fit was a GROWTH fit: a fit at the
++    assembly stage because the lane's placed windows had doubled since
++    the standing head's fit (`color_region.growth_owed`, 2026-11-22).
++    A growth fit is first work for the lane, like the assembly it
++    replaces, so it does not count toward the re-fit ordinal: the
++    ordinal was made to stop a thrash of settled re-fits, and a log2
++    cadence cannot produce one. A refused growth fit raises the
++    standing head's ``fitted_windows`` to the count it tried, so the
++    next doubling is needed before another is owed.
+     """
+     capture_id: str
+     level_index: int
+@@ -168,6 +189,7 @@ class ColorLaneFit:
+     assembled: tuple[int, ...]
+     head_fitted: bool
+     head: LaneHead | None
++    growth: bool = False
+ 
+ 
+ #: Sparse-state repair: a one-tile p120 region can strand all three

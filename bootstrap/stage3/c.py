@@ -1,476 +1,368 @@
-K=.0
-E=sum
+j=True
+G=divmod
+H=max
+AH=abs
+D=sum
 C=None
-A=len
-B=range
-A4=7016,4960
-A5=3600/25.4
-t=int((A4[0]-2*A5)//(64*3))
-Q=int((A4[1]-2*A5)//(64*3))
-AM='holo/v2/1i%d-k-r0547-p100-v1@%dx%d'%(600//3,t,Q)
-R=t*Q
-AO=(1<<18)//R
-u,Z=4096,2240
-a=u-Z
-f=Z-32-100
-v=f-1
-S=f+32,Z
-T=u-100
-AP,A6=50,.8
-def A9(s,r):
-	g=s<<32*r;A=int(g**(1/r))
-	while A**r>g:A-=1
-	while(A+1)**r<=g:A+=1
-	return A&4294967295
-AA=[A for A in B(2,312)if all(A%s for s in B(2,A))]
-AR=[A9(A,2)for A in AA[:8]]
-AS=[A9(A,3)for A in AA]
-def w(t):
-	g=t;L=4294967295
-	def H(A,r):return(A>>r|A<<32-r)&L
-	O=AR[:];r=A(g);g=bytes(g)+b'\x80'+bytes((55-r)%64)+(8*r).to_bytes(8,'big')
-	for s in B(0,A(g),64):
-		C=[int.from_bytes(g[s+4*A:s+4*A+4],'big')for A in B(16)]
-		for G in B(16,64):R,S=C[G-15],C[G-2];C.append(C[G-16]+C[G-7]+(H(R,7)^H(R,18)^R>>3)+(H(S,17)^H(S,19)^S>>10)&L)
-		E,M,N,T,F,P,Q,U=O
-		for G in B(64):D=U+(H(F,6)^H(F,11)^H(F,25))+(F&P^~F&Q)+AS[G]+C[G];Z=(H(E,2)^H(E,13)^H(E,22))+(E&M^E&N^M&N);U,Q,P,F,T,N,M,E=Q,P,F,T+D&L,N,M,E,D+Z&L
-		O=[A+B&L for(A,B)in zip(O,(E,M,N,T,F,P,Q,U))]
-	return b''.join(A.to_bytes(4,'big')for A in O)
-def g(A):return(A<<1^(283 if A&128 else 0))&255
-def AT():
-	C,M,A=[0]*255,[0]*256,1
-	for U in B(255):C[U],M[A]=A,U;A^=g(A)
-	F=[]
-	for G in B(256):
-		O=C[-M[G]%255]if G else 0;L=99
-		for r in B(5):L^=(O<<r|O>>8-r)&255
-		F.append(L)
-	return F
-N=AT()
-M=[g(A)<<24|A<<16|A<<8|g(A)^A for A in N]
-b=[(A>>8|A<<24)&4294967295 for A in M]
-c=[(A>>16|A<<16)&4294967295 for A in M]
-d=[(A>>24|A<<8)&4294967295 for A in M]
-def AU(M):
-	C=[int.from_bytes(M[A:A+4],'big')for A in B(0,16,4)];L=1
-	for F in B(4,44):
-		A=C[F-1]
-		if F%4==0:A=(N[A>>16&255]<<24|N[A>>8&255]<<16|N[A&255]<<8|N[A>>24])^L<<24;L=g(L)
-		C.append(C[F-4]^A)
+B=len
+E=64
+a,M=35,24
+Q=a*M
+A,O=4096,2240
+S=A-O
+R=O-100-33
+c=O-100,O
+k=A-100
+T,P=50,.8
+F=[r for r in range(2,312)if all(r%A for A in range(2,r))]
+I=[int((A<<64)**.5)&4294967295 for A in F[:8]]
+z=[int((A<<96)**(1/3))&4294967295 for A in F]
+def w(G):
+	x=4294967295
+	def U(A,r):return(A>>r|A<<32-r)&x
+	s=I;m=B(G);G+=b'\x80'+bytes((55-m)%64)+(8*m).to_bytes(8)
+	for r in range(0,B(G),64):
+		C=[int.from_bytes(G[A:A+4])for A in range(r,r+64,4)]
+		for E in range(16,64):Q,R=C[E-15],C[E-2];C+=[C[E-16]+C[E-7]+(U(Q,7)^U(Q,18)^Q>>3)+(U(R,17)^U(R,19)^R>>10)&x]
+		D,K,L,S,Z,N,O,M=s
+		for E in range(64):F=M+(U(Z,6)^U(Z,11)^U(Z,25))+(Z&N^~Z&O)+z[E]+C[E];A=(U(D,2)^U(D,13)^U(D,22))+(D&K^D&L^K&L);M,O,N,Z,S,L,K,D=O,N,Z,S+F&x,L,K,D,F+A&x
+		s=[A+B&x for(A,B)in zip(s,(D,K,L,S,Z,N,O,M))]
+	return b''.join(A.to_bytes(4)for A in s)
+def e(A):return A<<1^(283 if A&128 else 0)
+def Z():
+	C,D,A=[0]*255,[0]*256,1
+	for E in range(255):C[E],D[A]=A,E;A^=e(A)
+	return[(A>>4^A>>5^A>>6^A>>7^A>>8)&255^99 for E in range(256)for A in[(C[-D[E]%255]if E else 0)*257]]
+K=Z()
+L=[e(A)<<24|A<<16|A<<8|e(A)^A for A in K]
+W=[(A>>8|A<<24)&4294967295 for A in L]
+V=[(A>>16|A<<16)&4294967295 for A in L]
+X=[(A>>24|A<<8)&4294967295 for A in L]
+def x(G):
+	C=[int.from_bytes(G[A:A+4])for A in range(0,16,4)];A=1
+	for E in range(4,44):
+		F=C[E-1]
+		if E%4==0:F=(K[F>>16&255]<<24|K[F>>8&255]<<16|K[F&255]<<8|K[F>>24])^A<<24;A=e(A)
+		C+=[C[E-4]^F]
 	return C
-def AV(s,r,t,p,g):
-	E=g;D=p;C=t;A=r;A,C,D,E=A^s[0],C^s[1],D^s[2],E^s[3]
-	for U in B(4,40,4):A,C,D,E=M[A>>24]^b[C>>16&255]^c[D>>8&255]^d[E&255]^s[U],M[C>>24]^b[D>>16&255]^c[E>>8&255]^d[A&255]^s[U+1],M[D>>24]^b[E>>16&255]^c[A>>8&255]^d[C&255]^s[U+2],M[E>>24]^b[A>>16&255]^c[C>>8&255]^d[D&255]^s[U+3]
-	F=N;return[(F[T>>24]<<24|F[C>>16&255]<<16|F[D>>8&255]<<8|F[U&255])^s[40+A]for(A,(T,C,D,U))in enumerate(((A,C,D,E),(C,D,E,A),(D,E,A,C),(E,A,C,D)))]
-def h(C,M,N,T,X,D):A=T;O=AV(C,M<<24|N<<16|A>>8,(A&255)<<24|X>>8,(X&255)<<24|D>>8,(D&255)<<24);return b''.join(A.to_bytes(4,'big')for A in O)
-def AB(A):return AU(w(b'holo/v1|'+A.encode())[:16])
-i=AB(AM)
-AW=AB('holo/v1/sites/p100')
-def AX(s,r,t):
-	A,C,D,F,G,z=i,M,b,c,d,N;y=A[40]>>24;L=(1<<24|3<<16|s>>8)^A[0];O=A[3];a=[C[U&255^O>>24]^G[U>>8^A[2]&255]for U in B(t,t+64)];W=[]
-	for X in B(r,r+64):
-		P=((s&255)<<24|X>>8)^A[1];V=(X&255)<<24^A[2];Q=C[L>>24]^D[P>>16&255]^F[V>>8&255]^G[O&255]^A[4];R=C[P>>24]^D[V>>16&255]^F[O>>8&255]^G[L&255]^A[5];S=C[V>>24]^D[O>>16&255]^F[L>>8&255]^G[P&255]^A[6];x=D[L>>16&255]^F[P>>8&255]^A[7];o=C[Q>>24]^D[R>>16&255]^F[S>>8&255]^A[8];g=C[R>>24]^D[S>>16&255]^G[Q&255]^A[9];h=C[S>>24]^F[Q>>8&255]^G[R&255]^A[10];j=D[Q>>16&255]^F[R>>8&255]^G[S&255]^A[11]
-		for k in a:
-			T=x^k;E,H,I,K=o^G[T&255],g^F[T>>8&255],h^D[T>>16&255],j^C[T>>24]
-			for U in B(12,36,4):E,H,I,K=C[E>>24]^D[H>>16&255]^F[I>>8&255]^G[K&255]^A[U],C[H>>24]^D[I>>16&255]^F[K>>8&255]^G[E&255]^A[U+1],C[I>>24]^D[K>>16&255]^F[E>>8&255]^G[H&255]^A[U+2],C[K>>24]^D[E>>16&255]^F[H>>8&255]^G[I&255]^A[U+3]
-			n=C[E>>24]^D[H>>16&255]^F[I>>8&255]^G[K&255]^A[36];W.append((z[n>>24]^y)>>7)
-	return W
-def AY(C,n):
-	while n:C,n=n,C%n
-	return C
-def AZ(t):
-	g=65536-65536%T;C,r=[],0
-	while A(C)<2:
-		F=h(i,6,0,0,t,r)
-		for U in B(0,16,2):
-			D=F[U]<<8|F[U+1]
-			if D<g and A(C)<2 and(C or AY(D%T,T)==1):C.append(D%T)
-		r+=1
-	return C
-def AC(t,p):
-	T=p;r=0
-	while True:
-		for D in h(AW,4,0,0,t,r):
-			if D<256-256%T:return D%T
-		r+=1
-U=[A*64//10 for A in B(11)]
-j=[(U[A//10]+AC(2*A,U[A//10+1]-U[A//10]),U[A%10]+AC(2*A+1,U[A%10+1]-U[A%10]))for A in B(100)]
-Aa=set(A*64+B for(A,B)in j)
-Ab=[A for A in B(64*64)if A not in Aa]
-x=[h(i,2,3,0,A,0)[0]>>7 for A in B(100)]
-def Ac():
-	c,F=[],1
-	for G in B(127):c.append(F);F=F<<1^(137 if F&64 else 0)
-	z={B:A for(A,B)in enumerate(c)};a=set()
-	for D in B(1,2*13+1):
-		while D not in a:a.add(D);D=2*D%127
-	C=[1]
-	for D in a:C=[(C[F-1]if F else 0)^(c[(z[C[F]]+D)%127]if F<A(C)and C[F]else 0)for F in B(A(C)+1)]
-	return E(B<<A for(A,B)in enumerate(C))
-Ad=Ac()
-def y(s):
-	C=E((s>>17-A&1)<<A for A in B(18));A=C<<77
-	for D in B(99,76,-1):
-		if A>>D&1:A^=Ad<<D-77
-	F=A|C<<77;return[F>>A&1^x[A]for A in B(100)]
-Ae=int('1566e0df6832b9583f676d4bd9b01ccb8a8d9c338e2699b961c1db7cfeb4558160fbf1e1f46f3f2989acec7f415cfb8155f5325f7edc9b79eb6c670773b239cd81f5a05bac8ade9696ca9a3862843f3f743dc3f471305156d33757c5b79edc576959d1494f69e350fb6ac57ceb2c2f165c34043e1415442be74d4b94bd97d5436ee2ffa918df9eed6999763224cecc48f6e39a248fe6c28b4f8b04de449a0cc80c429250b1d948315b9ad0af434e9541e2c42e2f203170e197a54ee0a2bd0a54114fc9e6e629f97298f0adbd84489fc3b07b127df24c77985a918758a153c01e47b2c8041c6d49c3cce6b3c8d237709f9bd5b327bee0d1234ff3fe9a46e78a6b26243833461df09f5a21690f3f39ba4f4df9e46b84701c4754b5948146b850d20421669b8aeab82b616fd5ae71f3e6fc8f7fe0083401f447db9a3ecdfffc52da50945eacb1a0c5a26bb53c4ec6484e43e62498f1d865d02e6a41e1fd0ea40810f1cb92c716cd86af73f9df10cb452bf8fbc543a57cd940edb3cc0f459e346cfc5a1a0736d94b9e5bb464cd1efbd519c7ceeac5f93f5770eaa6224c74dbc7b84e795d14335f82e7f5209acbe3f3395e489b1c6e23412e525d4c6e5a210f9938be54b0e117af4777bb8c1f8c3d0d6bfbf67d816eee368abf133c24f58e9454222aeb96d105885714acf0298119d1db0401e502bb1ca7ef6341f4d413b0aa52d461f9ba6b85ac252f160588f26df25433e71145b110451e44effb32b4d52db4127e39a0f1f33db4dcbe5a94a6714055bd46f323b2895618dc07c32503c61020679bdb6a83424328e15c602c133e0bb3a63ed1820ef02ef33621e033177943eacb6404d9ff6d0230ff12c3ff849acb54066b11179a47a2b176ced279582669cf5745023c49e3bbdcf2bf828cb4813d8f002abfb3ff4d606f077226dbb61b3eb81d933a5572e686497cbbea7315dd7f620bf7e24a303b33a3756ad7ea5b1bea28f31f461d14e4ac1951b1e03573129a588a0cdceee95a7e1648ed44b0a7666dde115408614138648901b3572428b8f3cd17f4078fef4b2d76bf6c1a178ebfa52965f6da6fc6355c794a2d80bcdab0adb0b258c5689e50abe34e9e4003467f27cfd1ca8881fe8b49d12f7a48c72f512678f676e720371f3a464968a1e2c2e08b4589a4d463ea0981923789af601e21b15fed13c92f98e4181356d4520b3361c40b8734f41d3b4a8ed8aa30cd496eb5b3cda549df2e29d2c6e8896948ef271e543ea2f59d5e9a431358240c0c60beb37b37cd5d1d89f465cd588e6ac36a3ea090fa92b51db65cb5362fb0387dcaad7271867b6a8ec168e112460e685755ccd1821d1922e67ceb51a247b5812d0ba6ab212080310151751215a12f6f75de2b1bdbb618643bfeaa2ab84079d8e41271fba76ac3fc7f02c44dd70fe2d78e7bb254a79c19b452cf8ea5ed38f098e6f8dda651f66e2392ea652f462e101804323b2f2b5c057bfb2773ddf14d105b513f749cd8fd854cab894c851a9e566c035d3e7719077088b6b87f9e552b5371ae87b38ca72e6538974546feb9a481911770a72bcc686e04152100fa09dfdf36f117a72c581cb62e933f3cd4ffc4ae8b5bc9b94b9e48eaf9b7a846fdcfa94e8e6515c26ee589240703acbae9bf9a906262d2ccde81db870ad70eda2e0c43ef86d42ef8d33b4dd7ac92958092286fa907a4454dd2f7be023519876b48ff290088f6a6ed34fc4bfdf10c8a0e3f8e96a4c2e5db82dbf3877dc6cc7b905f0fe88f5ca08a0c002d11ee90db2a4002a30c214763fb4406107badcfe618622e9442c5ed3995b415eaab557569c342655c5235231ed82b5a417e29d89191be21a5a9b0b90f0ee3b9e20bf584c1e2f8b79a96f07b57ecff2a3d28d29c8a6b56d52f1864995e8f8f06b165c2064c461182bc7b1e2e3b0abab619cb700bfdec27491e70ad4843d6db22d85317cdc1ad49e086f39d5686e9764cec9362edd87b51cabbdcd488efdbe11df469d25b8d02711c0e9bcb6f3a168433d45aecdf4ed59af5b5f33901c403027b48fd716ec6b1aaeca8f2b37cdd5328ac526a1b4cabe19cdc2272ec3aee701e69c5122ed91f83aaae8ca5f34f72449e6ecdf8d2b887a1e5f2e42a251cec85d392ca07eb5cd5a113c70debce5995efecd4752ab386f2ae8bd51f68479237bbb870e54954745b8ac9524c22b5ddb6c7f509af992d61574e8e3f9ab379d49eecc37b8008455b9321a0f893d7e1179d46d8a8ead4a4c8736db2868ed5d411bc5f42bdbc1b72b8f6f5b2bb8624f2696989a4137e6520691064ee69fbb6da8f5e1265edc0ae55348c06d7ff749b33e4526988b1eef336b014e7867dfc1096aa8249529ad920c517ab8aa3329e5e18a00d092347cf172539d8e82dd48f19335a61eb91075d23cc14f997373f7b2a37e669493e5b4dde31492fc0eacf84684af550fc2b3a87a4119aeab5d2b751eb336d013a5318d0bf2f9973a2b8e3d6bbaa6311244dc6949a0ad736735169b6f40f881997e998962f90d8516a858e1d563c5debf2637236ac039732e04838d714cb5ee32a088543436c81ddcbc6db6f7493624dbe0460552208b6ee8a3a6e600fe26fe6184f113fa13e664b3d6f08af1b4fe9a25a61033563a1ba31a1d8ebebfce39ecd2b7982f867a053d425b87445ad1980928fbf95b82d654dba42bd92aa1966eac0e4197fbeda7932a3f95df2e55dc94c56445ea34764089d0964e70f619ab85936e54a416a39714abc8e63580a7b5ec1ad1a1434a492199686658b6a5d30951b76ab0e804b661c834a888ed6a9a103e91fad444695c4aba5894e34ddb60c4af67fff920603af0e40abebd695bfadcf5daa21120e47406ea3f2b88d37e4e1db64dd728cd391e557feeadf3cde2d959483e898f94e17311d6dcf0459dd2ef83e055b9f29b0707dad42b418f1eeaa12a4896f8f336a9a3ce4a059dd5d5076d7bfcd2b331d5fd10e4184869085418925036d47381c4a793b39cab8b3983d4bf0203fbb0f100f7cb9640f0fc52f2bddb7ccebc0521237d5a39898ff2d13cdf0779d61003f6cef6fba2bb483cc95f4a27f44e77361a790ef6c9f02684ed52490f5dc0acfe3a43822933127ad0da525932141c2c908b429d24e3567c3bdae5e9e94fb6ad06d5ba7fd5ddfe990d92da0915cf6cb16be086caf74de6db2404f1d538507c37fc54de3488d7332497b16a102708a6e265faa21cc2181dba9f2bd6c5f0c2fbfdd16bdde73bd5c847107b8acee8dd97522d4f2814892c56e9628e4545424412b9fec4cceb3fcac7c91cfb67a350ad868d77ab477fa6d320a9e8d57bcf820d861aa10bdb1b388d9439534471bc8539e7ce85dc529681696b9c5fc2cc08331769ef084f22ce7b8701be0c20668a9a6f15c1e1354576c5db1413b0da07eb39a65',16)
-def Af():
-	C=Ae
-	def f(n):nonlocal C;C,F=divmod(C,n);return F
-	H=list(B(a));G=[H.pop(f(a-A))for A in B(a)];D=[[]for A in B(a)]
-	for(E,F)in enumerate([10]*10+[3]*25):
-		L=[f(29)for A in B(F)];M=[f(64)for A in B(F)]
-		for(T,P)in zip(L,M):
-			for U in B(64):D[G[T*64+U]].append(E*64+(U+P)%64)
-	for A in B(a):D[A]+=[Z+A]+([Z+A-1]if A else[])
-	return[[A for A in A if not S[0]<=A<S[1]]for A in D]
-z=Af()
-def AD(L):return all(E(L[A]<0 for A in B)%2==0 for B in z)
-def Ag(L):
-	L=L[:]
-	if AD(L):return L
-	r=[[K]*A(B)for B in z]
-	for k in B(AP):
-		for(H,J)in zip(z,r):
-			M=[L[A]-B for(A,B)in zip(H,J)];D=E=1e30;G=P=0
-			for(F,C)in enumerate(M):
-				if C<0:P^=1;C=-C
-				if C<D:D,E,G=C,D,F
-				elif C<E:E=C
-			D,E=D*A6,E*A6
-			for(F,U)in enumerate(H):
-				C=M[F];O=E if F==G else D
-				if P^(C<0):O=-O
-				J[F]=O;L[U]=C+O
-		if AD(L):return L
-AE=[]
-for k in B(256):
-	for _ in B(8):k=k>>1^(3988292384 if k&1 else 0)
-	AE.append(k)
-def AF(a):
-	A=4294967295
-	for D in a:A=AE[(A^D)&255]^A>>8
-	return A^4294967295
-def Ah(L):
-	C=''.join('1'if L[A]<0 else'0'for A in B(S[0]));A,E=int(C[:f],2),int(C[f:],2)
-	if AF((A<<4).to_bytes(264,'big'))!=E:return
-	return A>>v,A&(1<<v)-1
-AG=[((1,0),(0,1)),((0,1),(-1,0)),((-1,0),(0,-1)),((0,-1),(1,0))]
-AH=[(0,0),(0,63),(63,63),(63,0)]
-class Ai:
-	def __init__(B,c,r):
-		a=b' \t\r\n';E=open(c,'rb').read();F,C=[],2
-		if E[:2]!=b'P5':raise ValueError('not a binary PGM (P5)')
-		while A(F)<3:
-			while E[C]in a:C+=1
-			if E[C]==35:
-				while E[C]not in b'\r\n':C+=1
+def b(B,I,J,Z,H):
+	C,D,E,F=I<<24^J<<16^B[0],Z>>8^B[1],(Z&255)<<24^B[2],H<<24^B[3]
+	for U in range(4,40,4):C,D,E,F=L[C>>24]^W[D>>16&255]^V[E>>8&255]^X[F&255]^B[U],L[D>>24]^W[E>>16&255]^V[F>>8&255]^X[C&255]^B[U+1],L[E>>24]^W[F>>16&255]^V[C>>8&255]^X[D&255]^B[U+2],L[F>>24]^W[C>>16&255]^V[D>>8&255]^X[E&255]^B[U+3]
+	return b''.join(A.to_bytes(4)for A in[(K[C>>24]<<24|K[D>>16&255]<<16|K[E>>8&255]<<8|K[F&255])^B[40+A]for(A,(C,D,E,F))in enumerate(((C,D,E,F),(D,E,F,C),(E,F,C,D),(F,C,D,E)))])
+g=x(bytes.fromhex('977c20934b3baadd3fba262d171e5f5c'))
+s=x(bytes.fromhex('d19c41a875197a796528fe0f1cff1198'))
+def U(Z,s,r):
+	B,C,D,F,G,a=g,L,W,V,X,K;v=B[40]>>24;A=(1<<24|3<<16|Z>>8)^B[0];M=B[3];b=[C[A&255^M>>24]^G[A>>8^B[2]&255]for A in range(r,r+E)];z=[]
+	for y in range(s,s+E):
+		T=((Z&255)<<24|y>>8)^B[1];O=(y&255)<<24^B[2];R=C[A>>24]^D[T>>16&255]^F[O>>8&255]^G[M&255]^B[4];N=C[T>>24]^D[O>>16&255]^F[M>>8&255]^G[A&255]^B[5];S=C[O>>24]^D[M>>16&255]^F[A>>8&255]^G[T&255]^B[6];c=D[A>>16&255]^F[T>>8&255]^B[7];m=C[R>>24]^D[N>>16&255]^F[S>>8&255]^B[8];j=C[N>>24]^D[S>>16&255]^G[R&255]^B[9];k=C[S>>24]^F[R>>8&255]^G[N&255]^B[10];h=D[R>>16&255]^F[N>>8&255]^G[S&255]^B[11]
+		for x in b:
+			P=c^x;Q,I,J,H=m^G[P&255],j^F[P>>8&255],k^D[P>>16&255],h^C[P>>24]
+			for U in range(12,36,4):Q,I,J,H=C[Q>>24]^D[I>>16&255]^F[J>>8&255]^G[H&255]^B[U],C[I>>24]^D[J>>16&255]^F[H>>8&255]^G[Q&255]^B[U+1],C[J>>24]^D[H>>16&255]^F[Q>>8&255]^G[I&255]^B[U+2],C[H>>24]^D[Q>>16&255]^F[I>>8&255]^G[J&255]^B[U+3]
+			e=C[Q>>24]^D[I>>16&255]^F[J>>8&255]^G[H&255]^B[36];z+=[(a[e>>24]^v)>>7]
+	return z
+def AB(G):
+	x=16*k;C,Q=[],0
+	while B(C)<2:
+		F=b(g,6,0,G,Q)
+		for A in range(0,16,2):
+			D=F[A]<<8|F[A+1]
+			if D<x and(C or all(D%A for A in(2,3,37))):C+=[D%k]
+		Q+=1
+	return C[:2]
+def l(G,r):
+	C=r*E//10;k=(r+1)*E//10-C;Q=0
+	while j:
+		for A in b(s,4,0,G,Q):
+			if A<256-256%k:return C+A%k
+		Q+=1
+h=[(l(2*A,A//10),l(2*A+1,A%10))for A in range(100)]
+N=[A for A in range(E*E)if G(A,E)not in h]
+m=[b(g,2,3,A,0)[0]>>7 for A in range(100)]
+def n(s):
+	H=D((s>>17-A&1)<<A for A in range(18));E=H<<77
+	for A in range(99,76,-1):
+		if E>>A&1:E^=0x2c9352aa6cc054468311<<A-77
+	e=E|H<<77;return[e>>A&1^m[A]for A in range(100)]
+def r():
+	s=2**64-1;x=0xa00ddf6c379149cb7fe9d6919bea814f
+	def r():
+		for A in range(1,s):
+			D=E=F=0;O,M=x&s,x>>64
+			for U in range(10):H=0xd2e7470ee14c6c93*A;I=0xca5a826395121157*E;A,D,E,F=I>>64^D^O,I&s,H>>64^F^M,H&s;O=O+0x9e3779b97f4a7c15&s;M=M+0xbb67ae8584caa73b&s
+			for r in(A,D,E,F):yield r&4294967295;yield r>>32
+	D=r()
+	def e(A):
+		C=next(D)*A
+		while C&4294967295<2**32%A:C=next(D)*A
+		return C>>32
+	C=list(range(S))
+	for U in range(S-1,0,-1):H=e(U+1);C[U],C[H]=C[H],C[U]
+	L=[[]for A in range(S)]
+	for(G,Q)in enumerate([6,73,20,212,167,270,49,194,131,1075,1,0,2,3,3,2,1,1,0,1,0,0,1,0,2,3,1,0,0,4,0,0,7,2,0]):
+		M=10 if G<10 else 3
+		for y in range(Q+1):I=[e(29)for A in range(M)];z=[e(64)for A in range(M)]
+		for(A,B)in zip(I,z):
+			for F in range(64):L[C[A*64+F]]+=[G*64+(F+B)%64]
+	for E in range(S):L[E]+=[O+E,O+E-1]
+	return[[A for A in A if not c[0]<=A<c[1]]for A in L]
+J=r()
+def Y(C):
+	H=[[.0]*B(A)for A in J]
+	for U in range(T+1):
+		if all(D(C[A]<0 for A in A)%2==0 for A in J):return C
+		for(K,L)in zip(J,H):
+			s=[C[A]-B for(A,B)in zip(K,L)];O=F=1e30;N=E=0
+			for(G,A)in enumerate(s):
+				if A<0:E^=1;A=-A
+				if A<O:O,F,N=A,O,G
+				elif A<F:F=A
+			O,F=O*P,F*P
+			for(G,Q)in enumerate(K):
+				A=s[G];I=F if G==N else O
+				if E^(A<0):I=-I
+				L[G]=I;C[Q]=A+I
+def AG(I):
+	s=2**32-1
+	for E in I:
+		s=E^s
+		for A in range(8):s=s>>1^3988292384*(s&1)
+	return s^2**32-1
+def q(C):
+	H=int(''.join('01'[C[A]<0]for A in range(c[0])),2);A,I=G(H,2**32)
+	if AG((A<<4).to_bytes(264))!=I:return
+	return G(A,1<<R)
+o=[((1,0),(0,1),(0,0)),((0,1),(-1,0),(0,63)),((-1,0),(0,-1),(63,63)),((0,-1),(1,0),(63,0))]
+class AI:
+	def __init__(H,s):
+		F=b' \t\r\n';C=open(s,'rb').read();I,Q=[],2
+		if C[:2]!=b'P5':raise Exception('not a binary PGM (P5)')
+		while B(I)<3:
+			while C[Q]in F:Q+=1
+			if C[Q]==35:
+				while C[Q]not in b'\r\n':Q+=1
 				continue
-			O=C
-			while E[C]not in a:C+=1
-			F.append(int(E[O:C]))
-		B.W,B.H,H=F;B.S=2 if H>255 else 1;B.Q,B.G,B.Z=E,C+1,B.W*B.S;B.O=3*r/600;B.n(B.O)
-	def n(A,r):A.ap=max(2,round(.7*r));A.R=max(1,A.ap//4)
-	def z(A,n,t):
-		D=A.ap;F,C=int(n-D/2+.5),int(t-D/2+.5)
-		if F<0 or C<0 or F+D>A.H or C+D>A.W:return
-		L,I,H=A.Q,A.R,A.S;r=A.G+F*A.Z+C*H;return E(E(L[A:A+D*H:I*H])for A in B(r,r+D*A.Z,I*A.Z))
-	def X(s,lat,i,c):A,C,D,E,F,G=lat;return s.z(A+i*D+c*F,C+i*E+c*G)
-	def j(N,lat,ci,cj,k,p):
-		L=[[K]*8 for A in B(8)]
-		for D in B(8):
-			for F in B(8):
-				H=[N.X(lat,ci+A+D/8-.5,cj+G+F/8-.5)for A in B(-k,k+1,p)for G in B(-k,k+1,p)];H=[A for A in H if A is not C]
-				if A(H)<20:return
-				O=E(H)/A(H);L[D][F]=E((A-O)**2 for A in H)/A(H)
-		s=max((L[A][F],A,F)for A in B(8)for F in B(8));S,D,F=s
-		def h(i,k,p):A=i-2*k+p;return K if A>=0 else max(-.5,min(.5,.5*(i-p)/A))/8
-		P=D/8-.5+h(L[D-1][F],L[D][F],L[(D+1)%8][F]);G=F/8-.5+h(L[D][F-1],L[D][F],L[D][(F+1)%8]);R=min(min(A)for A in L);return s[0],P,G,s[0]/max(R,1e-09)
-	def h(A):
-		for(D,C)in((.5,.5),(.35,.5),(.65,.5),(.5,.3),(.5,.7),(.3,.3),(.7,.7),(.3,.7),(.7,.3)):
-			F,G=A.H*D,A.W*C
-			for r in(1,.96,1.04):
-				L=A.O*r;A.n(L);O=A.c(F,G,L)
-				if O:yield O
-	def c(y,q,j,p):
-		K=C
-		for s in B(-20,21):
-			V,r=Aj(s*.5);D=q,j,p*V,-p*r,p*r,p*V;E=y.j(D,0,0,8,1)
-			if E and(K is C or E[0]>K[0][0]):K=E,D
-		if K and K[0][3]>1.2:
-			(W,X,Y,W),(L,P,F,G,H,I)=K;J=[(0,0,L+X*F+Y*H,P+X*G+Y*I)];D=J[0][2],J[0][3],F,G,H,I;N,O=4,0
-			while N<4000 and O<2:
-				g=A(J)
-				for(i,k)in((0,1),(0,-1),(1,0),(-1,0),(1,1),(1,-1),(-1,1),(-1,-1)):
-					for t in(0,.25,-.25,.5,-.5):
-						R,S=round(N*(i-k*t)),round(N*(k+i*t));E=y.j(D,R,S,8,1)
-						if E and E[3]>1.2 and abs(E[1])<.35 and abs(E[2])<.35:L,P,F,G,H,I=D;c,Z=R+E[1],S+E[2];J.append((R,S,L+c*F+Z*H,P+c*G+Z*I));break
-				O=O+1 if A(J)==g else 0;D=AI(J,D);N*=2
-			L,P,F,G,H,I=D;J=[A for A in J if(L+A[0]*F+A[1]*H-A[2])**2+(P+A[0]*G+A[1]*I-A[3])**2<(.3*p)**2];L,P,F,G,H,I=D=AI(J,D);T,U=(F*F+G*G)**.5,(H*H+I*I)**.5
-			if A(J)>=12 and abs(T/p-1)<.06 and abs(U/p-1)<.06 and abs(F*H+G*I)<.035*T*U:y.n((T+U)/2);return D
-	def e(N,lat,ci,cj):
-		F=192;M=[[N.X(lat,ci+L,cj+G)for G in B(F)]for L in B(F)];H=sorted(A for J in M for A in J if A is not C)
-		if A(H)<F*F//2:return
-		V=(H[A(H)//10]+H[A(H)*9//10])/2;I=[[2 if A is C else int(A<V)for A in A]for A in M];D=C
-		for t in B(4):
-			(W,X),(i,Z)=AG[t];U,r=AH[t];P=[(U+W*A+X*B,r+i*A+Z*B)for(A,B)in j];z=[(P[A],x[A])for A in B(95,100)]
-			for L in B(F-64):
-				for G in B(F-64):
-					if any(I[L+A][G+B]!=C for((A,B),C)in z):continue
-					J=0
-					for T in B(77,95):c,S=P[T];J=J<<1|(I[L+c][G+S]^x[T])&1
-					if J//R>=AO:continue
-					g=y(J);O=E(I[L+A][G+B]!=C for((A,B),C)in zip(P,g))
-					if O<=13 and(D is C or O<D[0]):D=O,t,ci+L,cj+G,J
-		return D
-	def k(A,t,s,I):L,P,B,C,D,E=t;(G,H),(i,Z)=AG[A.m];T,S=AH[A.m];F,U=64*(s[0]-A.Y[0]),64*(s[1]-A.Y[1]);X=A.I[0]+G*F+H*U+T+I[0];W=A.I[1]+i*F+Z*U+S+I[1];return L+X*B+W*D,P+X*C+W*E,G*B+i*D,G*C+i*E,H*B+Z*D,H*C+Z*E
-	def f(O,lat,tile,d):A,P,F,G,H,I=O.k(lat,tile,d);return[O.z(A+i*F+Z*H,P+i*G+Z*I)for(i,Z)in j]
-	def x(O,lat,tile,d,word):
-		F=0
-		for(A,B)in zip(O.f(lat,tile,d),word):
+			P=Q
+			while C[Q]not in F:Q+=1
+			I+=[int(C[P:Q])]
+		H.X,H.W,A=I;H.V=1+(A>255);H.F,H.T,H.S=C,Q+1,H.X*H.V
+	def n(F,Q):F.E=H(2,round(.7*Q));F.R=H(1,F.E//4)
+	def b(F,K,L,R):
+		M,O,P=K;z=M+L*O+R*P;E=F.E;A,B=int(z.real-E/2+.5),int(z.imag-E/2+.5)
+		if A<0 or B<0 or A+E>F.W or B+E>F.X:return
+		Q=F.V;s=F.T+A*F.S+B*Q;return D(D(F.F[A:A+E*Q:F.R*Q])for A in range(s,s+E*F.S,F.R*F.S))
+	def D(F):
+		C=[.0]*51
+		for(Q,V,Y,W)in((F.V,F.S,F.X,F.W),(F.S,F.V,F.W,F.X)):
+			X,T=min(1500,Y-2),min(1500,W-2)
+			for U in range(16):
+				P=F.T+(Y-X)//2*Q+((W-T)//2+(2*U+1)*T//32)*V;s=F.F[P:P+X*Q:Q];K=[AH(A-B)for(A,B)in zip(s,s[1:])];h=D(K)/(B(K)or 1);K=[A-h for A in K]
+				for E in range(51):C[E]+=D(A*B for(A,B)in zip(K,K[E:]))
+		if not C[0]:return
+		C=[A/C[0]for A in C];z=[B+H(0,C[A-1]*(A>2),C[A+1])for(A,B)in enumerate(C[:50])];I=[A for A in range(2,49)if C[A-1]<=C[A]>=C[A+1]]
+		if not I:return
+		x=.4*H(z[A]for A in I)
+		for E in I:
+			if z[E]>=x and all(H(z[int(y*E*.94):int(y*E*1.06)+2])>=x for y in(2,3)if y*E*1.06+1<=48):break
+		else:return
+		x=.2*H(C[A]for A in I);M,O,N=E,0,0
+		for U in range(1,48//E+1):
+			A=round(U*M)
+			if A>48:break
+			A=H((A-1,A,A+1),key=lambda A:C[A]-9*(A>48))
+			if A<2:break
+			S,L,R=C[A-1:A+2];y=S-2*L+R
+			if y>=0 or L<x:break
+			O+=U*U;N+=U*(A+.5*(S-R)/y);M=N/O
+		return M
+	def l(F,N,O,P):
+		s=[[.0]*8 for U in range(8)]
+		for A in range(8):
+			for E in range(8):
+				I=[F.b(N,O+U+A/8-.5,P+B+E/8-.5)for U in range(-8,9)for B in range(-8,9)];I=[A for A in I if A is not C]
+				if B(I)<20:return
+				Q=D(I)/B(I);s[A][E]=D((A-Q)**2 for A in I)/B(I)
+		M,A,E=H((s[A][E],A,E)for A in range(8)for E in range(8))
+		def U(S,L,R):y=S-2*L+R;return .0 if y>=0 else H(-.5,min(.5,.5*(S-R)/y))/8
+		S=A/8-.5+U(s[A-1][E],s[A][E],s[A-7][E]);L=E/8-.5+U(s[A][E-1],s[A][E],s[A][E-7]);T=min(min(A)for A in s);return M,S,L,M/H(T,1e-09)
+	def r(H,C,D):
+		H.n(D);s=()
+		for U in range(-20,21):
+			Q=D*1j**(-U/180);E=C,Q,1j*Q;A=H.l(E,0,0)
+			if A and(not s or A[0]>s[0][0]):s=A,E
+		if s and s[0][3]>1.2:
+			(X,Y,V,X),(F,Q,L)=s;F=F+Y*Q+V*L;I=[(0,0,F)];E=F,Q,L;j,M=4,0
+			while j<4000 and M<2:
+				N=B(I)
+				for(S,r)in((0,1),(0,-1),(1,0),(-1,0),(1,1),(1,-1),(-1,1),(-1,-1)):
+					for W in(0,.25,-.25,.5,-.5):
+						O,P=round(j*(S-r*W)),round(j*(r+S*W));A=H.l(E,O,P)
+						if A and A[3]>1.2 and AH(A[1])<.35 and AH(A[2])<.35:I+=[(O,P,F+(O+A[1])*Q+(P+A[2])*L)];break
+				M=M+1 if B(I)==N else 0;F,Q,L=E=p(I,E);j*=2
+			I=[A for A in I for E in[F+A[0]*Q+A[1]*L-A[2]]if E.real**2+E.imag**2<(.3*D)**2];F,Q,L=E=p(I,E);T,R=AH(Q),AH(L)
+			if B(I)>=12 and AH(T/D-1)<.06 and AH(R/D-1)<.06 and AH((Q*L.conjugate()).real)<.035*T*R:H.n((T+R)/2);return E
+	def q(H,N,O,P):
+		M=192;b=[[H.b(N,O+F,P+B)for B in range(M)]for F in range(M)];I=sorted(A for B in b for A in B if A is not C)
+		if B(I)<M*M//2:return
+		T=(I[B(I)//10]+I[B(I)*9//10])/2;K=[[2 if A is C else A<T for A in B]for B in b];A=C
+		for E in range(4):
+			(V,X),(G,W),(q,a)=o[E];J=[(q+V*K+X*L,a+G*K+W*L)for(K,L)in h];z=[(J[E],m[E])for E in range(95,100)]
+			for F in range(128):
+				for r in range(128):
+					if any(K[F+A][r+B]!=C for((A,B),C)in z):continue
+					s=0
+					for y in range(77,95):Q,R=J[y];s=s<<1|(K[F+Q][r+R]^m[y])&1
+					S=n(s);L=D(K[F+A][r+B]!=C for((A,B),C)in zip(J,S))
+					if L<=13 and(A is C or L<A[0]):A=L,E,O+F,P+r,s
+		return A
+	def Y(H,x,s,A):C,Q,M=x;(V,X),(G,W),(F,P)=o[H.Q];K,L=E*(s[0]-H.c[0]),E*(s[1]-H.c[1]);T=H.P[0]+V*K+X*L+F+A[0];J=H.P[1]+G*K+W*L+P+A[1];return C+T*Q+J*M,V*Q+G*M,X*Q+W*M
+	def G(M,O,P,S,I,A=C):
+		for E in I:
+			s=M.Y(O,P,E);J=[M.b(s,A,B)for(A,B)in h]
+			if C not in J:
+				L=D(A-2*A*B for(A,B)in zip(J,S))
+				if A is C or L>A[0]:A=L,E,J
+		return A
+	def U(H,N,O,P,S):
+		for(Q,W)in((2,.25),(5,.5)):
+			A=H.G(N,O,S,[(P[0]+y*W,P[1]+r*W)for y in range(-Q,Q+1)for r in range(-Q,Q+1)])
 			if A is C:return
-			F+=-A if B else A
-		return F
-	def y(N,lat,tile,d,t):
-		P=tile;O=lat;J=t
-		for(k,L)in((2,.25),(5,.5)):
-			D=C
-			for T in B(-k,k+1):
-				for U in B(-k,k+1):
-					F=d[0]+T*L,d[1]+U*L;H=N.x(O,P,F,J)
-					if H is not C and(D is C or H>D[0]):D=H,F
-			if D is C:return
-			for G in(L/2,L/4):
-				I=D[1]
-				for F in((I[0]-G,I[1]),(I[0]+G,I[1]),(I[0],I[1]-G),(I[0],I[1]+G)):
-					H=N.x(O,P,F,J)
-					if H is not C and H>D[0]:D=H,F
-			F=D[1];Q=N.f(O,P,F);M=[A for(A,B)in zip(Q,J)if B];W=[A for(A,B)in zip(Q,J)if not B];V=(E(M)/A(M)+E(W)/A(W))/2
-			if E((A<V)!=B for(A,B)in zip(Q,J))<=20:return F
-	def v(O,lat,tile,d,p):D,R,F,T,N,V=O.k(lat,tile,d);g=O.z;P=[g(D+A*F+G*N,R+A*T+G*V)for A in B(64)for G in B(64)];J=[(P[A*64+B],C)for((A,B),C)in zip(j,p)];L=[A for(A,B)in J if B];H=[A for(A,B)in J if not B];M,I=E(L)/A(L),E(H)/A(H);x=(E((A-M)**2 for A in L)+E((A-I)**2 for A in H))/A(J);U,r=(I-M)/max(x,1e-09),(I+M)/2;return[K if A is C else max(-2e1,min(2e1,(A-r)*U))for A in P]
-def Aj(s):
-	F=s*3.141592653589793/180;D=E=K;I=1.
-	for A in B(30):
-		if A%4==0:D+=I
-		elif A%4==1:E+=I
-		elif A%4==2:D-=I
-		else:E-=I
-		I*=F/(A+1)
-	return D,E
-def AI(J,F):
-	D=[[K]*3 for A in B(3)];H,I=[K]*3,[K]*3
-	for(L,M,N,U)in J:
-		P=1.,L,M
-		for A in B(3):
-			for G in B(3):D[A][G]+=P[A]*P[G]
-			H[A]+=P[A]*N;I[A]+=P[A]*U
-	E,s=AJ(D,H),AJ(D,I)
-	if E is C or s is C:return F
-	return E[0],s[0],E[1],s[1],E[2],s[2]
-def AJ(A,n):
-	def g(A):return A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0])
-	F=g(A)
-	if abs(F)<1e-06*(A[1][1]*A[2][2]+1):return
-	return[g([[n[C]if F==G else A[C][F]for F in B(3)]for C in B(3)])/F for G in B(3)]
-l=[1]
-def AK(g):
-	while A(l)<=g:F=l[-1];l.append(F<<1&16777215^(27 if F&8388608 else 0))
-	return l[g]
-def A0(M,H):return bin(M&AK(H)).count('1')&1
-def AL(s):return E((s>>1+A&1)<<17-A for A in B(18))
-def Ak(J):
-	L={}
-	for(H,I)in J.items():
-		M=AK(H)
-		while M:
-			D=(M&-M).bit_length()-1
-			if D not in L:L[D]=M,I;break
-			M^=L[D][0];I^=L[D][1]
-		if not M and I:raise ValueError('metadata bits contradict each other')
-	if A(L)<24 or A(J)<48:return
-	E=0
-	for D in sorted(L,reverse=True):M,I=L[D];E|=(I^bin(M&E).count('1')%2)<<D
-	C=AL(E)
-	if E&1 or E>>19 or not C:raise ValueError('metadata: unsupported version or reserved bits set')
-	if C>16384:raise ValueError('K = %d: a multi-block volume (> 4.3 MB), not handled here'%C)
-	return E
-class V(Exception):0
-class Al:
-	def __init__(A,B,r):A.M,A.K,A.J=B,AL(B),r;A.L={};A.P={};A.F=[];A.s=C;A.r=C
-	def B(A,r):A.N=dict(A.L),dict(A.P),A.s;A.F.append(r)
-	def a(A):A.L,A.P,A.s=A.N;A.F.pop()
-	def g(A,r):C=(A.K+127)//128;E=int.from_bytes(b''.join(h(i,7,0,0,r,t)for t in B(C)),'big');return int(bin(E|1<<128*C)[3:][::-1],2)&(1<<A.K)-1
-	def add(B,t,g):
-		E=g;D=t;H=B.L.get(D)
-		if H is not C:
-			if H!=E:raise V('tile %d differs from the one read before'%D)
+			for r in(W/2,W/4):s=A[1];A=H.G(N,O,S,((s[0]-r,s[1]),(s[0]+r,s[1]),(s[0],s[1]-r),(s[0],s[1]+r)),A)
+			M,J=A[1:];F=[A for(A,B)in zip(J,S)if B];I=[A for(A,B)in zip(J,S)if not B];T=(D(F)/B(F)+D(I)/B(I))/2
+			if D((A<T)!=B for(A,B)in zip(J,S))<=20:return M
+	def f(M,O,P,S,r):s=M.Y(O,P,S);J=[M.b(s,A,B)for A in range(E)for B in range(E)];A=[(J[A*E+B],C)for((A,B),C)in zip(h,r)];F=[A for(A,B)in A if B];I=[A for(A,B)in A if not B];Q,L=D(F)/B(F),D(I)/B(I);T=(D((A-Q)**2 for A in F)+D((A-L)**2 for A in I))/B(A);W,R=(L-Q)/H(T,1e-09),(L+Q)/2;return[.0 if A is C else H(-2e1,min(2e1,(A-R)*W))for A in J]
+def p(I,z):
+	C=[[.0]*4 for A in range(3)]
+	for M in I:
+		s=(1.,)+M
+		for A in range(3):
+			for E in range(4):C[A][E]+=s[A]*s[E]
+	def D(F):s=[[C[M][3 if A==F else A]for A in range(3)]for M in range(3)];return s[0][0]*(s[1][1]*s[2][2]-s[1][2]*s[2][1])-s[0][1]*(s[1][0]*s[2][2]-s[1][2]*s[2][0])+s[0][2]*(s[1][0]*s[2][1]-s[1][1]*s[2][0])
+	L=D(3)
+	if AH(L)<1e-06*(C[1][1]*C[2][2]+1):return z
+	return tuple(D(F)/L for F in range(3))
+def f(F):
+	s=1
+	for M in range(F):s=s<<1^16777243*(s>>23)
+	return s
+def v(F):
+	C={}
+	for(K,L)in F.items():
+		A=f(K)
+		while A:
+			M=A&-A
+			if M not in C:C[M]=A,L;break
+			A^=C[M][0];L^=C[M][1]
+		if L>A:raise Exception('bad metadata')
+	if B(C)<24 or B(F)<48:return
+	s=0
+	for M in sorted(C,reverse=j):A,L=C[M];s|=(L^(A&s).bit_count()&1)*M
+	return s
+class AJ:
+	def __init__(H,s):
+		L=D((s>>1+A&1)<<17-A for A in range(18))
+		if s&1|s>>19 or not 0<L<16385:raise Exception('unsupported volume')
+		H.J,H.A=s,L;H.I={};H.L={};H.K=C
+	def add(D,E,s):
+		Y='tile %d contradicts the tiles read before';K=D.I.get(E)
+		if K is not C:
+			if K!=s:raise Exception(Y%E)
 			return
-		B.L[D]=E
-		if B.s is not C:return
-		M=1<<D if D<B.K else B.g(D);O=E
-		while M:
-			F=(M&-M).bit_length()-1;L=B.P.get(F)
+		D.I[E]=s
+		if D.K is not C:return
+		if E<D.A:A=1<<D.A-1-E
+		else:c=D.A+127>>7;A=int.from_bytes(b''.join(b(g,7,0,E,y)for y in range(c)))>>128*c-D.A
+		I=s
+		while A:
+			M=A&-A;L=D.L.get(M)
 			if L is C:
-				B.P[F]=M,O
-				if A(B.P)==B.K:B.T()
+				D.L[M]=A,I
+				if B(D.L)==D.A:D.B()
 				return
-			M^=L[0];O^=L[1]
-		if O:raise V('tile %d contradicts the tiles read before'%D)
-	def T(B):
-		D,S=B.K,v;L=[0]*D
-		for G in sorted(B.P,reverse=True):
-			Q,M=B.P[G];I=Q>>G+1
-			while I:F=I&-I;M^=L[G+F.bit_length()];I^=F
-			L[G]=M
-		J=0
-		for U in L:J=J<<S|U
-		E=-D*S%8;C=(J<<E).to_bytes((D*S+E)//8,'big');H=int.from_bytes(C[32:36],'big');r=8*(36+H)
-		if 36+H>A(C)or-(-r//S)!=D or J&(1<<D*S-r)-1 or w(C[36:36+H])!=C[:32]:raise V('the volume solves, but its SHA-256 is wrong')
-		B.s=C[36:36+H]
-	def E(B):return'volume %d: symbols held %d / needed %d; %s'%(B.J,A(B.L),B.K,'done'if B.s is not C else'more')
-class Am:
-	def __init__(A):A.C=[];A.D=[]
-	def A(B,r):
-		D={A:B for(A,B,C)in r};J=[A for A in B.C if all(A0(A.M,B)==C for(B,C)in D.items())]
-		if A(D)>=24 and A(J)==1:return J[0]
-		E=Ak(D)
-		if E is C:return
-		for F in B.C:
-			if F.M==E:return F
-		B.C.append(Al(E,A(B.C)+1));return B.C[-1]
-	def U(B,C,M,E,r):
-		A=M
-		if A0(C.M,A)!=E:raise V("tile %d carries another volume's metadata"%A)
-		C.add(A,r)
-	def V(B,G,r,t):
-		A=r;A.B(G)
-		try:
-			for C in t:B.U(A,*C)
-		except V as f:A.a();return B.l(G,A,f)
-		return''
-	def l(G,B,d,t):return'%s REFUSED (%s): it has the size of volume %d but not its content, so it or one of the scans %s is from another volume of that size; its tiles are not used'%(B,t,d.J,', '.join(d.F))
-	def t(O,t,p):
-		J=p;G=t;D=Ai(G,J);g=F=C;I=[J]+[C for(B,C)in sorted((abs(A-J),A)for A in(600,1200,2400)if A!=J)]
-		for(i,k)in enumerate(I):
-			if i:print('%s: no tile placed at %d dpi, trying %d dpi'%(G,I[i-1],k))
-			D.O=3*k/600
-			for E in D.h():
-				g=E;F=O.b(D,E)
-				if F:break
-			if F:break
-		if g is C:return'%s: no cell lattice found at %s dpi (one page, whole?)'%(G,', '.join(map(str,I)))
-		if F is C:return'%s: no tile address found (wrong FORMAT_ID, a mirror-image scan, or not this row?)'%G
-		print('%s: cell lattice found, %d tiles placed, decoding'%(G,A(F)));S,H,B,r=O.i,[],C,'';P=0
-		for(L,U)in F.items():
-			M=S*R+L[0]*Q+L[1]
-			if B is not C:
-				if B.s is not C:break
-				if M in B.L:continue
-			P+=1;W=O.w(D,E,L,U,M)
-			if not W:continue
-			H.append((M,)+W)
-			if B is C:
-				B=O.A(H)
-				if B is not C:B.B(G);N=H
-				else:N=[]
-			else:N=H[-1:]
-			try:
-				for T in N:O.U(B,*T)
-			except V as f:B.a();r='; '+O.l(G,B,f);break
-		K='%s: page %d, turn %d, tiles placed %d/%d, decoded %d, certified %d; '%(G,S,90*D.m,A(F),R,P,A(H))
-		if B is C:
-			if H:O.D.append((G,H))
-			return K+'too few to tell its volume, set aside'+O.p()
-		return K+B.E()+r+O.p()
-	def p(B):
-		E=''
-		try:B.A([A for(J,D)in B.D for A in D])
-		except ValueError:0
-		for F in B.D[:]:
-			G,C=F;D=[A for A in B.C if all(A0(A.M,B)==C for(B,C,D)in C)]
-			if A(D)==1 and A(C)>=8:B.D.remove(F);E+='; '+(B.V(G,D[0],C)or'%s, set aside before, now in %s'%(G,D[0].E()))
-		return E
-	def b(c,u,p):
-		G=p;B=u
-		for(L,M)in((-96,-96),(-300,-96),(108,-96),(-96,-300),(-96,108),(-500,-96),(308,-96),(-96,-500),(-96,308)):
-			F=B.e(G,L,M)
-			if not F:continue
-			V,B.m,N,O,P=F;B.I=N,O;c.i,S=divmod(P,R);B.Y=divmod(S,Q);E,J,H,a={},[],[B.Y],{B.Y}
-			while H:
-				C=H.pop(0)
-				if not c.d(B,G,C,E):J.append(C)
-				for(T,U)in((0,1),(1,0),(0,-1),(-1,0)):
-					D=C[0]+T,C[1]+U
-					if 0<=D[0]<t and 0<=D[1]<Q and D not in a:a.add(D);H.append(D)
-			for C in J:c.d(B,G,C,E)
-			if A(E)>=3:return E
-	def d(O,sc,lat,t,p):
-		P=p;D=t;F=[]
-		for k in(1,2,3,4):
-			F=[P[D[0]+G,D[1]+A]for G in B(-k,k+1)for A in B(-k,k+1)if(D[0]+G,D[1]+A)in P]
-			if F:break
-		V=(E(A[0]for A in F)/A(F),E(A[1]for A in F)/A(F))if F else(0,0);g=O.i*R+D[0]*Q+D[1];H=sc.y(lat,D,V,y(g))
-		if H is not C:P[D]=H
-		return H is not C
-	def w(c,p,lat,t,s,g):
-		F=g;D=t;E=y(F);L=AX(c.i,64*D[0],64*D[1]);U,P=AZ(F)
-		for G in((0,0),(.125,0),(-.125,0),(0,.125),(0,-.125)):
-			J=p.v(lat,D,(s[0]+G[0],s[1]+G[1]),E);A=[K]*u
-			for C in B(T):X=Ab[(U*C+P)%T];H=J[X];A[C if C<S[0]else C+S[1]-S[0]]=-H if L[X]else H
-			A=Ag(A);W=A and Ah(A)
-			if W:return W
-def An(e):
-	a,AH=int.from_bytes(e[4:12],'big'),e[16:]+bytes(8);H,C,p=2**32-1,1460000,28;y=H*H+H+H;Y,f,AI=[0]*4096,[0]*1024,0x7fffffe87fffffe03ff000000000000
-	for F in B(4096):Y[F]=C>>20;C+=C*((4096<<20)-C)>>40;f[Y[F]>>2]=F-2048
-	c,u,m,AJ=1<<p,68-p,2654435761,0x9e3779b97f4a7c15;n=memoryview(bytearray(b'\x80'*(2*c+263168))).cast('H');AK=memoryview(bytearray(b'\x80'*30)).cast('H');z=memoryview(bytearray(c)).cast('I');L=memoryview(bytearray(44605440)).cast('i');r,s,d=[32768]*32,[0]*32,[0]*9;w=[655360//(A*10+12)for A in B(31)];P=[Y[min(4095,A%33*128)]*16 for A in B(2162688)];T=P[:];b=bytearray(8+a);R=S=F=i=N=K=q=M=J=0;A8=Z=8
-	for G in B(8,a+8):
-		D,I=b[G-1],1;N=(N<<8|D)&y>>8
-		if AI>>D&1:K=(K+D+1)*773&H
-		elif K:q,K=K,0
-		if D==10:A8,Z=Z,G
-		AL=b[min(A8+G-Z,Z-1)]<<8|min(G-Z,40);AM=[0,0,N&65535,N&16777215,N&H,K,AL,N,K+q*31337+1];J,M=(J+(J<15))*(J>0),M+1;v=N*m>>50-p&(c>>2)-1;M=M if J else z[v];J,z[v]=J or int(M>0),G
-		for k in B(8):
-			if k==0 or k==4:
-				d[0],d[1]=c+I*16,c+512+D*512+I*16
-				for C in B(2,9):
-					e=((AM[C]*16+C)*32+I)*AJ&y;A,g=e>>u<<4,e>>u-16&65535
-					if n[A]!=g:
-						if n[A^16]==g:A^=16
-						else:
-							if n[A+1]&15>n[A^17]&15:A^=16
-							n[A],n[A+1:A+16]=g,AK
-					d[C]=A
-				V=1
-			AA=[A+V for A in d];AB=b[M]>>7-k&1;X=J*2+AB;AC=[f[n[A]>>6]for A in AA]+[f[r[X]>>6]];AD,AE=(I+256*min(J,3))*10,(1024+D*256+I)*10;AF=(66560+((N&65535)*m>>20&4095)*256+I)*10;AN=E([(L[AD+C]+L[AE+C]+L[AF+C]*2+65536)*AC[C]for C in B(10)])>>18;h=max(-2047,min(2047,AN))+2048;AG,Q=Y[h],h&127;U=(D*256+I)*33+(h>>7);W=((N&16777215)*m>>16&65535)*33+(h>>7);j=2*AG+3*(P[U]*(128-Q)+P[U+1]*Q>>11);j=max(1,min(4095,j+3*(T[W]*(128-Q)+T[W+1]*Q>>11)>>3))
-			while(R^S)>>24==0:R,S=R<<8&H,S<<8&H|255;F,i=F<<8&H|AH[i],i+1
-			l=R+(S-R>>12)*j;R,S,O=(R,l,1)if F<=l else(l+1,S,0);U,W=U+(Q>>6),W+(Q>>6);P[U]+=(O<<16)-P[U]>>6;T[W]+=(O<<16)-T[W]>>6
-			for A in AA:o,x=n[A]>>4,n[A]&15;o+=((O<<12)-o)*w[x]>>16;n[A]=o<<4|x+(x<15)
-			r[X]+=((O<<16)-r[X])*w[s[X]]>>16;s[X]+=s[X]<30;AO=(O<<12)-AG
-			for C in B(10):t=AC[C]*AO>>11;L[AD+C]+=t;L[AE+C]+=t;L[AF+C]+=t
-			I,V=I+I+O,V+V+O;J=J*(AB==O)
-		b[G]=I&255
-		if(G-7)*20//a>(G-8)*20//a:print('archive: %d%% decoded'%((G-7)*20//a*5))
-	return bytes(b[8:])
-def Ao(L):
-	A=0
-	while L[A]:D,A=L[A:A+512],A+512;F=(D[345:500]+b'/'+D[:100]).replace(b'\x00',b'').lstrip(b'/').decode();C=int(D[124:135],8);print(F);open(F.replace('%','%25').replace('/','%2F'),'wb').write(L[A:A+C]);A+=C+511&-512
-def Ap():
-	F=Am()
-	while True:
-		try:D=input('scan (PGM file [dpi]; empty line ends): ').split()
+			A^=L[0];I^=L[1]
+		if I:raise Exception(Y%E)
+	def B(D):
+		X,E=D.A,R;L={};s=0
+		for M in sorted(D.L,reverse=j):
+			A,I=D.L[M];A^=M
+			while A:C=A&-A;I^=L[C];A^=C
+			L[M]=I;s=s<<E|I
+		T=-X*E%8;b=(s<<T).to_bytes(X*E+T>>3);v=int.from_bytes(b[32:36])
+		if w(b[36:36+v])!=b[:32]:raise Exception('the volume solves, but its SHA-256 is wrong')
+		D.K=b[36:36+v]
+	def e(D):return'%d / %d symbols, %s'%(B(D.I),D.A,'done'if D.K is not C else'more')
+class y:
+	def __init__(D):D.C=C;D.N=[]
+	def v(D,E):
+		Y='   ';F=AI(E);K=I=C;s=F.D();print('%s: pitch estimate %.2f px'%(E,s)if s else'%s: no pitch estimate'%E);s=s or 3.
+		for y in sorted((1.4*1.08**s for s in range(29)),key=lambda A:AH(A-s)):
+			for(h,K)in enumerate(s for(A,E)in((.5,.5),(.35,.5),(.65,.5),(.5,.3),(.5,.7),(.3,.3),(.7,.7),(.3,.7),(.7,.3))for s in[F.r(F.W*A+1j*F.X*E,y)]if s):
+				I=D.p(F,K)
+				if I or h:break
+			if I:break
+			print('%s: trial pitch %.2f px: no tile placed'%(E,y))
+		if K is C:return'%s: no cell lattice found'%E
+		if I is C:return'%s: no tile address found (another row, or a mirror image?)'%E
+		X,T,R=K;O=AH(R);print('%s: cell lattice, pitch %.3f px, angle %.1f deg, turn %d; %d tiles placed, decoding'%(E,(O+AH(T))/2,R.real/O*57.3,90*F.Q,B(I)));N,L=D.O,D.C;J=H=0
+		for(P,k)in I.items():
+			if(J,H)==(16,0):break
+			x=N*Q+P[0]*M+P[1]
+			if L is not C:
+				if L.K is not C:break
+				if x in L.I:continue
+			J+=1;c=D.w(F,P,k,x,I,K)
+			if J%20==0:print('.',end='',flush=j)
+			if not c:continue
+			H+=1;b=[(x,)+c]
+			if L is C:
+				D.N+=b;m=v({A:B for(A,B,C)in D.N})
+				if m is C:continue
+				L=D.C=AJ(m);b=D.N
+			for(S,z,r)in b:
+				if(L.J&f(S)).bit_count()&1==z:L.add(S,r)
+		e=L.I if L else{};G=sorted({A//Q for A in e}|{N})
+		for A in range(0,B(G),2):
+			print('\n'+Y.join('page %-19d'%A for A in G[A:A+2]))
+			for W in range(a):print(Y.join(''.join('#'if x*Q+W*M+A in e else'o'if x==N and(W,A)in I else'.'for A in range(M))for x in G[A:A+2]))
+		return'%s: page %d, %d/%d tiles placed, %d decoded, %d certified; %s'%(E,N,B(I),Q,J,H,L.e()if L else'more')
+	def p(D,F,H):
+		for(K,L)in((-96,-96),(-300,-96),(108,-96),(-96,-300),(-96,108),(-500,-96),(308,-96),(-96,-500),(-96,308)):
+			I=F.q(H,K,L)
+			if not I:continue
+			O,F.Q,*F.P,J=I;D.O,E=G(J,Q);F.c=G(E,M);A,z,C={},[],[F.c]
+			for s in C:
+				if not D.t(F,H,s,A):z+=[s]
+				for(P,k)in((0,1),(1,0),(0,-1),(-1,0)):
+					x=s[0]+P,s[1]+k
+					if 0<=x[0]<a and 0<=x[1]<M and x not in C:C+=[x]
+			for s in z:D.t(F,H,s,A)
+			if B(A)>=3:return A
+	def t(X,Y,V,P,F,J=C):
+		s=p([B[3]for(A,B)in F.items()if H(AH(A[0]-P[0]),AH(A[1]-P[1]))<3],C)
+		for r in(1,2,3,4):
+			I=[F[P[0]+W,P[1]+A]for W in range(-r,r+1)for A in range(-r,r+1)if(P[0]+W,P[1]+A)in F]
+			if I:break
+		x=4 if J==0 else 0;T=(D(A[x]for A in I)/B(I),D(A[x+1]for A in I)/B(I))if I else(0,0)
+		if J==1 and not s:return
+		O,T=(s,(0,0))if s and J!=0 else(V,T);A=Y.U(O,P,T,n(X.O*Q+P[0]*M+P[1]))
+		if A:E,G=[s[0]+31.5*(s[1]+s[2])for s in(Y.Y((0,1,1j),P,(0,0)),Y.Y(O,P,A))];K,L,S=V;W,R=G-K-E.real*L-E.imag*S,(L.conjugate()*S).imag;F[P]=A+(O,(E.real,E.imag,G),(W.conjugate()*S).imag/R,(L.conjugate()*W).imag/R)
+		return A
+	def w(D,F,H,s,G,I=C,J=C):
+		M,T=s[2],n(G);m=U(D.O,E*H[0],E*H[1]);W,R=AB(G);b=[N[(W*M+R)%k]for M in range(k)]
+		for x in((0,0),(.125,0),(-.125,0),(0,.125),(0,-.125)):
+			P=F.f(M,H,(s[0]+x[0],s[1]+x[1]),T);A=[-P[x]if m[x]else P[x]for x in b];A[c[0]:c[0]]=[.0]*(c[1]-c[0]);A=Y(A);C=A and q(A)
+			if C:return C
+		if I:
+			L={A:B for(A,B)in I.items()if A!=H}
+			if D.t(F,J,H,L,M is J):return D.w(F,H,L[H],G)
+def t():
+	D=y()
+	while j:
+		try:c=input('scan (PGM file; empty line ends): ').split()
 		except EOFError:break
-		if not D:break
-		try:print(F.t(D[0],int(D[1])if A(D)>1 else 1200))
-		except(OSError,ValueError,IndexError)as f:print('%s: %s'%(D[0],f))
-		for B in F.C:
-			if B.s is not C and B.r is C:
-				O=E(B.r is not C for B in F.C);B.r='payload.bin' if not O else 'payload.bin'.replace('.','-%d.'%(O+1));open(B.r,'wb').write(B.s);print('volume %d complete: %d bytes, SHA-256 %s, written to %s'%(B.J,A(B.s),w(B.s).hex(),B.r))
-				if B.s[:4]==b'R3A1':
-					print('archive: decoding');g=An(B.s)
-					if AF(g)==int.from_bytes(B.s[12:16],'big'):Ao(g)
-					else:print('archive: CRC-32 wrong')
-	for B in F.C:
-		if B.s is C:print('volume %d not complete (scans %s): %s'%(B.J,', '.join(B.F),B.E()))
-	for(L,M)in F.D:print('%s: its %d tiles never found their volume'%(L,A(M)))
-	if not F.C:print('no volume found')
-if __name__=='__main__':Ap()
+		if not c:break
+		try:print(D.v(c[0]))
+		except Exception as v:print('%s: %s'%(c[0],v))
+		L=D.C
+		if L and L.K is not C:s=L.K;print('volume complete: %d bytes, SHA-256 %s'%(B(s),w(s).hex()));A=s[0]+3;E=A+int.from_bytes(s[A-2:A]);open('d.py','wb').write(d(int.from_bytes(s[A:E]),b'',s[1:A-2]));open('d.ata','wb').write(s[E:]);print('d.py and d.ata written; next: python3 d.py FOLDER');return
+	print('volume not complete: '+D.C.e()if D.C else'no volume found')
+t()

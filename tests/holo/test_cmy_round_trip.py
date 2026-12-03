@@ -8,8 +8,10 @@ uneven pairs included, closes through holo3's grouped decoder
 (``holo.receiver.format.close.close_volume``) over the receiver's OWN row
 (``identity.resolve_format_ref``, its StreamFacts).  The core decoder
 refuses a column-group code by design, which is why the print-edge row
-needs holo3.  Where the two trees' rows agree field by field is the drift
-lane's (test_h3_drift_format's grammar test over every ruled row).
+needs holo3 (that refusal is test_column_groups'
+``test_the_core_decoder_refuses_a_column_group_code``).  Where the two
+trees' rows agree field by field is the drift lane's
+(test_h3_drift_format's grammar test over every ruled row).
 
 Each row is emitted once, at its own dial — the largest percent at or
 below the pair's any-one-stream ceiling, where the planner promises the
@@ -233,16 +235,6 @@ def test_uniform_rows_close_through_the_core_decoder(ref: str,
     layout = streamset.StreamSet(tuple(
         (s.stream_id, s.symbol_bits) for s in spec.stream_profiles))
     assert streamset.pooled_unwrap_solved(solved, layout, meta.k) == payload
-
-
-@pytest.mark.parametrize("ref", sorted(set(RULED_ROWS) - set(UNIFORM_ROWS)))
-def test_the_core_decoder_refuses_an_uneven_pair(ref: str) -> None:
-    spec = parse_format_id(ref)
-    code = fnt.VolumeCode(2 * 30, spec.symbol_bits, spec.seed,
-                          tiles_per_page=spec.tiles_per_page, n_streams=2,
-                          groups=spec.column_groups)
-    with pytest.raises(ValueError, match="decoded by holo3"):
-        fnt.Decoder(code)
 
 
 # ------------------------------------------------- the n = 2 slot oracle

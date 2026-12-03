@@ -15,6 +15,11 @@ of the region — until 2026-09-21 the `revisit` row paid that consult a
 second time on exactly these parked windows, and its deletion is the
 first thing this bench measured the value of).  The calibrate row's
 avoided cost is a raster sample and is not priced here — only counted.
+
+Since 2026-11-27 (MAIN-THREAD-2026-11-27 section 4.3) the store keeps an
+unplaced window's answer, so every timed call after the first is served
+that kept answer: the pose-free figure is the check that it still holds,
+not the consult SCHEDULE.md's 2026-08-30 figure measured.
 """
 
 from __future__ import annotations
@@ -113,7 +118,7 @@ def report(n_parked: int = 40, repeats: int = 200) -> None:
             instance, instance.place_stage(done_parked[0]), wide=False),
         repeats)
     print(f"gate cost: placed branch {placed_gate * 1e6:.1f} us, "
-          f"pose-free branch {parked_gate * 1e6:.1f} us")
+          f"pose-free branch {parked_gate * 1e6:.1f} us (its kept answer)")
     print(f"prepare cost it replaces (ring consult over "
           f"{len(instance.placements())} poses): {consult * 1e6:.1f} us")
 

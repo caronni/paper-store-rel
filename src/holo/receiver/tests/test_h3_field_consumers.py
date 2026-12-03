@@ -40,12 +40,12 @@ from holo.receiver.diag import model as diag_model, readout
 from holo.receiver.lib import evidence, plane_field
 from holo.receiver.plugins import (color_refine, color_region, fields,
                                    plane_k, refine)
-from holo.receiver.tests import (_h3_facts, _h3_fixture_geometry, _h3_support,
-                                 test_h3_field_pane as pane_fx,
-                                 test_h3_plane_fields as plane_fx,
-                                 test_h3_plugins_planek as planek_fx)
-from holo.receiver.tests.test_h3_field_evidence import rows
-from holo.receiver.tests.test_h3_field_lifecycle import prior
+from holo.receiver.format.identity import resolve_format_ref
+from holo.receiver.tests import (_h3_color_pages as pages, _h3_facts,
+                                 _h3_field_support as fx,
+                                 _h3_fixture_geometry, _h3_support)
+from holo.receiver.tests._h3_field_support import (DIAG_TILES_YX, prior,
+                                                   rows)
 
 LIB_DIR = _h3_support.HOLO3_ROOT / "lib"
 FORBIDDEN_IMPORTS = ("holo.receiver.plugins", "holo.receiver.format")
@@ -56,7 +56,7 @@ FORBIDDEN_IMPORTS = ("holo.receiver.plugins", "holo.receiver.format")
 #: review's single row because a penalised fit with a free tile can
 #: explain one row exactly, and then all three residuals are 0.0 and
 #: "the loudest plane" is whichever key the dictionary happened to yield.
-RESIDUAL_TILES = pane_fx.TILES_YX[0] * pane_fx.TILES_YX[1]
+RESIDUAL_TILES = DIAG_TILES_YX[0] * DIAG_TILES_YX[1]
 Y_RESIDUAL_DOTS = 1.0
 
 
@@ -141,17 +141,16 @@ def _edge_page() -> tuple:
     sits at the border production meets on a real scan; the pose is the
     production composer's, from a Placement, as the pose gate requires.
     """
-    row = planek_fx._row(planek_fx.SWEEP_FORMAT_REF)
+    row = resolve_format_ref(pages.SWEEP_FORMAT_REF)
     geometry = _h3_fixture_geometry.memoised_site_geometry(row)
-    cells, states, full = planek_fx._page_states(row, geometry)
-    margin = planek_fx.SWEEP_MARGIN_PX
+    cells, states, full = pages.sweep_page_states(row, geometry)
+    margin = pages.SWEEP_MARGIN_PX
     planes = tuple(image[margin:-margin, margin:-margin] for image in
-                   planek_fx._displaced_page(row, full, 0.0,
-                                             planek_fx.SWEEP_PLANE))
+                   pages.displaced_page(row, full, 0.0, pages.SWEEP_PLANE))
     height, width = row.cells_yx
     placement = _h3_fixture_geometry.window_placement(
         ("cap", 0, 0, (0, 0, height, width)),
-        _h3_fixture_geometry.page_native_affine(planek_fx.SWEEP_PPC, 0.0),
+        _h3_fixture_geometry.page_native_affine(pages.SWEEP_PPC, 0.0),
         cells[states >= 0])
     window = _h3_fixture_geometry.window_pose(row, placement)
     return row, geometry, placement, window, planes
@@ -175,14 +174,14 @@ def test_the_plane_as_k_read_survives_a_field_that_falls_off_the_raster():
     """
     row, geometry, placement, window, planes = _edge_page()
     cell_dots = color_region.cell_dots_of(row)
-    off_page = planek_fx._field_xy(-float(cell_dots), 0.0, row.tiles_yx)
+    off_page = pages.field_xy(-float(cell_dots), 0.0, row.tiles_yx)
     nominal = plane_k.read_window(row, geometry, window, placement, 0,
                                   planes, cell_dots, {}, {}, None,
-                                  planek_fx.SWEEP_PLANE)
+                                  pages.SWEEP_PLANE)
     assert nominal is not None, "the fixture page is unreadable at the pose"
     shifted = plane_k.read_window(row, geometry, window, placement, 0,
                                   planes, cell_dots, {}, {}, off_page,
-                                  planek_fx.SWEEP_PLANE)
+                                  pages.SWEEP_PLANE)
     assert shifted is not None
     assert nominal[0].offset_source == plane_k.SOURCE_NOMINAL
     assert shifted[0].offset_source == plane_k.SOURCE_POSE_ONLY, (
@@ -209,7 +208,7 @@ def _one_plane_disagrees(loud: int = 2) -> evidence.Rows:
 
 def _solution(loud: int = 2) -> object:
     return plane_field.solve(
-        _one_plane_disagrees(loud), pane_fx.TILES_YX, cell_dots=2,
+        _one_plane_disagrees(loud), DIAG_TILES_YX, cell_dots=2,
         prior=prior(2))
 
 
@@ -231,9 +230,9 @@ def test_the_residual_is_reported_per_capture_and_plane():
 
 
 def _field_row(loud: int) -> str:
-    event = fields.solved_event(0, _solution(loud), (pane_fx.CAP_A,))
+    event = fields.solved_event(0, _solution(loud), (fx.CAP_A,))
     model = diag_model.fold(diag_model.empty(),
-                            [pane_fx._run(), pane_fx._capture(), event])
+                            [fx.diag_run(), fx.diag_capture(), event])
     lines = readout.field_rows(model)
     assert lines, "the readout printed no field row at all"
     row, = lines
@@ -280,12 +279,12 @@ def _refined_colour_window(field_revision: int) -> tuple:
     the reach is the placement's, and the basis is built by the row that
     builds it in the run.
     """
-    store = plane_fx._placed_store(plane_fx._tile_certificates(0, 0))
-    reach = color_refine.reach_certified(store, plane_fx.PAGE,
-                                         store.window_reach(plane_fx.WID))
+    store = fx.placed_store(fx.tile_certificates(0, 0))
+    reach = color_refine.reach_certified(store, fx.PAGE,
+                                         store.window_reach(fx.WID))
     assert reach, "the fixture placement certified nothing to refine over"
     placement = dataclasses.replace(
-        store.placement(plane_fx.WID), route=data.ROUTE_REFINE,
+        store.placement(fx.WID), route=data.ROUTE_REFINE,
         quality=STANDING_LOGLOSS,
         refine_basis=color_refine.refine_basis(reach, field_revision))
     assert store._fold(placement)[0], "the standing refinement did not land"
@@ -299,8 +298,8 @@ def _moved(placement: data.Placement) -> tuple[float, ...]:
 
 
 def _field(store: object, ordinal: int) -> None:
-    store._ingest(_h3_facts.plane_field(page=plane_fx.PAGE, ordinal=ordinal,
-                                        tiles_yx=plane_fx.TILES_YX))
+    store._ingest(_h3_facts.plane_field(page=fx.PAGE, ordinal=ordinal,
+                                        tiles_yx=fx.TILES_YX))
 
 
 def test_a_gate_approved_refinement_lands_under_the_newer_field():
@@ -316,23 +315,23 @@ def test_a_gate_approved_refinement_lands_under_the_newer_field():
     """
     store, reach, placement = _refined_colour_window(7)
     _field(store, 8)
-    assert color_refine._color_refine_eligible(store, plane_fx.WID)
+    assert color_refine._color_refine_eligible(store, fx.WID)
     revision = refine.Revision(
         True, refine.OUTCOME_ADOPTED, _moved(placement),
         baseline_logloss=BASELINE_LOGLOSS,
         candidate_logloss=CANDIDATE_LOGLOSS,
         basis=color_refine.refine_basis(reach, 8))
     _changed, keys, _kind = store._fold(
-        refine.RefineOutcome(plane_fx.WID, revision))
-    standing = store.placement(plane_fx.WID)
-    assert (KEY_POSE_AFFINE, plane_fx.WID) in keys, (
+        refine.RefineOutcome(fx.WID, revision))
+    standing = store.placement(fx.WID)
+    assert (KEY_POSE_AFFINE, fx.WID) in keys, (
         "the pose moved and nothing was woken to read it again")
     assert standing.native_affine == _moved(placement)
     assert standing.quality == CANDIDATE_LOGLOSS, (
         "the fold carries the candidate's TRUE held-out loss, not a "
         "number chosen to win the comparison")
     assert data.basis_field_revision(standing.refine_basis) == 8
-    assert not color_refine._color_refine_eligible(store, plane_fx.WID), (
+    assert not color_refine._color_refine_eligible(store, fx.WID), (
         "same certificates, same field: there is nothing left to fit")
 
 
@@ -350,12 +349,12 @@ def test_a_refused_candidate_is_still_refused_when_the_field_moved():
         False, "pose_gate_failed", None,
         baseline_logloss=BASELINE_LOGLOSS,
         candidate_logloss=BASELINE_LOGLOSS + 0.1)
-    store._fold(refine.RefineOutcome(plane_fx.WID, revision))
-    standing = store.placement(plane_fx.WID)
+    store._fold(refine.RefineOutcome(fx.WID, revision))
+    standing = store.placement(fx.WID)
     assert standing.native_affine == placement.native_affine
     assert standing.quality == STANDING_LOGLOSS
     assert data.basis_field_revision(standing.refine_basis) == 7
-    assert color_refine._color_refine_eligible(store, plane_fx.WID)
+    assert color_refine._color_refine_eligible(store, fx.WID)
 
 
 def test_a_field_that_lands_during_a_job_is_not_lost():
@@ -374,29 +373,29 @@ def test_a_field_that_lands_during_a_job_is_not_lost():
     store, reach, placement = _refined_colour_window(7)
     _field(store, 8)
     store._births(placement)
-    worker = store._bookmarks[(color_refine.PLUGIN, plane_fx.WID)]
+    worker = store._bookmarks[(color_refine.PLUGIN, fx.WID)]
     # what `engine._fill` does at the fire that prepares the job
     worker.tried_version = worker.version
     worker.inflight = True
     assert color_refine.prepare_color_refine(
-        store, plane_fx.WID, refine.STAGE_REFINE) is not None
+        store, fx.WID, refine.STAGE_REFINE) is not None
     _field(store, 9)
-    store._ingest(refine.RefineOutcome(plane_fx.WID, refine.Revision(
+    store._ingest(refine.RefineOutcome(fx.WID, refine.Revision(
         True, refine.OUTCOME_ADOPTED, _moved(placement),
         baseline_logloss=BASELINE_LOGLOSS,
         candidate_logloss=CANDIDATE_LOGLOSS,
         basis=color_refine.refine_basis(reach, 8))))
     worker.inflight = False
     assert data.basis_field_revision(
-        store.placement(plane_fx.WID).refine_basis) == 8
+        store.placement(fx.WID).refine_basis) == 8
     assert worker.pending is True, (
         "`engine._merge` re-pushes only a pending worker, so without the "
         "bit the row leaves the queue and nothing fires it again")
     assert worker.version > worker.tried_version, (
         "and the re-fire would be skipped at the version floor, so the "
         "field the solve published during the job would never be fitted")
-    assert color_refine._color_refine_eligible(store, plane_fx.WID)
-    assert store.field_revision(plane_fx.PAGE) == 9, (
+    assert color_refine._color_refine_eligible(store, fx.WID)
+    assert store.field_revision(fx.PAGE) == 9, (
         "the field the next prepare hands the job is the page's latest")
 
 

@@ -9,6 +9,7 @@ import pytest
 from holo.characterize.emit import (
     BUNDLE_SCHEMA,
     PAGE_MANIFEST_SCHEMA,
+    _render_probes,
     emit_bundle,
     render_page,
 )
@@ -18,6 +19,7 @@ from holo.characterize.model import (
     REQUEST_CODES,
     semantic_digest,
 )
+from holo.characterize.postscript import PageDocument
 
 
 def _candidate(kind: str, path: str) -> int:
@@ -98,7 +100,8 @@ def test_requested_resolution_is_guarded_and_color_paths_are_distinct() -> None:
 
 # The screen probes ride the colour discovery page and nothing cheaper
 # (layout.add_color_discovery), so both halves of the split rebuild it for
-# 0.05 s; only the marker half pays the 2.3 s render (2026-09-05).
+# 0.05 s; the marker half renders the four controls alone, not the page
+# (2.3 s, 2026-09-05; the test diet of 2026-11-24).
 def _color_screen_controls() -> tuple[dict, list[dict]]:
     page = build_page(
         stage="discovery",
@@ -155,16 +158,17 @@ def test_color_screen_paths_hold_prn_content_and_geometry_constant() -> None:
 
 
 def test_each_screen_path_is_announced_in_the_postscript() -> None:
-    page, controls = _color_screen_controls()
+    _page, controls = _color_screen_controls()
+    document = PageDocument(title="screen-paths", request_dpi=None)
 
-    postscript = render_page(page)
+    _render_probes(document, controls)
 
     for row in controls:
         marker = (
             f"% HC-PROBE {row['probe_id']} "
             f"PATH {row['params']['path']}"
-        ).encode("ascii")
-        assert marker in postscript
+        )
+        assert marker in document.lines
 
 
 def test_emit_bundle_writes_bound_manifests_and_never_overwrites(
@@ -209,15 +213,20 @@ def test_emit_bundle_writes_bound_manifests_and_never_overwrites(
     bundle_manifest = json.loads(bundle_path.read_bytes())
     bundle_digest = bundle_manifest.pop("bundle_semantic_sha256")
     assert bundle_digest == semantic_digest(bundle_manifest)
+    # A bw-only second call renders one page, not two, and still lands on
+    # the bw page's stem; its bundle name differs, so the refusal is the
+    # page collision itself, and nothing is written (2026-11-24).
     with pytest.raises(FileExistsError, match="refusing to overwrite"):
         emit_bundle(
             tmp_path,
             stage="calibration",
             copy_index=3,
             request_code="default",
-            candidate_codes={"bw": (bw,), "color": (color,)},
+            candidate_codes={"bw": (bw,)},
+            kinds=("bw",),
             max_job_bytes=8 << 20,
         )
+    assert len(list(tmp_path.iterdir())) == 5
 
 
 def test_job_size_guard_fails_before_any_output(tmp_path: Path) -> None:

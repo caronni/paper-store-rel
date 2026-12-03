@@ -77,40 +77,6 @@ class AreaPixelTransform:
             self.output_length(source_shape[1]),
         )
 
-    def source_to_view_points(self, points_yx: np.ndarray) -> np.ndarray:
-        points = np.asarray(points_yx, np.float64)
-        if self.is_identity:
-            return np.array(points, copy=True)
-        scale = float(self.source_per_output)
-        return (points + 0.5) / scale - 0.5
-
-    def view_to_source_points(self, points_yx: np.ndarray) -> np.ndarray:
-        points = np.asarray(points_yx, np.float64)
-        if self.is_identity:
-            return np.array(points, copy=True)
-        scale = float(self.source_per_output)
-        return scale * (points + 0.5) - 0.5
-
-    def source_to_view_affine(self, affine: np.ndarray) -> np.ndarray:
-        source = np.asarray(affine, np.float64)
-        if self.is_identity:
-            return np.array(source, copy=True)
-        scale = float(self.source_per_output)
-        result = np.empty((2, 3), np.float64)
-        result[:, :2] = source[:, :2] / scale
-        result[:, 2] = (source[:, 2] + 0.5) / scale - 0.5
-        return result
-
-    def view_to_source_affine(self, affine: np.ndarray) -> np.ndarray:
-        view = np.asarray(affine, np.float64)
-        if self.is_identity:
-            return np.array(view, copy=True)
-        scale = float(self.source_per_output)
-        result = np.empty((2, 3), np.float64)
-        result[:, :2] = view[:, :2] * scale
-        result[:, 2] = scale * (view[:, 2] + 0.5) - 0.5
-        return result
-
 
 #: The frozen E018 byte-law, in this order: float64 RGB mean, float32
 #: box mean, round-half-to-even, clip, uint8.  A one-ULP change forks

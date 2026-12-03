@@ -6,10 +6,14 @@ and the calibration-report facets, which made it one xdist group of
 test_characterize_sweeps and test_characterize_reports; the painter
 they share is _characterize_pages.  What stays here is what a commit
 gets for free: the raster gates, the threshold fit, the role split, and
-every structured refusal analyze_scan can return.
+seven of the nine structured refusals analyze_scan can return.  The two
+without a test (2026-11-24) are machine_report_decode_failed, which needs
+the strip decoder to raise, and canonical_regeneration_failed, which needs
+a valid report strip naming a page that build_page or verify_page refuses.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 
@@ -21,6 +25,7 @@ import holo.characterize.raster as raster_module
 from holo.characterize.analyze import analyze_scan
 from holo.characterize.emit import EMITTER_VERSION, PAGE_MANIFEST_SCHEMA
 from holo.characterize.layout import build_page
+from holo.characterize.model import BASE_DPI
 from holo.characterize.sampling import _minimum_error_threshold
 from holo.characterize.summarize import summarize_dpi_and_cells
 from holo.characterize.statistics import split_roles, validate_split
@@ -124,9 +129,8 @@ def test_large_compressed_tiff_is_refused_before_resident_decode(
 
 
 
-# Two refusal laws read the same ideal bw calibration page, and painting
-# a whole A4 is what either one costs; the sentinel arm copies before it
-# erases (2026-09-20).
+# Four refusal laws read the same ideal bw calibration page; the arms
+# that alter it copy first (2026-09-20; the self-report pair 2026-11-24).
 @pytest.fixture(scope="module")
 def bw_calibration_page() -> tuple[dict, np.ndarray]:
     code = _candidate("bw", (300, 300), (2, 2))
@@ -190,6 +194,8 @@ def test_blank_capture_is_a_structured_registration_refusal() -> None:
     report = analyze_scan(scan, scan_dpi_x=100, scan_dpi_y=100)
 
     assert report["status"] == "refused"
+    assert report["refusal"]["code"] == "corner_registration_failed"
+    assert report["refusal"]["stage"] == "registration"
 
 
 def test_missing_end_sentinel_is_a_structured_integrity_refusal(
@@ -209,6 +215,51 @@ def test_missing_end_sentinel_is_a_structured_integrity_refusal(
     assert report["status"] == "refused"
     assert report["refusal"]["code"] == "page_integrity_unobservable"
     assert "missing" in report["refusal"]["detail"]
+
+
+def test_unreadable_report_strips_refuse_as_failed_consensus(
+    bw_calibration_page: tuple[dict, np.ndarray],
+) -> None:
+    page, painted = bw_calibration_page
+    scan = painted.copy()
+    scale = 300 / BASE_DPI
+    strips = [
+        row for row in page["infrastructure"]
+        if row["kind"] == "machine_report"
+    ]
+    assert len(strips) == 2
+    for strip in strips:
+        x0 = round(strip["x_layout_dots"] * scale)
+        y0 = round(strip["y_layout_dots"] * scale)
+        width = round(strip["w_layout_dots"] * scale)
+        height = round(strip["h_layout_dots"] * scale)
+        scan[y0:y0 + height, x0:x0 + width] = 255
+
+    report = analyze_scan(scan, scan_dpi_x=300, scan_dpi_y=300)
+
+    assert report["status"] == "refused"
+    assert report["refusal"]["code"] == "machine_report_consensus_failed"
+    assert report["refusal"]["stage"] == "self-report"
+    assert report["refusal"]["detail"] == "no_valid_report_strip"
+
+
+def test_printed_identity_unlike_the_regenerated_page_is_refused(
+    bw_calibration_page: tuple[dict, np.ndarray],
+) -> None:
+    page, _ = bw_calibration_page
+    forged = copy.deepcopy(page)
+    digest = forged["identity"]["layout_digest"]
+    forged["identity"]["layout_digest"] = (
+        ("1" if digest[0] == "0" else "0") + digest[1:]
+    )
+
+    report = analyze_scan(
+        _paint_page(forged), scan_dpi_x=300, scan_dpi_y=300
+    )
+
+    assert report["status"] == "refused"
+    assert report["refusal"]["code"] == "printed_identity_mismatch"
+    assert report["refusal"]["stage"] == "binding"
 
 
 def test_color_identity_refuses_grayscale_capture_before_measurement() -> None:

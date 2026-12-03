@@ -1,0 +1,9 @@
+file	bytes	sha256	where
+ctxfit-A/events.jsonl	25310132	307026f8c87543b7ec97440ebff445aa82bb90c9483192b39937a5c9b34787ae	machine 5 share <volume>/scratch/e044/ctxfit-A/rundir.14415/events.jsonl
+ctxfit-A/facts.npz	57539405	40e6df6a0ecda6e9408f2e7b2a9d10f198db357b32ecc069697d4ab242f71a9f	machine 5 share <volume>/scratch/e044/ctxfit-A/rundir.14415/facts.npz
+ctxfit-B/events.jsonl	23814021	5ab29bf0409a5c5495d052b2aee97787b4641cf91c20247ecc25f92743558c3f	machine 5 share <volume>/scratch/e044/ctxfit-B/rundir.14591/events.jsonl
+ctxfit-B/facts.npz	51712926	975c2086c1d25a4d02450fd33b7cb336156e5487d3172bb8f1ca313736f0305f	machine 5 share <volume>/scratch/e044/ctxfit-B/rundir.14591/facts.npz
+M2/events.jsonl	37949577	6829f91fba9247a1eb8057a8a7b3ae2aa879169161d721e01ef13e3538e96bfc	machine 5 share <volume>/scratch/e044/M2/rundir/events.jsonl
+M2/facts.npz	57533806	9ea5fb64cf52d2ec61fbd974a30796db158f7af9abf883e9d5409be9c9499ebc	machine 5 share <volume>/scratch/e044/M2/rundir/facts.npz
+M3/events.jsonl	35549897	57754ef8d4c4bcb8bbd9f2418bda2799e339f26a2d5ff29980ee8c5fc77b3c58	machine 4 share <volume>/e044/M3/rundir.30447/events.jsonl
+M3/facts.npz	59897317	947811b9dc7d4012db26cb7f93450910203e5d9b68a6d2dc522489ffa3e7d353	machine 4 share <volume>/e044/M3/rundir.30447/facts.npz

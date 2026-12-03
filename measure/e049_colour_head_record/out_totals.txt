@@ -1,0 +1,78 @@
+=== A: 1200 placements, run cpu 50266.4 s (sum of JobDone cpu_s), 229 colour fires
+| lane | fires | fit at calibrate price (reason) | assembly fires | refit-priced | colour cpu s | mean | max | share of run cpu | windows per assembly fire (PoseCommitted between fires): min/median/mean/max | histogram 0/1/2-3/4-7/8-15/16+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 69 | {'accepted': 1} | 65 {'assembled': 65} | 3 | 315.8 | 4.577 | 130.55 | 0.0063 | 0/3/3.06/13 | 21/5/10/27/2/0 |
+| 1 | 77 | {'accepted': 1} | 73 {'assembled': 73} | 3 | 383.8 | 4.985 | 151.82 | 0.0076 | 0/3/3.68/8 | 31/1/6/12/23/0 |
+| 2 | 83 | {'accepted': 1} | 79 {'assembled': 79} | 3 | 452.2 | 5.449 | 169.06 | 0.0090 | 0/2/3.56/8 | 30/6/6/17/20/0 |
+| all | 229 | | | | 1151.9 | 5.030 | 169.06 | 0.0229 | | |
+refit-priced fires: [(0, 160, 798, 117432), (1, 162, 798, 120072), (2, 164, 798, 141630), (0, 320, 1200, 234040), (1, 322, 1200, 237229), (2, 324, 1200, 241465), (0, 480, 1200, 303292), (1, 482, 1200, 315824), (2, 484, 1200, 328994)]
+| lane | cost | event | placements (lane) | cpu_s | cum cpu before / share | certs C/M/Y minted: the 50 placements before (n-50, n] | the 50 placements after (n, n+50] | after the fire to the next refit-priced fire or run end |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 160 | 117432 | 798 (204) | 42.2 | 3955 / 0.079 | 26/48/36 | 857/377/380 | 16/0/0 |
+| 1 | 162 | 120072 | 798 (298) | 60.6 | 4074 / 0.081 | 42/48/36 | 841/377/380 | 27/10/14 |
+| 2 | 164 | 141630 | 798 (296) | 76.8 | 5495 / 0.109 | 69/58/50 | 814/367/366 | 814/367/366 |
+| 0 | 320 | 234040 | 1200 (495) | 125.0 | 28708 / 0.571 | 0/0/0 | no placements after | 0/0/0 |
+| 1 | 322 | 237229 | 1200 (354) | 141.5 | 28907 / 0.575 | 0/0/0 | no placements after | 0/0/0 |
+| 2 | 324 | 241465 | 1200 (351) | 164.6 | 29160 / 0.580 | 0/0/0 | no placements after | 47/52/72 |
+| 0 | 480 | 303292 | 1200 (495) | 130.5 | 45017 / 0.896 | 47/52/72 | no placements after | 5/1/2 |
+| 1 | 482 | 315824 | 1200 (354) | 151.8 | 47739 / 0.950 | 52/53/74 | no placements after | 3/3/8 |
+| 2 | 484 | 328994 | 1200 (351) | 169.1 | 50097 / 0.997 | 55/56/82 | no placements after | 0/0/0 |
+certs by lane and plane at N placements (mints with placements <= N):
+| N | l0 C | l0 M | l0 Y | l1 C | l1 M | l1 Y | l2 C | l2 M | l2 Y | other-lane | total C/M/Y |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 0 | 0 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0/16 |
+| 200 | 1 | 0 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1/0/29 |
+| 300 | 1 | 0 | 29 | 150 | 3 | 262 | 0 | 0 | 0 | 0 | 151/3/291 |
+| 453 | 1 | 0 | 29 | 310 | 8 | 570 | 0 | 0 | 0 | 0 | 311/8/599 |
+| 600 | 1 | 0 | 29 | 370 | 14 | 687 | 54 | 53 | 71 | 0 | 425/67/787 |
+| 798 | 139 | 16 | 88 | 780 | 86 | 841 | 437 | 439 | 379 | 0 | 1356/541/1308 |
+| 1000 | 139 | 16 | 88 | 780 | 86 | 841 | 437 | 439 | 379 | 0 | 1356/541/1308 |
+| 1200 | 146 | 19 | 93 | 800 | 94 | 865 | 465 | 484 | 432 | 0 | 1411/597/1390 |
+minting plugins: {'tiles.scan': 1767, 'tiles.retry': 57, 'tiles.local': 648, 'tiles.planek': 732, 'tiles.swim': 194}
+=== B: 453 placements, run cpu 2460.6 s (sum of JobDone cpu_s), 136 colour fires
+| lane | fires | fit at calibrate price (reason) | assembly fires | refit-priced | colour cpu s | mean | max | share of run cpu | windows per assembly fire (PoseCommitted between fires): min/median/mean/max | histogram 0/1/2-3/4-7/8-15/16+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 63 | {'accepted': 1} | 62 {'assembled': 62} | 0 | 20.1 | 0.318 | 0.67 | 0.0082 | 0/4/3.34/9 | 20/3/7/30/2/0 |
+| 1 | 73 | {'accepted': 1} | 72 {'assembled': 72} | 0 | 13.9 | 0.190 | 0.44 | 0.0056 | 0/2.5/3.25/8 | 29/4/8/18/13/0 |
+| 2 | 0 |
+| all | 136 | | | | 33.9 | 0.250 | 0.67 | 0.0138 | | |
+refit-priced fires: []
+certs by lane and plane at N placements (mints with placements <= N):
+| N | l0 C | l0 M | l0 Y | l1 C | l1 M | l1 Y | l2 C | l2 M | l2 Y | other-lane | total C/M/Y |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0/11 |
+| 200 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0/29 |
+| 300 | 0 | 0 | 34 | 0 | 0 | 16 | 0 | 0 | 0 | 0 | 0/0/50 |
+| 453 | 0 | 0 | 34 | 2 | 0 | 18 | 0 | 0 | 0 | 0 | 2/0/52 |
+minting plugins: {'tiles.scan': 46, 'tiles.retry': 8}
+=== W4: 718 placements, run cpu 3893.6 s (sum of JobDone cpu_s), 201 colour fires
+| lane | fires | fit at calibrate price (reason) | assembly fires | refit-priced | colour cpu s | mean | max | share of run cpu | windows per assembly fire (PoseCommitted between fires): min/median/mean/max | histogram 0/1/2-3/4-7/8-15/16+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 65 | {'accepted': 1} | 64 {'assembled': 64} | 0 | 18.5 | 0.285 | 0.65 | 0.0048 | 0/4/3.22/8 | 21/4/6/32/1/0 |
+| 1 | 82 | {'accepted': 1} | 81 {'assembled': 81} | 0 | 29.5 | 0.360 | 0.82 | 0.0076 | 0/3/3.58/9 | 34/2/8/17/20/0 |
+| 2 | 54 | {'accepted': 1} | 53 {'assembled': 53} | 0 | 27.8 | 0.515 | 1.00 | 0.0071 | 0/4/3.75/8 | 19/1/5/20/8/0 |
+| all | 201 | | | | 75.8 | 0.377 | 1.00 | 0.0195 | | |
+refit-priced fires: []
+certs by lane and plane at N placements (mints with placements <= N):
+| N | l0 C | l0 M | l0 Y | l1 C | l1 M | l1 Y | l2 C | l2 M | l2 Y | other-lane | total C/M/Y |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 0 | 0 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0/20 |
+| 200 | 1 | 0 | 43 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1/0/43 |
+| 300 | 1 | 0 | 44 | 0 | 0 | 113 | 0 | 0 | 0 | 0 | 1/0/157 |
+| 453 | 1 | 0 | 44 | 3 | 0 | 187 | 0 | 0 | 0 | 0 | 4/0/231 |
+| 600 | 1 | 0 | 44 | 9 | 0 | 309 | 34 | 0 | 67 | 0 | 44/0/420 |
+minting plugins: {'tiles.scan': 507, 'tiles.retry': 34}
+=== W3: 266 placements, run cpu 1446.5 s (sum of JobDone cpu_s), 61 colour fires
+| lane | fires | fit at calibrate price (reason) | assembly fires | refit-priced | colour cpu s | mean | max | share of run cpu | windows per assembly fire (PoseCommitted between fires): min/median/mean/max | histogram 0/1/2-3/4-7/8-15/16+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 52 | {'accepted': 1} | 51 {'assembled': 51} | 0 | 17.7 | 0.340 | 1.19 | 0.0122 | 0/5/3.90/17 | 18/0/3/27/2/1 |
+| 1 | 9 | {'accepted': 1} | 8 {'assembled': 8} | 0 | 6.0 | 0.665 | 2.10 | 0.0041 | 0/5/4.12/8 | 3/0/0/3/2/0 |
+| 2 | 0 |
+| all | 61 | | | | 23.6 | 0.388 | 2.10 | 0.0163 | | |
+refit-priced fires: []
+certs by lane and plane at N placements (mints with placements <= N):
+| N | l0 C | l0 M | l0 Y | l1 C | l1 M | l1 Y | l2 C | l2 M | l2 Y | other-lane | total C/M/Y |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 0 | 0 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0/0/16 |
+| 200 | 1 | 0 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1/0/29 |
+minting plugins: {'tiles.scan': 276, 'tiles.retry': 6}

@@ -4,7 +4,20 @@ import numpy as np
 
 from holo.receiver import data
 from holo.receiver.tests import _h3_support
-from holo.receiver.tests import test_h3_e2e_sims as sims_pins
+from holo.receiver.tests import _h3_e2e_audit as audit
+
+# PIN LEDGER -- the measured (`assert_measured`) pins of this module,
+# measured since 2026-09-20 (6941033e); the dates their values were set.
+# 2026-08-29: CERTIFIED 4 and TILE_OUTCOMES' "certified" 4.
+# 2026-08-30: RETRY_FIRES 3, LOCAL_FIRES 2 (then rows of the job table),
+# LOCAL_CERTIFICATES 0.
+# 2026-09-03, the b8471fc re-key (the note below): CERTIFIED_ADDRESSES,
+# REFINE_FIRES 2, REFINE_ADOPTIONS 1, TILE_OUTCOMES' failed 8 and
+# below-floor 12.
+# 2026-09-04, the re-key repair's review: FAILING_TILE (3, 2) and its
+# attempts.  2026-09-20: the three fire counts left the job table, values
+# unchanged.  2026-11-27: the clean count K_SERIAL_CERTIFICATES is read
+# from `_h3_e2e_audit`, its home, and dated in test_h3_e2e_sims's ledger.
 
 # the clean sims certify every tile on the first attempt, so refine, the
 # retry rung and the mop-up row never fire in them; this capture keeps a
@@ -61,7 +74,7 @@ def test_the_degraded_capture_leaves_tiles_uncertified_by_construction(
     # against the clean serial run's pinned count rather than a second
     # decode of it: what this asks is whether the damage still costs
     # certificates, and the clean number is a constant of that sim
-    assert decode_k_degraded_w1.certified < sims_pins.K_SERIAL_CERTIFICATES, (
+    assert decode_k_degraded_w1.certified < audit.K_SERIAL_CERTIFICATES, (
         "the degraded capture must leave rescue work on the table, or it "
         "exercises nothing the clean sim does not")
 
@@ -133,9 +146,9 @@ def test_every_certificate_the_degraded_run_mints_agrees_with_the_printed_page(
     certificate under damage is the one failure no rescue tier may ever
     produce.
     """
-    page_cells = (sims_pins.k_page_cells(sim_k)
-                  < sims_pins.GT_INK_BELOW).astype(np.uint8)
-    checks = sims_pins.audit_k_certificates(decode_k_degraded_w1, sim_k,
+    page_cells = (audit.k_page_cells(sim_k)
+                  < audit.GT_INK_BELOW).astype(np.uint8)
+    checks = audit.audit_k_certificates(decode_k_degraded_w1, sim_k,
                                             page_cells)
     assert checks.n_total == CERTIFIED
     checks.assert_clean()

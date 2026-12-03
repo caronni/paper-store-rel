@@ -63,7 +63,9 @@ COLD_DRAWS = 150
 B_BOOT = 2000
 #: info_rows' rows reported: the hi marginal, the lo marginal, lo given the true hi (the chain's second link).
 INFO_ROWS = {"hi": 0, "lo": 1, "lo|hi": 7}
-DEFAULT_OUT = Path("scratch/cmy_calibration/evaluator-2026-10-12")
+_ROOT: Path = Path(__file__).resolve().parents[2]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+DEFAULT_OUT = MAIN / "scratch/cmy_calibration/evaluator-2026-10-12"
 
 
 def peak_rss_gb() -> float:

@@ -7,17 +7,8 @@ import pytest
 
 from holo.receiver import data
 from holo.receiver.format import close, metadata
-from holo.receiver.tests.test_h3_format_close import (
-    SB,
-    TILES_PER_PAGE,
-    _bit,
-    _cert,
-    _cmy8_v0_volume,
-    _k_volume,
-    _pooled_volume,
-    _systematic_esis,
-    _word,
-)
+from holo.receiver.tests import _h3_format_fixtures as fixtures
+from holo.receiver.tests._h3_format_fixtures import SB, TILES_PER_PAGE
 
 PAYLOAD_K = np.random.default_rng(31).integers(
     0, 256, 300, dtype=np.uint8).tobytes()
@@ -39,12 +30,13 @@ def _feed(state: close.CloseProgress, certs: list) -> close.CloseProgress:
 
 
 def _k_fixture(word_fn=None):
-    k, code, rows, certs, row = _k_volume(PAYLOAD_K)
+    k, code, rows, certs, row = fixtures.k_volume(PAYLOAD_K)
     if word_fn is None:
         return k, list(certs), row
     word = word_fn(k)
-    crafted = [_cert(esi, "main", _bit(word, esi), np.zeros(SB, np.uint8))
-               for esi in _systematic_esis(code, 4 * TILES_PER_PAGE)]
+    crafted = [fixtures.cert(esi, "main", fixtures.bit(word, esi),
+                             np.zeros(SB, np.uint8))
+               for esi in fixtures.systematic_esis(code, 4 * TILES_PER_PAGE)]
     return k, crafted, row
 
 
@@ -69,9 +61,9 @@ def _family(name: str) -> tuple[list, object]:
         _k, certs, row = _k_fixture()
         return certs, row
     if name == "cmy8":
-        _k, certs, row = _cmy8_v0_volume(PAYLOAD_CMY8)
+        _k, certs, row = fixtures.cmy8_v0_volume(PAYLOAD_CMY8)
         return list(certs), row
-    _km, _kt, certs, row = _pooled_volume(PAYLOAD_POOLED)
+    _km, _kt, certs, row = fixtures.pooled_volume(PAYLOAD_POOLED)
     return list(certs), row
 
 
@@ -160,7 +152,7 @@ def test_a_contradiction_after_rank_24_is_terminal_not_a_revised_k() -> None:
 
 
 def test_a_malformed_word_is_terminal_only_at_the_trust_floor() -> None:
-    _k, certs, row = _k_fixture(lambda k: _word(0, k) | (1 << 20))
+    _k, certs, row = _k_fixture(lambda k: fixtures.word(0, k) | (1 << 20))
     state = _feed(close.CloseProgress(row), certs[:47])
     assert state.metadata_rank == metadata.METADATA_BITS
     assert not state.ready
@@ -171,7 +163,7 @@ def test_a_malformed_word_is_terminal_only_at_the_trust_floor() -> None:
 
 
 def test_an_unsupported_version_is_terminal_at_the_trust_floor() -> None:
-    _k, certs, row = _k_fixture(lambda k: _word(1, k))
+    _k, certs, row = _k_fixture(lambda k: fixtures.word(1, k))
     state = _feed(close.CloseProgress(row),
                   certs[:metadata.MIN_METADATA_EQUATIONS])
     assert state.ready
@@ -218,18 +210,19 @@ def test_close_is_new_gates_reruns_on_unsolved_block_growth() -> None:
     assert state.close_is_new()
     solved_result = state.close()
     assert solved_result.status == "verified"
-    word = _word(0, k)
+    word = fixtures.word(0, k)
     systematic = {close._tile_counter(row, cert) for cert in certs}
     surplus_esi = next(esi for esi in range(4 * TILES_PER_PAGE)
                        if esi not in systematic)
-    surplus = _cert(surplus_esi, "main", _bit(word, surplus_esi),
-                    np.zeros(SB, np.uint8))
+    surplus = fixtures.cert(surplus_esi, "main",
+                            fixtures.bit(word, surplus_esi),
+                            np.zeros(SB, np.uint8))
     _feed(state, [surplus])
     assert not state.close_is_new()
 
 
 def test_close_is_new_arms_on_the_metadata_terminal_transition() -> None:
-    _k, certs, row = _k_fixture(lambda k: _word(0, k) | (1 << 20))
+    _k, certs, row = _k_fixture(lambda k: fixtures.word(0, k) | (1 << 20))
     state = _feed(close.CloseProgress(row), certs[:47])
     assert state.close().reason == "metadata incomplete"
     assert not state.close_is_new()

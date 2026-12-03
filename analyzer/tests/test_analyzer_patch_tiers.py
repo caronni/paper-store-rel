@@ -230,17 +230,21 @@ def test_mixture_scores_state3_cells_only_and_refuses_small_populations(
 
 
 def test_patch_search_mode_patch_evaluates_the_grid_under_the_patch_objective_and_not_the_swim(
-        world):
+        world, monkeypatch):
     """E2 in one place: the GRID follows `patch_search_mode`, the swim and
     the word pose never do (APPROACHES ruling 1), and the fits are counted
-    because each candidate pose is an extraction AND a cross-fit."""
+    because each candidate pose is an extraction AND a cross-fit.  The x
+    reach is narrowed to +-0.5 dots (5 of 17 x candidates): the law is the
+    register door's, not the grid's width."""
+    monkeypatch.setattr(arms, "OFFSET_X_MIN", -0.5)
+    monkeypatch.setattr(arms, "OFFSET_X_MAX", 0.5)
     common = dict(mix=world.mix, cell_dots=CELL_DOTS)
     searching = patch_mod.PatchSpec(search_mode="patch")
     _read, grid = arms.register("offset", world.lane, world.crops, world.lfp,
                                 world.frame, 0, "patch", world.folds,
                                 spec=searching, **common)
     assert grid["register_objective_mode"] == "patch"
-    assert grid["patch_search_fits"] == grid["offset_evaluations"] > 20
+    assert grid["patch_search_fits"] == grid["offset_evaluations"] > 10
     _read, plain = arms.register("offset", world.lane, world.crops, world.lfp,
                                  world.frame, 0, "patch", world.folds,
                                  spec=world.spec, **common)

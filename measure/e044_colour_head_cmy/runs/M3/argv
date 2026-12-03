@@ -1,0 +1,1 @@
+confetti3.py decode scratch2/E044-B-c3-cmy-r0850-hp-scan.tiff scratch2/E044-B-c3-cmy-r0850-hp-scan-2.tiff --dpi 2400 --dpi 2400 --format c3-cmy-r0850@35x24 --max-pages 1 --complete --workers 14 --diag 8023 --run-dir scratch2/e044/M3/rundir --out scratch2/e044/M3/payload.bin

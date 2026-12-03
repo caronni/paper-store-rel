@@ -1,0 +1,114 @@
+{
+ "jobs": [
+  {
+   "name": "E4_l0_fitA_n1",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))"
+   ],
+   "fit_geom": "A",
+   "test_wids": [],
+   "test_geom": "A",
+   "cert_run": "A",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitA_n2",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))"
+   ],
+   "fit_geom": "A",
+   "test_wids": [],
+   "test_geom": "A",
+   "cert_run": "A",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitA_n3",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1280, 200, 1480))"
+   ],
+   "fit_geom": "A",
+   "test_wids": [],
+   "test_geom": "A",
+   "cert_run": "A",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitA_n5",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1280, 200, 1480))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (320, 1280, 520, 1480))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1600, 200, 1800))"
+   ],
+   "fit_geom": "A",
+   "test_wids": [],
+   "test_geom": "A",
+   "cert_run": "A",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitB_n1",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))"
+   ],
+   "fit_geom": "B",
+   "test_wids": [],
+   "test_geom": "B",
+   "cert_run": "B",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitB_n2",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))"
+   ],
+   "fit_geom": "B",
+   "test_wids": [],
+   "test_geom": "B",
+   "cert_run": "B",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitB_n3",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1120, 200, 1320))"
+   ],
+   "fit_geom": "B",
+   "test_wids": [],
+   "test_geom": "B",
+   "cert_run": "B",
+   "cert_before": 0,
+   "level": 0
+  },
+  {
+   "name": "E4_l0_fitB_n5",
+   "fit_wids": [
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1760, 200, 1960))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1440, 200, 1640))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1120, 200, 1320))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1600, 200, 1800))",
+    "('4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc', 0, 0, (0, 1280, 200, 1480))"
+   ],
+   "fit_geom": "B",
+   "test_wids": [],
+   "test_geom": "B",
+   "cert_run": "B",
+   "cert_before": 0,
+   "level": 0
+  }
+ ]
+}

@@ -18,7 +18,8 @@ from ..descriptor import (
     PluginDescriptor,
     Subject,
 )
-from . import place, place_pass, words
+from ..lib import page_steps
+from . import place, place_pass, pose, words
 
 WORD_STAGE_OF: dict[str, str] = {
     place.STAGE_WORD_CENTRE: words.STAGE_CENTRE,
@@ -201,6 +202,43 @@ def ladder_stage(store: object, state: WindowState,
     return ladder_rung(store, state, wid)
 
 
+def window_box(frame: place.RegionFrame,
+               extent: tuple[int, int, int, int],
+               ) -> tuple[float, float, float, float]:
+    """The native px a window's pass reads, (y0, y1, x0, x1): its extent in
+    the region frame with the halo its crop cuts around it
+    (`pose.HALO_CELLS` cells)."""
+    cy0, cx0, cy1, cx1 = extent
+    pitch = float(frame.pitch_native_px)
+    halo = pose.HALO_CELLS * pitch
+    oy, ox = frame.origin_native_yx
+    return (oy + cy0 * pitch - halo, oy + cy1 * pitch + halo,
+            ox + cx0 * pitch - halo, ox + cx1 * pitch + halo)
+
+
+# THE PROFILE REACHES THE JOB THROUGH ITS PAYLOAD (STEP-TERMS-PLAN F2, F3;
+# API.md section 7): read here, at prepare, from the capture's
+# `CaptureSteps`, which folds at the start of a run and is written once,
+# so every worker prepares the same values.  The cell sizes are those the
+# file gives the frame's own survey region (`page_steps.region_cell_px`),
+# the lines and joints those of that region near the window's own crop
+# (`window_box`), which the window's fit reads where they cross it
+# (`page_steps.steps_in_window`).  A capture without a profile, or one
+# that gives the region no cell size and the window no line and no
+# joint, gets None, and the job is today's.
+def steps_payload(store: object, frame: place.RegionFrame,
+                  window: data.Window) -> place_pass.StepsPayload | None:
+    profile = store.capture_steps(frame.capture_id)
+    if profile is None:
+        return None
+    cell_px = page_steps.region_cell_px(profile, int(frame.region_index))
+    lines = page_steps.lines_near(profile, int(frame.region_index),
+                                  window_box(frame, window.extent_cells))
+    if cell_px == (None, None) and lines.empty:
+        return None
+    return place_pass.StepsPayload(int(profile.k), cell_px, lines)
+
+
 def ring_pass_job(store: object, state: WindowState, stage: str | None,
                   wide: bool, cold_flavour: str | None,
                   cold_pages: tuple[int, ...],
@@ -221,6 +259,7 @@ def ring_pass_job(store: object, state: WindowState, stage: str | None,
     page_domain = store.page_domain
     tried_count = len(state.tried)
     ordinal = window.ordinal
+    steps = steps_payload(store, frame, window)
 
     def job() -> data.JobResult:
         started = time.thread_time()
@@ -231,7 +270,7 @@ def ring_pass_job(store: object, state: WindowState, stage: str | None,
             wide=wide, cold_flavour=cold_flavour, cold_pages=cold_pages,
             seeds=seeds, tried_count=tried_count,
             lattice_seed=lattice_rows, patch_ordinal=ordinal,
-            cold_h_pages=cold_h_pages))
+            cold_h_pages=cold_h_pages, steps=steps))
         facts: list[object] = []
         if result.placement is not None:
             facts.append(result.placement)

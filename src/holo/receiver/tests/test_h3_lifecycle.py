@@ -21,7 +21,6 @@ import numpy as np
 import pytest
 
 from holo.receiver import data, engine, schedule, sched_trace, store
-from holo.receiver import store_folds
 from holo.receiver import descriptor as descriptor_module
 from holo.receiver import plugins as plugins_package
 from holo.receiver.format.identity import resolve_format_ref
@@ -164,11 +163,16 @@ def test_no_fold_reads_an_engine_bookmark_by_plugin_name():
     (`place_sched.dormant`), which may name itself.
     """
     checks = _h3_support.Checks("folds read no bookmark")
-    folds = _tree(store_folds)
-    checks.equal("bookmark reads in store_folds.py", sorted(
-        (node.lineno, node.attr) for node in ast.walk(folds)
-        if isinstance(node, ast.Attribute)
-        and node.attr in ("_bookmarks", "worker_version")), [])
+    # every module `_Folds` is composed of, the mixins split out at the
+    # 1000-line seam included (`schedule._fold_modules`, 2026-11-22)
+    fold_trees = tuple((Path(module.__file__).name, _tree(module))
+                       for module in schedule._fold_modules())
+    assert "store_folds.py" in dict(fold_trees)
+    for name, folds in fold_trees:
+        checks.equal(f"bookmark reads in {name}", sorted(
+            (node.lineno, node.attr) for node in ast.walk(folds)
+            if isinstance(node, ast.Attribute)
+            and node.attr in ("_bookmarks", "worker_version")), [])
     store_tree = _tree(store)
     owner = _enclosing_functions(store_tree)
     checks.equal("store.py functions reading `_bookmarks`", sorted(
@@ -179,7 +183,7 @@ def test_no_fold_reads_an_engine_bookmark_by_plugin_name():
         node.lineno for node in ast.walk(store_tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
         and node.func.attr == "worker_version"), [])
-    for module, tree in (("store_folds.py", folds), ("store.py", store_tree)):
+    for module, tree in fold_trees + (("store.py", store_tree),):
         checks.equal(f"plugin names spelled in {module}", sorted(
             _string_constants(tree) & _plugin_spellings()), [])
     checks.assert_clean()

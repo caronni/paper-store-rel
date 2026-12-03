@@ -42,23 +42,28 @@ all.  And R9's counterexample stands beside the shrinkage test, because
 agreeing evidence shrinks the uncertainty and conflicting evidence is
 allowed to raise it.
 
-The y stimulus this module gates is `_h3_sims_field.make_color_shifted_y`,
-added at W8 for R-E: the M281's dominant registration term is in y and
-nothing in this tree had ever exercised it.  It is built and frozen
-here and decoded nowhere — its decode is the yield module's y twin, for
-the lead's landing.
+RETIRED 2026-11-24 (the whole-lane review, R4 F1): the y-displacement
+stimulus this module gated (`make_color_shifted_y`, added at W8 for R-E,
+because the M281's dominant registration term is in y) and its frozen
+sha.  It was built and frozen here and decoded nowhere — the y decode
+it was built for was never written and the yield module that was to
+carry it left on 2026-09-20 — so its one test re-checked a render no
+reader consumed, at 5.2 s of the slow lane, and the payload and ground
+truth shas beside it are the x twin's, gated wherever that page is
+built.  The y term stays an open question of the record, not of a test.
 """
 
 from __future__ import annotations
+
+import functools
 
 import numpy as np
 import pytest
 
 from holo.receiver.lib import evidence, plane_field
 from holo.receiver.lib.geometry import TILE_CELLS
-from holo.receiver.tests import _h3_sims, _h3_sims_field, _h3_support
-from holo.receiver.tests.test_h3_field_evidence import rows
-from holo.receiver.tests.test_h3_field_lifecycle import DOTS_PER_MM, prior
+from holo.receiver.plugins.fields import DOTS_PER_MM
+from holo.receiver.tests._h3_field_support import prior, rows
 
 #: wide enough that 100 mm is about two periods at c2 and three at c3,
 #: and that a tile can sit twice the prior's fade length from evidence
@@ -147,17 +152,65 @@ def _fitted(solution: object, axis: int) -> np.ndarray:
     return np.asarray(solution.delta_dots_xy)[PLANE, ..., axis]
 
 
+# One solve per stimulus, shared by the tests that ask it different
+# questions (the suite's memo idiom, `_RENDERS` in test_h3_plane_fields):
+# every stimulus below is a pure function of its arguments and a fresh
+# `STIMULUS_SEED` generator, and the shared arrays are made read-only so
+# no reader can change what the next one is asked about.
+
+def _read_only(*values: object) -> None:
+    for value in values:
+        for name in ("delta_dots_xy", "uncertainty_dots"):
+            array = getattr(value, name, None)
+            if isinstance(array, np.ndarray):
+                array.setflags(write=False)
+
+
+@functools.cache
+def _full_page_solution(cell_dots: int, axis: int) -> object:
+    """The quiet sinusoid on full support, displaced along `axis`."""
+    rng = np.random.default_rng(STIMULUS_SEED)
+    solution = _solve(_measure(_truth(cell_dots, axis),
+                               np.ones(TILES_YX, bool), rng=rng), cell_dots)
+    _read_only(solution)
+    return solution
+
+
+@functools.cache
+def _band_edge_solution(cell_dots: int,
+                        edge: int) -> tuple[evidence.Rows, object]:
+    """The quiet x sinusoid measured on columns [0, edge), solved under
+    the design's prior: the table and its solution."""
+    rng = np.random.default_rng(STIMULUS_SEED)
+    table = _measure(_truth(cell_dots, 0), _band(range(0, edge)), rng=rng)
+    solution = _solve(table, cell_dots, at=prior(cell_dots))
+    _read_only(table, solution)
+    return table, solution
+
+
+@functools.cache
+def _two_capture_solutions(cell_dots: int) -> tuple[object, object]:
+    """The quiet x sinusoid on columns [0, 20), one capture and then a
+    second agreeing capture beside it: the two solutions."""
+    rng = np.random.default_rng(STIMULUS_SEED)
+    truth = _truth(cell_dots, 0)
+    supported = _band(range(0, 20))
+    one = _measure(truth, supported, rng=rng)
+    two = evidence.Rows.concat(
+        one, _measure(truth, supported, rng=rng, capture=1, window=1))
+    first, second = _solve(one, cell_dots), _solve(two, cell_dots)
+    _read_only(first, second)
+    return first, second
+
+
 def _gain(cell_dots: int) -> float:
     """How much of the 100 mm wave survives the solve, on full support.
 
     The regression of the fit on the truth, which is what "keeps 0.95 of
     a sinusoid" means: one number per pitch, over the whole page.
     """
-    rng = np.random.default_rng(STIMULUS_SEED)
     truth = _truth(cell_dots, 0)[..., 0]
-    fitted = _fitted(
-        _solve(_measure(_truth(cell_dots, 0), np.ones(TILES_YX, bool),
-                        rng=rng), cell_dots), 0)
+    fitted = _fitted(_full_page_solution(cell_dots, 0), 0)
     return float((fitted * truth).sum() / (truth * truth).sum())
 
 
@@ -174,10 +227,8 @@ def test_an_injected_sinusoid_comes_back_on_either_axis(axis, cell_dots):
     has, and a solve that quietly carried y as a copy of x — or as a
     zero — would have passed everything this tree had.
     """
-    rng = np.random.default_rng(STIMULUS_SEED)
     truth = _truth(cell_dots, axis)
-    solution = _solve(_measure(truth, np.ones(TILES_YX, bool), rng=rng),
-                      cell_dots)
+    solution = _full_page_solution(cell_dots, axis)
     error = _fitted(solution, axis) - truth[..., axis]
     assert np.sqrt(np.mean(error ** 2)) < TOLERANCE_DOTS
     other = _fitted(solution, 1 - axis)
@@ -281,13 +332,11 @@ def test_beyond_the_priors_length_the_field_is_never_worse_than_the_pose():
     which the retired smoother fails by 5.6x and 7x.
     """
     cell_dots = 2
-    rng = np.random.default_rng(STIMULUS_SEED)
     at = prior(cell_dots)
     reach = at.fade_mm / _tile_mm(cell_dots)
     edge = 10
     beyond = _band(range(int(np.ceil(edge + reach)), TILES_YX[1]))
-    table = _measure(_truth(cell_dots, 0), _band(range(0, edge)), rng=rng)
-    solution = _solve(table, cell_dots, at=at)
+    table, solution = _band_edge_solution(cell_dots, edge)
     measured = np.abs(np.asarray(table.delta_dots_xy)[
         np.asarray(table.plane) == PLANE][:, 0]).max()
     assert measured > 4.0 * TOLERANCE_DOTS, (
@@ -301,8 +350,6 @@ def test_past_twice_the_priors_length_the_field_is_the_pose():
     under the noise scale, which is why the bar can be the noise scale.
     """
     cell_dots = 2
-    rng = np.random.default_rng(STIMULUS_SEED)
-    truth = _truth(cell_dots, 0)
     at = prior(cell_dots)
     reach = at.fade_mm / _tile_mm(cell_dots)
     edge = 10
@@ -310,62 +357,64 @@ def test_past_twice_the_priors_length_the_field_is_the_pose():
     assert far.any(), "the page is too narrow to ask this question"
     assert AMPLITUDE_DOTS / 4.0 < TOLERANCE_DOTS, (
         "the stimulus outgrew the arithmetic this bar rests on")
-    solution = _solve(_measure(truth, _band(range(0, edge)), rng=rng),
-                      cell_dots, at=at)
+    _table, solution = _band_edge_solution(cell_dots, edge)
     assert np.max(np.abs(_fitted(solution, 0)[far])) < TOLERANCE_DOTS
 
 
-#: The page this format prints, in tiles (`holo.format.fossils`: every
-#: fossil above r0550 is 3392 x 2368 cells), and the design's plateau
-#: amplitude — e033's 0.83-dot Y peak, held constant over 20 columns.
-PRINTED_TILES_YX = (53, 37)
+#: The width this format prints, in tiles (`holo.format.fossils`: every
+#: fossil above r0550 is 3392 x 2368 cells, 53 x 37 tiles), and the
+#: design's plateau amplitude — e033's 0.83-dot Y peak, held constant
+#: over 20 columns.  One row is the page: every row of the 53 x 37 page
+#: reads the same to four decimals at every height from 1 to 53
+#: (measured 2026-11-24), and one row solves in milliseconds.
+PRINTED_TILES_X = 37
 PLATEAU_COLUMNS = 20
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "R3 (the 2026-09-09 external re-review), measured 2026-09-12 at the "
-    "printed geometry: the shipped free-end operator reads 0.5134 dots one "
-    "fade length past a 0.83-dot plateau against the half-value bound "
-    "0.415, and 0.3628 at two against 0.2075 and the 0.25-dot pose bar; an "
-    "absorbing edge at every free end of both axes reads 0.4031 / 0.2021 "
-    "at no cost in size, and stays unadopted until a sheet-I decode A/B "
-    "prices what it removes at the page edge (design section 2.4)."))
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "R3 (the 2026-09-09 external re-review): the shipped free-end operator "
+    "reads 0.4978 dots one fade length past a 0.83-dot plateau on the "
+    "printed width of 37 tiles (measured 2026-11-24) against the "
+    "half-value bound 0.415; an absorbing edge at every free end of both "
+    "axes (measured 2026-09-12, no cost in size) stays unadopted until a "
+    "sheet-I decode A/B prices what it removes at the page edge (design "
+    "section 2.4)."))
 def test_a_plateau_at_the_printed_geometry_fades_to_half_by_one_length():
-    """The fade promise on the page that prints, with a CONSTANT truth.
+    """The fade promise at the width that prints, with a CONSTANT truth.
 
     The two fade tests above use a zero-crossing sinusoid, and R3's
     counterexample is a plateau: the reflection off the grid's free
-    ends lifts the tail, so on a 53 x 37 page the field one fade length
-    past twenty measured columns keeps 62 % of the plateau where the
-    design promises at most half, and past two keeps 44 % where it
-    promises a quarter.  Worst row is the middle one (measured), so the
-    maximum over the page is the number.  Noiseless, c2, x only.
+    ends lifts the tail, so on the printed 37 columns the field one fade
+    length past twenty measured columns keeps 60 % of the plateau
+    (0.4978 of 0.83, measured 2026-11-24) where the design promises at
+    most half.  Two fade lengths (38.5 columns) do not fit in 37, so the
+    quarter clause is not asked at this width.  The guard is a
+    `pytest.fail`, not an assert, so that a page too narrow for the
+    question reddens the lane instead of meeting the expected failure.
+    Noiseless, c2, x only.
     """
     cell_dots = 2
     at = prior(cell_dots)
     reach = at.fade_mm / _tile_mm(cell_dots)
-    height, width = PRINTED_TILES_YX
-    truth = np.zeros(PRINTED_TILES_YX + (2,), np.float64)
+    tiles_yx = (1, PRINTED_TILES_X)
+    truth = np.zeros(tiles_yx + (2,), np.float64)
     truth[..., 0] = AMPLITUDE_DOTS
-    mask = np.zeros(PRINTED_TILES_YX, bool)
+    mask = np.zeros(tiles_yx, bool)
     mask[:, :PLATEAU_COLUMNS] = True
     ty, tx = np.nonzero(mask)
-    codes = ty * width + tx
+    codes = ty * PRINTED_TILES_X + tx
     word = [rows(np.zeros((codes.size, 2)), plane=plane, tile_code=codes,
                  capture=0, window=0) for plane in (0, 1)]
     table = evidence.Rows.concat(
         rows(truth[ty, tx], plane=PLANE, tile_code=codes, capture=0,
              window=0), *word)
-    solution = plane_field.solve(table, PRINTED_TILES_YX,
-                                 cell_dots=cell_dots, prior=at)
+    solution = plane_field.solve(table, tiles_yx, cell_dots=cell_dots,
+                                 prior=at)
     fitted = np.asarray(solution.delta_dots_xy)[PLANE, ..., 0]
-    columns = np.arange(width)
-    one = columns >= int(np.ceil(PLATEAU_COLUMNS + reach))
-    two = columns >= int(np.ceil(PLATEAU_COLUMNS + 2 * reach))
-    assert two.any(), "the printed page is too narrow to ask this question"
+    one = np.arange(PRINTED_TILES_X) >= int(np.ceil(PLATEAU_COLUMNS + reach))
+    if not one.any():
+        pytest.fail("the printed width is too narrow to ask this question")
     assert np.max(np.abs(fitted[:, one])) <= 0.5 * AMPLITUDE_DOTS
-    assert np.max(np.abs(fitted[:, two])) <= 0.25 * AMPLITUDE_DOTS
-    assert np.max(np.abs(fitted[:, two])) < TOLERANCE_DOTS
 
 
 def test_the_uncertainty_orders_the_measured_the_bridged_and_the_faded():
@@ -447,15 +496,10 @@ def test_agreeing_evidence_shrinks_the_uncertainty_it_covers():
     shrinkage is a property of a posterior at FIXED weights, and a
     capture that agrees leaves the robust multipliers where they were.
     """
-    cell_dots = 2
-    rng = np.random.default_rng(STIMULUS_SEED)
-    truth = _truth(cell_dots, 0)
     supported = _band(range(0, 20))
-    one = _measure(truth, supported, rng=rng)
-    two = evidence.Rows.concat(
-        one, _measure(truth, supported, rng=rng, capture=1, window=1))
-    thin = np.asarray(_solve(one, cell_dots).uncertainty_dots)[PLANE]
-    thick = np.asarray(_solve(two, cell_dots).uncertainty_dots)[PLANE]
+    first, second = _two_capture_solutions(2)
+    thin = np.asarray(first.uncertainty_dots)[PLANE]
+    thick = np.asarray(second.uncertainty_dots)[PLANE]
     assert np.all(thick[supported] < thin[supported])
 
 
@@ -492,15 +536,8 @@ def test_a_second_capture_moves_a_supported_tile_inside_its_uncertainty():
     """Bar B2's statement in the uncertainty's own terms: a capture that
     agrees with the page may not move it by more than the page says it
     does not know."""
-    cell_dots = 2
-    rng = np.random.default_rng(STIMULUS_SEED)
-    truth = _truth(cell_dots, 0)
     supported = _band(range(0, 20))
-    one = _measure(truth, supported, rng=rng)
-    first = _solve(one, cell_dots)
-    second = _solve(evidence.Rows.concat(
-        one, _measure(truth, supported, rng=rng, capture=1, window=1)),
-        cell_dots)
+    first, second = _two_capture_solutions(2)
     moved = np.abs(_fitted(second, 0) - _fitted(first, 0))
     assert np.all(moved[supported]
                   <= np.asarray(first.uncertainty_dots)[PLANE][supported])
@@ -626,32 +663,39 @@ def test_a_clean_page_reaches_its_answer_in_one_pass(cell_dots):
     the stimulus those bars are measured on, and the pass count belongs
     to the residual scale rather than to a page being "clean".
     """
-    rng = np.random.default_rng(STIMULUS_SEED)
-    solution = _solve(_measure(_truth(cell_dots, 0), np.ones(TILES_YX, bool),
-                               rng=rng), cell_dots)
+    solution = _full_page_solution(cell_dots, 0)
     assert solution.passes == 1 and solution.converged
     assert solution.max_gradient < 1e-4
 
 
-@pytest.mark.parametrize("cell_dots", [2, 3])
-def test_a_contaminated_page_leaves_the_knee_and_still_reads_the_wave(
-        cell_dots):
+def test_a_contaminated_page_leaves_the_knee_and_still_reads_the_wave():
     """The first stimulus in this suite that exercises the robust half of
     the objective at all.
 
     Every other test here measures at `MEASUREMENT_NOISE_DOTS` with no
     wrong rows, so no residual ever left the knee and the loss was a
     weighted least squares wearing Huber's name.  Here one row in twenty
-    of every plane is a whole cell out — ten knees at c2 — and the
+    of every plane is a whole cell out — three dots at c3 — and the
     question is the one the loss exists to answer: the wave still comes
     back inside the measurement's own resolution.  Measured 2026-09-12:
     rms error 0.079 dots at c2 in 13 passes and 0.117 at c3 in 21, with
-    the 100 mm wave still passed at 0.957 and 0.962.  Those passes are
-    NOT the contamination's, and `passes > 1` below should not be read as
-    if they were: this stimulus measures at `FIELD_NOISE_DOTS`, where the
-    noise alone stands a few percent of the residuals outside the knee,
-    and with the wrong rows switched off it still takes 13 and 17.
+    the 100 mm wave still passed at 0.957 and 0.962.
+
+    The two clauses below are the two witnesses, measured 2026-11-24
+    with the Huber weights replaced by ones (`knee = inf` at both of
+    `plane_field`'s knee lines).  `passes > 1` is the witness that the
+    reweighting RAN: unit weights converge in one pass.  The pass count
+    is not the contamination's — with the wrong rows switched off the
+    noise alone, at `FIELD_NOISE_DOTS`, still takes 13 and 17 — so it is
+    never a number to pin, only a clause to keep.  The rms bar is the
+    witness that the reweighting HELPED: unit weights read 0.311 dots
+    here against the robust 0.117, under a 0.25 bar.  At c2 they read
+    0.142, under the bar, so the c2 id of this test held the robust loss
+    through the pass count alone and left the suite that day; the robust
+    objective's own optimum is held against independent arithmetic by
+    `test_a_contaminated_mixture_is_fitted_to_the_objectives_optimum`.
     """
+    cell_dots = 3
     rng = np.random.default_rng(STIMULUS_SEED)
     table = _contaminated(cell_dots, rng=rng)
     knee = plane_field.HUBER_KNEE * plane_field.FIELD_NOISE_DOTS
@@ -687,32 +731,3 @@ def test_a_fit_that_will_not_settle_is_published_capped_and_not_refused(
     # published, and a usable field: the capped iterate, not a refusal
     assert np.all(np.isfinite(solution.delta_dots_xy))
     assert np.all(solution.uncertainty_dots <= prior(3).sigma_dots)
-
-
-# --------------------------------------------------------------------
-# the y stimulus (R-E), built here and decoded nowhere
-# --------------------------------------------------------------------
-
-def test_the_y_shifter_moves_a_plane_along_y_and_leaves_its_siblings():
-    """`shift_plane_y` is `shift_plane_x` turned a quarter, so what has
-    to be checked is the TURN: one dot, one plane, moved down."""
-    coverage = np.zeros((3, 8, 8), np.uint8)
-    coverage[:, 4, 4] = 1
-    moved = _h3_sims_field.shift_plane_y(
-        coverage, 2, np.full(coverage.shape[2], 2, np.int64))
-    assert moved[2, 6, 4] == 1 and moved[2, 4, 4] == 0
-    assert np.array_equal(moved[:2], coverage[:2])
-
-
-def test_the_y_stimulus_renders_to_its_frozen_sha(tmp_path):
-    """The same emit as the x page — same payload, same ground truth,
-    same source fraction — with one plane displaced along the other
-    axis.  A mismatch here is a stimulus fork, and the payload and GT
-    shas beside it are what says the emit did not move."""
-    _h3_support.skip_unless_slow_lane("the y-displacement stimulus build")
-    outdir = _h3_sims_field.make_color_shifted_y(tmp_path / "y")
-    for name, expected in _h3_sims_field.EXPECTED_COLOR_SHIFTED_Y.items():
-        _h3_support.assert_golden(name, _h3_sims.sha256_file(outdir / name),
-                                  expected)
-    assert (_h3_sims_field.COLOR_SHIFTED_Y_TIFF_SHA256
-            != _h3_sims_field.COLOR_SHIFTED_TIFF_SHA256)

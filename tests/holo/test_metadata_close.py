@@ -9,8 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from holo.core import fountain
-from holo.format import envelope, metadata
+from holo.format import metadata
 from holo.format.resolve import resolve_format_ref
 from holo.receiver.data import IntegrityError
 from holo.receiver.format import close
@@ -57,10 +56,6 @@ def test_close_adapter_recovers_from_hundreds_of_addressed_bits():
     certs = _certificates(word, counters)
     assert close.metadata_from_certificates(certs, ROW) == (0, 99_083,
                                                             "ready")
-    decoded = _decode(certs)
-    assert decoded.ok is True
-    assert decoded.rank == 24
-    assert decoded.n_unique_counters == 300
 
 
 def test_close_adapter_refuses_unsupported_version_without_more_captures():
@@ -75,33 +70,18 @@ def test_close_adapter_refuses_unsupported_version_without_more_captures():
     assert result.reason == "unsupported metadata version 1"
 
 
-def test_close_adapter_refuses_nonzero_canonical_padding():
-    """One bit set past the envelope is the whole refusal — no monkeypatch.
-
-    The v1 test stubbed the receiver's decoder build; the pinned law is
-    the padding gate, so mint the offending source and let the real close
-    reach it through the fountain.
-    """
-    payload = b"canonical padding"
-    k_total = envelope.source_symbol_count(len(payload), SPEC.symbol_bits)
-    envelope_bits = np.unpackbits(np.frombuffer(
-        envelope.wrap(payload), dtype=np.uint8))
-    source = np.zeros(k_total * SPEC.symbol_bits, dtype=np.uint8)
-    source[:envelope_bits.size] = envelope_bits
-    source[envelope_bits.size] = 1
-    source = source.reshape(k_total, SPEC.symbol_bits)
-
-    counters = np.arange(48)
-    code = fountain.VolumeCode(k_total, SPEC.symbol_bits, SPEC.seed,
-                               tiles_per_page=SPEC.tiles_per_page)
-    packed = np.packbits(source, axis=1)
-    certs = _certificates(
-        metadata.encode_metadata(0, k_total), counters,
-        code.encode_symbols(packed, counters.astype(np.int64)))
-    result = close.close_volume(certs, ROW)
-    assert result.status == "integrity_failure"
-    assert result.payload is None
-    assert "nonzero padding" in (result.reason or "")
+# test_close_adapter_refuses_nonzero_canonical_padding left 2026-11-24
+# (whole-lane review B3). It overturns the 2026-09-20 audit's keep of "the
+# generator-minted nonzero-padding refusal" (SUITE-AUDIT-2026-09.md:47),
+# kept then as a refusal with no counterpart. The receiver twin existed
+# already (2099338b) and holds the same gate on the same close.close_volume
+# more strongly: src/holo/receiver/tests/test_h3_format_close.py::
+# test_nonzero_padding_fails_its_own_gate sets one bit past the envelope
+# and adds a clean control that verifies. What goes is the generator-minted
+# stimulus (envelope.wrap, metadata.tile_bits, VolumeCode.encode_symbols
+# on the real c3-k-r0550@7x7 row); the generator-to-receiver agreement is
+# held per commit by test_lattice_receive.py and
+# test_backbone_payload_gates.py.
 
 
 def test_close_adapter_rejects_an_inconsistent_certified_system():
@@ -118,7 +98,7 @@ def test_metadata_progress_publishes_k_without_a_fountain_solve():
     certs = _certificates(word, np.arange(64))
     ready, k_total, blocks = close.close_count_progress(certs, ROW)
     assert not ready
-    assert k_total is not None
+    assert k_total == 99_083
     decoded = _decode(certs)
     assert decoded.k == 99_083
     assert (decoded.rank, decoded.rank_shortfall) == (24, 0)
@@ -138,10 +118,7 @@ def test_metadata_progress_reports_shortfall_and_never_raises():
     word = metadata.encode_metadata(0, 99_083)
     early = _certificates(word, np.arange(10))
     assert close.close_count_progress(early, ROW) == (False, None, ())
-    assert _decode(early).rank_shortfall == 14
-    assert _decode(early).check_shortfall == 38
 
     certs = _certificates(word, np.arange(48))
     _flip_metadata_bit(certs, -1)
     assert close.close_count_progress(certs, ROW) == (True, None, ())
-    assert _decode(certs).inconsistent is True

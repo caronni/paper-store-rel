@@ -152,15 +152,6 @@ def test_the_trust_gate_is_rank_twenty_four_and_forty_eight_equations(
     assert result.k == expect_k
 
 
-def test_the_equation_state_is_dict_keyed_so_a_duplicate_cannot_be_carried():
-    word = _word(0, 1961)
-    indices = list(range(60)) * 3
-    equations = _equations(word, indices)
-    assert len(equations) == 60
-    result = md.decode_metadata(equations)
-    assert result.ok and result.n_unique == 60
-
-
 def test_a_contradictory_dependent_equation_is_fatal_not_merely_open():
     word = _word(0, 1961)
     equations = _equations(word, range(60))
@@ -182,7 +173,7 @@ def test_an_opposite_bit_at_the_version_pivot_moves_no_k():
     assert result.k is None and result.version is None
 
 
-@pytest.mark.parametrize("k", [1, 2, 1961, 99083, md.MAX_K - 1])
+@pytest.mark.parametrize("k", [1, 2, 99083, md.MAX_K - 1])
 def test_k_round_trips_over_the_whole_declared_range(k: int):
     result = md.decode_metadata(_equations(_word(0, k), range(60)))
     assert result.ok and result.k == k

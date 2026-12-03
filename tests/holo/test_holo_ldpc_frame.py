@@ -20,12 +20,11 @@ CMY7_BANK = frame.FecBankProfile(
     ),
 )
 
+# M's bank is C's profile, FecChildProfile("r0550", 120); the profile id
+# reaches only validation messages, so C stands for both.
 CMY8_BANKS = {
     "C": frame.FecBankProfile(
         "cmy8-p120-C-v0", (frame.FecChildProfile("r0550", 120),)
-    ),
-    "M": frame.FecBankProfile(
-        "cmy8-p120-M-v0", (frame.FecChildProfile("r0550", 120),)
     ),
     "Y": frame.FecBankProfile(
         "cmy8-p120-Y-v0", (frame.FecChildProfile("r0547", 120),)
@@ -85,7 +84,6 @@ def test_cmy7_bank_arithmetic_is_exact():
     assert CMY7_BANK.active_information_bits == 6006
     assert CMY7_BANK.transmitted_bits == 10934
     assert CMY7_BANK.user_bits == 5974
-    assert CMY7_BANK.user_bits - 1 == 5973
 
 
 def test_cmy7_frame_boundaries_and_frozen_transmitted_digest():
@@ -172,7 +170,7 @@ def test_child_syndrome_failure_never_invokes_shared_crc(
     assert calls == 0
 
 
-@pytest.mark.parametrize("stream", ("C", "M", "Y"))
+@pytest.mark.parametrize("stream", ("C", "Y"))
 def test_cmy8_independent_single_child_bank_arithmetic_and_roundtrip(stream):
     bank = CMY8_BANKS[stream]
     child, = bank.children
@@ -185,7 +183,6 @@ def test_cmy8_independent_single_child_bank_arithmetic_and_roundtrip(stream):
     assert bank.transmitted_bits == 3976
     assert bank.active_information_bits == 2120
     assert bank.user_bits == 2088
-    assert bank.user_bits - 1 == 2087
 
     rng = np.random.default_rng(0xC800 + ord(stream))
     user = rng.integers(0, 2, bank.user_bits, dtype=np.uint8)

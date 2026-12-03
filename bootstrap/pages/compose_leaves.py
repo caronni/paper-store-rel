@@ -6,6 +6,11 @@
              'nn <text, leading spaces shown as U+00B7, padded to 72>  <code>'
              -- the line number in the left margin, the 4-glyph check code
              in the RIGHT margin after column 72 of the text; neither typed.
+             leaf3(..., fit=True) (stage 1's sheet 1, since 2026-11-06): the
+             text padded to the longest line plus one column, the block set
+             right by the slack so the code ends in column LINE as before;
+             whole=True adds the whole-file code under the listing, half
+             a line lower and without a number.
   leaf4.txt  '%data-page' marker (consumed by render_pdf.py: per-character
              data-page layout) + header (the rules of the data, and how to
              feed r.py the photos of the R2 pages) + every line of
@@ -40,7 +45,10 @@ PLATE = os.path.join(ROOT, 'plate')
 R2B = os.path.join(ROOT, 'build', 'r2')
 WIDTH = 72
 CHECK = 4
+LINE = 3 + WIDTH + 2 + CHECK      # 81: a listing line of the record, the width the type is sized to
 DOT = '·'
+ENTRY = re.compile(r'(\d+) (\S{4})')   # a self-dump line of codes.txt, 'N CODE'
+GAP = '%gap'                      # render_pdf.GAP_MARK: half a line pitch of air, not drawn
 
 
 def constants(a):
@@ -55,10 +63,25 @@ def constants(a):
     return N, C, R, s0, s1
 
 
-def leaf3(a, codes, dots='lead', head=None):
+def leaf3(a, codes, dots='lead', head=None, fit=False, whole=False):
     """dots='lead' (the print of record): leading spaces shown as DOT;
     dots='all' (ruling 30, stage 1): every space shown as DOT.  head: the
-    leaf's header lines (default: the print of record's, from constants(a))."""
+    leaf's header lines (default: the print of record's, from constants(a)).
+    fit (stage 1's sheet 1, the owner's ruling of 2026-11-06): the text padded
+    to the longest line plus one column of air instead of to WIDTH, without
+    the two fixed spaces, and every listing line set right by the columns
+    this frees, so the code still ends in column LINE: the type keeps the
+    size of LINE columns and the code column its place at the right margin,
+    the block moves right, the head stays at the left margin.  whole (the
+    owner's rulings of 2026-11-06, "printed right under the last line,
+    left-aligned", then without its number and spaced down a little so a
+    finder does not type it as a line of a.py): when codes holds one
+    self-dump entry more than a has lines, that entry's code, the whole
+    file's code seeded by its number, goes under the last line after a GAP
+    marker line (half a pitch of air in render_pdf), alone in the text
+    column, the number column empty; without the entry the leaf is the
+    listing alone.
+    Default (both off): the print of record's leaf, unchanged."""
     al = a.strip('\n').split('\n')
     if head is None:
         N, C, R, s0, s1 = constants(a)
@@ -77,16 +100,24 @@ def leaf3(a, codes, dots='lead', head=None):
             f"'{R}' belong to this print only; {s0} and {s1} to the program.",
             '',
         ]
+    pad, gap = (max(map(len, al)) + 1, '') if fit else (WIDTH, '  ')
+    lead = ' ' * (LINE - (3 + pad + len(gap) + CHECK))       # '' for the record
     body = []
     for i, (t, c) in enumerate(zip(al, codes), 1):
         n, code = c.split()
-        assert int(n) == i and len(code) == CHECK and len(t) <= WIDTH
+        assert int(n) == i and len(code) == CHECK and len(t) <= (LINE - 3 - 1 - CHECK if fit else WIDTH)
         if dots == 'all':
             shown = t.replace(' ', DOT)
         else:
-            lead = len(t) - len(t.lstrip(' '))
-            shown = DOT * lead + t[lead:]
-        body.append(f'{i:2d} {shown:<{WIDTH}}  {code}')
+            k = len(t) - len(t.lstrip(' '))
+            shown = DOT * k + t[k:]
+        body.append(f'{lead}{i:2d} {shown:<{pad}}{gap}{code}')
+    if whole:
+        ent = [m.groups() for m in map(ENTRY.fullmatch, codes) if m]
+        assert [int(n) for n, _ in ent] == list(range(1, len(ent) + 1)) and len(ent) in (len(al), len(al) + 1), \
+            ('codes.txt: the self-dump entries are not the listing\'s lines, or one more', len(ent), len(al))
+        if len(ent) == len(al) + 1:
+            body += [GAP, f'{lead}   {ent[-1][1]}']
     return '\n'.join(head + body) + '\n'
 
 

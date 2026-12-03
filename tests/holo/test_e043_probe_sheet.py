@@ -3,10 +3,9 @@ frozen schema the readout reads, the job is lean, and (gs) the render is the pla
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import io
+import os
 import shutil
-import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -15,18 +14,14 @@ import pytest
 
 from holo.gen.ps import _a85_lines
 
-PROBE = Path(__file__).resolve().parents[2] / "experiments" / "043-m281-cmy-probe" / "probe_sheet.py"
+from _e043_sheets import EXPERIMENT_043, assert_lean_job, load_experiment_script
+
+PROBE = EXPERIMENT_043 / "probe_sheet.py"
 SHEET1_PRINTED_SHA = "d97a683fb63a0db99dbd227c0ebfbb89026f376baa5b4a5ac78de90a75677385"  # e043 §043.1b/p
 
 
 def _load() -> ModuleType:
-    name = "e043_probe_sheet"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, PROBE)
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    return load_experiment_script(PROBE, "e043_probe_sheet")
 
 
 @pytest.fixture(scope="module")
@@ -97,11 +92,8 @@ def test_manifest_schema_counts_and_gt(built) -> None:
 def test_job_is_lean(built) -> None:
     _, job, *_ = built
     text = job.decode("ascii")
-    assert text.startswith("%!PS-Adobe-3.0\n%%Title: e043 M281 cmy probe J=")
-    assert "@PJL" not in text and "\x1b" not in text
-    assert text.count("showpage") == 1 and text.rstrip().endswith("%%EOF")
-    for word in ("RunLengthDecode", "FlateDecode", "sethalftone", "setscreen"):
-        assert word not in text
+    assert_lean_job(text, title="e043 M281 cmy probe J=",
+                    absent=("@PJL", "RunLengthDecode", "FlateDecode", "sethalftone", "setscreen"))
     for op in ("HPImageNeutralAxis", "ColorSmartImageHalftone", "HPColorTrapping",
                "HPImageAdaptiveHalftoning"):
         assert text.count(f"/{op} where") == 4  # the I-ref band + its three registry bars
@@ -113,7 +105,8 @@ def test_legacy_lookup_regenerates_the_printed_sheet_1() -> None:
     assert p.lookup["C"] == (0, 208, 255) and len(job) == 8_120_885
 
 
-@pytest.mark.skipif(shutil.which("gs") is None, reason="ghostscript missing")
+@pytest.mark.skipif(os.environ.get("HOLO_RUN_GS_TESTS") != "1" or shutil.which("gs") is None,
+                    reason="gs gate needs HOLO_RUN_GS_TESTS=1 and ghostscript (test diet 2026-11-24: whole-A4 render)")
 def test_gs_render_is_the_plan(built, tmp_path: Path) -> None:
     mod = _load()
     p, job, *_ = built

@@ -18,6 +18,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from holo.receiver.lib.aperture import APERTURE_CELLS
+
 Key = tuple[int, int, int, str]
 LaneId = tuple[str, int]
 
@@ -219,10 +221,10 @@ class Crops:
     raw_rgb: np.ndarray | None = None
     #: W8 addition (B3, A7): the aperture `filtered_rgb` was computed
     #: through.  The defaults are production's
-    #: (`color_region_anchor.APERTURE_CELLS` = 0.7, a uniform box) and
+    #: (`lib/aperture.APERTURE_CELLS` = 0.7, a uniform box) and
     #: `sample.open_crops` takes production's own code path for them, so
     #: a crop opened without asking is the crop every arm always read.
-    aperture_cells: float = 0.7
+    aperture_cells: float = APERTURE_CELLS
     aperture_kind: str = "box"
 
     @property

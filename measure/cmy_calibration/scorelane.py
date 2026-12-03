@@ -56,7 +56,8 @@ from holo.receiver.plugins import color_model, color_region, color_region_head, 
 from holo.receiver.plugins.intake import build_levels
 from holo.receiver.tests import _h3_fixture_geometry as fixture_geometry
 
-REPO_MAIN = Path("<repo>")
+_ROOT: Path = Path(__file__).resolve().parents[2]
+REPO_MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
 WORKTREE = Path(__file__).resolve().parents[2]
 ART = REPO_MAIN / "scratch2" / "e044" / "scorelane"
 SCAN = REPO_MAIN / "scratch2" / "e044" / "captures" / "E044-B-c3-cmy-r0850-hp-scan.tiff"

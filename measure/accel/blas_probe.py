@@ -12,7 +12,7 @@ Three layers of evidence, weakest to strongest:
    signature that it is doing so.  Below the ceiling would mean plain
    NEON kernels, whatever the build metadata claims.
 
-The NEON ceiling is arithmetic, not a measurement: an M1 Firestorm core
+The NEON ceiling is arithmetic, not a measurement: a performance core of machine 1
 issues 4 x 128-bit NEON FMAs per cycle = 16 FP64 FLOP/cycle (32 FP32),
 so at the published 3.228 GHz P-core clock one core tops out near
 51.6 GFLOP/s FP64 and 103.3 GFLOP/s FP32.  Treat it as the reference
@@ -35,7 +35,7 @@ import sys
 import time
 from pathlib import Path
 
-# Published Firestorm P-core figures; see the module docstring.
+# Published P-core figures; see the module docstring.
 P_CORE_GHZ = 3.228
 NEON_FP64_FLOP_PER_CYCLE = 16.0
 NEON_FP32_FLOP_PER_CYCLE = 32.0

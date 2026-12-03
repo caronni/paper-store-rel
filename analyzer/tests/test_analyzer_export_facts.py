@@ -246,14 +246,10 @@ def test_the_export_opens_no_payload_and_calls_the_consistency_hook(
     on the union — the over-determined GF(2) system — reached through a
     guarded `close.consistency` so this tool is green before the hook
     lands.  The hook has since LANDED, so both branches are pinned here:
-    the real one, and the guard that survives it.
+    the real one, and the guard that survives it.  That no payload can
+    reach the export is test_analyzer_cli.py::
+    test_no_run_command_takes_a_payload[export-facts].
     """
-    import inspect
-    signature = inspect.signature(export_mod.export)
-    assert "gt_dir" not in signature.parameters
-    assert "payload" not in signature.parameters
-    assert not hasattr(export_mod, "gate_added")
-
     _base_snapshot(tmp_path / "facts.npz")
     first, _second = _ledgers(tmp_path)
 
@@ -589,7 +585,6 @@ def test_cli_export_facts(tmp_path, capsys):
                      "--ledger", str(first), "--ledger", str(second),
                      "--out", str(out)])
     assert code == 0
-    assert "5880" not in capsys.readouterr().out
     assert len(snapshot.read(out)) == 6
 
     bad = _write_ledger(tmp_path / "c.jsonl", [

@@ -15,7 +15,8 @@ receiver's own certificate feedback re-fitting the region.
 
 They are ORACLE-SWEEP gated because one tier is a full region derivation
 over a 4x4-tile page and the standing slow lane has no room for four of
-them.
+them.  Three ids read no pixel and run in the fast lane: the two fixture
+value guards and the row's refusal on an empty residue (2026-11-24).
 
 WHAT REACHING A4b COST, recorded so nobody repeats the search.  Twenty
 channel configurations were measured before the shape below was settled:
@@ -44,7 +45,8 @@ So A4b is REACHED (it fits, adopts strata, conditions tens of thousands
 of arity-2 marginals and changes the emitted evidence) and converts no
 tile in any sim shape tried.  Its proof below is therefore the
 unit-level one the charter allows: the arm measurably sharpens the
-starved plane's evidence AT THE DECODER'S INPUT.  Converting that into a
+starved plane's evidence AT THE DECODER'S INPUT (so it did until dd907e6c;
+the 2026-11-24 entry below).  Converting that into a
 certificate is a threshold event, and v1's own paper record says it is a
 rare one — +1 tile on hp c3-cmy8 and +2 on xerox c2-cmy8 in full-lane
 replays over thousands of tiles.
@@ -104,6 +106,15 @@ estimator, which has its own bars on its own stimuli.
   y_scale 0.15, and +680 / +387 / +37 at 0.17 / 0.19 / 0.21 — the same
   sign across the band, not one lucky point.  The former strict xfail is
   a pin again.
+* 2026-11-24: THE MARGIN IS NEGATIVE, -53 cells at 0.15, since dd907e6c
+  (2026-11-22: the colour head's context matrix fitted on provisional
+  bins, read with exact bits).  Both tiers read the starved plane better
+  than in September, the control by +417 cells and the arm by +221, so
+  the control passed the arm; the arm's own fit is unchanged (2 strata,
+  (plane 2, pattern 3) adopted at -0.0208, frontier 32, residue 16).  The
+  law test is a strict expected failure again, until the owner rules on
+  the arm (OWNER'S CALL in the ledger).  Measured on exports of e79105dc
+  and dd907e6c with measure/uplift_existence.py.
 * THE TILE-CONVERSION NEGATIVE STILL STANDS: 0 of the 16 residue streams
   on both sides at 0.15, and the ``off`` and ``a4b`` columns equal at
   every scanned point above (2 and 2 at 0.21).  Unchanged verdict, now
@@ -138,6 +149,8 @@ fixture = pytest.importorskip("uplift_fixture")
 # the assertion on the fitted spread below, which reports both.
 A3_CHANNEL = fixture.Channel(gain_sd=0.15, absorption=0.12, noise_sd=0.045)
 #
+# PIN LEDGER (2026-11-24: the heading; the dated re-pins of this module's
+# measured pins are the notes below, 2026-08-31 to 2026-11-24)
 # RE-MEASURED 2026-09-03 for the b8471fc re-key: the arm's gain fell
 # 29 -> 8 and the ordinary frontier rose 15 -> 16.  Not a seam bug --
 # both paths driven over one page agree exactly, tier gain 8 and
@@ -149,8 +162,23 @@ A3_CHANNEL = fixture.Channel(gain_sd=0.15, absorption=0.12, noise_sd=0.045)
 # adopts, zero wrong below), so this is a re-pin; restoring the old
 # strength means re-tuning A3_CHANNEL against the new page — a separate
 # line and a user ruling.
-A3_ORDINARY_CERTIFIED = 16
-A3_ARM_GAIN = 8
+# RE-PINNED 2026-11-24, ordinary 16 -> 4 and arm gain 8 -> 20 (the seam
+# test's prepared-job count reads the same pin), for dd907e6c (2026-11-22),
+# which fits the colour head's context matrix on provisional bins and reads
+# it with exact bits.  Measured on exports: its parent e79105dc reads 16 and
+# 8, dd907e6c reads 4 and 20, and nothing after it moves either.  The first
+# pass (ARM_OFF, no certificate in hand) lost 12 certificates on this
+# channel and certifies only window 0's C streams (00C 01C 10C 11C); the
+# arm hands exactly those 12 back (02C 03C 12C 13C 20Y 21Y 22C 23C 30Y 31Y
+# 32C 33C) beside its unchanged 8 (00M 01M 10M 11M 20C 21C 30C 31C), so the
+# frontier and the arm's certificates together are the same 24 streams on
+# both trees and the +20 is no new strength.  The control still gains 0,
+# the fit adopts, zero wrong.  dd907e6c measured its no-certificate head
+# "unchanged within 0.0003" in cell error on page 7; on this channel the
+# no-certificate first pass lost 12 of 16 certificates, a count across
+# LDPC thresholds, and its cell error was not measured.
+A3_ORDINARY_CERTIFIED = 4
+A3_ARM_GAIN = 20
 
 # A4b's channel: two healthy planes certifying beside a starved third,
 # which is sheet H's measured shape and the arm's own case.
@@ -166,8 +194,9 @@ A3_ARM_GAIN = 8
 # exactly — 32 ordinary certificates, 16 residue streams — so the arm
 # faces the same question it faced before, at the strength that actually
 # poses it now.  (That structure held until the b8471fc re-key redrew the
-# page: 36 ordinary and 12 residue now, same channel, same band.  The
-# residue is thinner but not gone, so the arm still faces the question.)
+# page, 2026-09-03: 36 ordinary and 12 residue then, same channel, same
+# band.  The residue was thinner but not gone, so the arm still faced the
+# question; it is 32 and 16 again since 2026-09-07, below.)
 #
 # AND THE STARVED PLANE IS NOW PRINTED OUT OF REGISTER, 2026-09-12 (the
 # lead's ruling; PAGE-FIELD-DESIGN §7.1's A4b debt).  A4b is fitted
@@ -242,14 +271,29 @@ A4B_RESIDUE_STREAMS = 16
 # above.  The arm still converts NO tile: certificates 0 of the 16
 # residue streams on both sides, which is the measured negative the
 # module docstring records and which the cliff scan puts everywhere.
-A4B_ACCURACY_OFF = 0.76507568359375
-A4B_ACCURACY_CONDITIONED = 0.7672576904296875
-# the same margin in CELLS: +143 of 65,536 (50,140 -> 50,283, read off
-# the ablation run 2026-09-12; the two accuracies above are these three
-# numbers divided out, exactly)
+# The margin in CELLS: +143 of 65,536 (50,140 -> 50,283, read off the
+# ablation run 2026-09-12).  The two accuracies it divides out to,
+# 0.76507568359375 off and 0.7672576904296875 conditioned, were asserted
+# beside this triple until 2026-11-24 (the whole-lane read): they are the
+# same three numbers divided out, exactly, so the triple is the pin.
+#
+# RE-PINNED 2026-11-24, (50140, 50283, 65536) -> (50557, 50504, 65536), for
+# dd907e6c (2026-11-22), the colour head's context matrix fitted on
+# provisional bins and read with exact bits.  Measured on exports: its
+# parent e79105dc reads the old triple, dd907e6c the new one, and nothing
+# after it moves either.  Both tiers read more of the starved plane right
+# (off +417, conditioned +221); the arm's own fit did not move (the same 2
+# strata adopted, (plane 2, pattern 3) at -0.0208, the same arity and
+# certificate counts, frontier 32 and residue 16), so the control caught up
+# and passed the arm: the margin is -53 cells where it was +143.  OWNER'S
+# CALL: on this fixture A4b's conditioning now adds no correct cell, so
+# whether the arm earns its place is the owner's question;
+# `test_a4b_conditioning_sharpens_the_starved_plane` keeps the law as
+# written under a strict expected failure, so the day it holds again
+# asks for a look.
 A4B_CELLS_TOTAL = 65536
-A4B_CELLS_CORRECT_OFF = 50140
-A4B_CELLS_CORRECT_CONDITIONED = 50283
+A4B_CELLS_CORRECT_OFF = 50557
+A4B_CELLS_CORRECT_CONDITIONED = 50504
 
 
 def test_the_fixture_aims_at_cell_centres_not_corners():
@@ -273,11 +317,15 @@ def test_the_fixture_aims_at_cell_centres_not_corners():
     for window in fixture.region_windows(row, channel):
         wy, wx = divmod(int(window.patch_ordinal), channel.windows_side)
         # `render` lays window (wy, wx)'s first cell as a PPC-sized block
-        # starting here, so the cell's CENTRE is half a cell further on.
+        # starting at this pixel index, so the block's edge is half a
+        # pixel before it in the pixel-centre frame and the cell's CENTRE
+        # is half a cell further on (RE-DERIVED 2026-11-14 with the
+        # aperture's centre: the half pixel was missing, and an even
+        # aperture's filter, half a pixel early, hid it).
         block_y = fixture.MARGIN_PX + wy * span * fixture.PPC
         block_x = fixture.MARGIN_PX + wx * span * fixture.PPC
-        expected = (block_y + 0.5 * fixture.PPC,
-                    block_x + 0.5 * fixture.PPC)
+        expected = (block_y - 0.5 + 0.5 * fixture.PPC,
+                    block_x - 0.5 + 0.5 * fixture.PPC)
         first = window.scan_points_yx[0]
         assert (float(first[0]), float(first[1])) == expected, (
             "the fixture is aiming at a cell CORNER: at this geometry "
@@ -429,17 +477,16 @@ def test_a3_certifies_tiles_the_arm_off_control_cannot(emitted_page):
     assert wrong == 0, f"{wrong} certified component bits disagree"
 
 
-def test_a3_only_ever_adds_and_never_re_attempts_a_certified_address(
-        emitted_page):
-    _row, _geometry, _bits, frontier, residue, tiers = _tiers(
-        emitted_page, A3_CHANNEL, (color_arms.UPLIFT_ARM_A3,))
-    armed = tiers[color_arms.UPLIFT_ARM_A3][0]
-    assert set(armed).isdisjoint(set(frontier)), (
-        "THE SUPPRESSION PIN: monotone by construction means a certified "
-        "(address, stream) is never offered to a supplemental tier")
-    offered = {(0, ty, tx, name)
-               for ty, tx, pending in residue for name in pending}
-    assert set(armed) <= offered
+# RETIRED 2026-11-24 (the whole-lane read), as vacuous:
+# `test_a3_only_ever_adds_and_never_re_attempts_a_certified_address`.  Its
+# residue was the complement of the frontier, built by `_tiers` itself, and
+# the instrument's `attempt_residue` certifies only target addresses, so
+# "disjoint from the frontier" and "a subset of what was offered" held by
+# construction.  The suppression is production's `uplift.lane_targets`,
+# held in the fast lane by test_h3_plugins_uplift.py's
+# `test_a4b_fires_on_exactly_the_tiles_that_keep_a_certified_sibling` and
+# `test_a_fully_certified_tile_is_never_offered_to_either_arm`, and here
+# through `prepare_uplift` by the seam test's disjointness below.
 
 
 def test_a4b_sharpens_the_starved_plane_beside_its_certified_siblings(
@@ -477,30 +524,33 @@ def test_a4b_sharpens_the_starved_plane_beside_its_certified_siblings(
           (A4B_CELLS_CORRECT_OFF, A4B_CELLS_CORRECT_CONDITIONED,
            A4B_CELLS_TOTAL))
 
-    def accuracy(tier) -> float:
-        correct, total = probe.starved_cells_correct(tier, bits)
-        return correct / total
 
-    off = accuracy(tiers[probe.ARM_OFF])
-    conditioned = accuracy(tiers[color_arms.UPLIFT_ARM_A4B])
-    assert off == pytest.approx(A4B_ACCURACY_OFF, abs=5e-6)
-    assert conditioned == pytest.approx(A4B_ACCURACY_CONDITIONED, abs=5e-6)
-
-
+@pytest.mark.xfail(
+    strict=True,
+    reason="since dd907e6c (2026-11-22) the A4b conditioning adds no correct "
+           "cell on this fixture: margin -53 of 65,536 where it was +143; the "
+           "owner's call on the arm (ledger, 2026-11-24)")
 def test_a4b_conditioning_sharpens_the_starved_plane(emitted_page):
-    """The arm's claim, kept separate from its measurements above so a
-    golden drift cannot hide behind it.
+    """The arm's law: conditioning on prior-barrier certified siblings must
+    sharpen the starved plane's marginal at the decoder's input.
 
-    THE PIN THIS WAS AN EXPECTED FAILURE FROM 2026-09-07 TO 2026-09-12:
-    the fixture had no registration error in it, so the head had one arm
-    and the stratum that reaches the starved plane's emitted cells missed
-    its held-out gate by 0.0006.  The invariant it pins is the arm's
-    whole claim — conditioning on prior-barrier certified siblings must
-    sharpen the starved plane's marginal at the decoder's input — and the
-    fixture now poses it the way the design says it should
-    (PAGE-FIELD-DESIGN §7.1's A4b debt): a real sub-cell per-plane
-    registration error, and the page's field handed in through the door
-    production hands it through.
+    A STRICT EXPECTED FAILURE AGAIN FROM 2026-11-24: since dd907e6c (the
+    colour head's context matrix fitted on provisional bins, read with
+    exact bits) the margin is -53 cells of 65,536 on this fixture, where it
+    was +143 (the triple test above pins both counts with the cause).  The
+    control's first pass read 417 more cells right and the arm 221 more,
+    so the control passed the arm while the arm's own fit is unchanged.
+    The law stays as written so that the day it holds again fails this
+    test as XPASS and asks for a look; whether the arm earns its place is
+    the owner's question (OWNER'S CALL in the ledger).
+
+    The record before that: an expected failure from 2026-09-07 to
+    2026-09-12, when the fixture had no registration error in it and the
+    stratum that reaches the starved plane's emitted cells missed its
+    held-out gate by 0.0006; a pin from 2026-09-12, once the fixture posed
+    the question the way PAGE-FIELD-DESIGN §7.1's A4b debt says it should
+    (a real sub-cell per-plane registration error, the page's field handed
+    in through production's door), with the margin +143.
     """
     _row, _geometry, bits, _frontier, _residue, tiers = _tiers(
         emitted_page, A4B_CHANNEL,
@@ -511,9 +561,6 @@ def test_a4b_conditioning_sharpens_the_starved_plane(emitted_page):
     assert conditioned > off, (
         "conditioning on certified siblings must sharpen the starved "
         "plane's evidence at the decoder's input")
-    _h3_support.assert_measured(
-          "A4b sharpening margin in cells", conditioned - off,
-          A4B_CELLS_CORRECT_CONDITIONED - A4B_CELLS_CORRECT_OFF)
 
 
 def test_the_supplemental_tiers_write_no_standing_evidence(emitted_page):
@@ -573,7 +620,7 @@ def test_prepare_builds_a_plan_whose_job_certifies_through_the_row_seam(
             page_plane_fields=lambda page: (None, None, None),
             certificates=lambda: dict(frontier))
         monkeypatch.setattr(
-            uplift.color_region, "region_window",
+            uplift.color_region, "placed_window",
             lambda _store, wid: by_ordinal[wid[2]])
         job = uplift.prepare_uplift(
             store, ("cap", 0, 0, color_arms.UPLIFT_ARM_A3), uplift.STAGE_A3)
@@ -589,9 +636,11 @@ def test_prepare_builds_a_plan_whose_job_certifies_through_the_row_seam(
         "row's meter covers")
 
 
-def test_prepare_refuses_before_any_pixel_when_there_is_no_residue(
-        emitted_page):
-    row, _geometry, _bits = emitted_page
+def test_prepare_refuses_before_any_pixel_when_there_is_no_residue():
+    # Fast lane since 2026-11-24 (the whole-lane read): it reads only the
+    # format row and stub stores, never the sim's pixels, so it no longer
+    # takes `emitted_page` and its sim and oracle gates.
+    row, _geometry = fixture.format_row_and_geometry()
     every_stream = {(0, ty, tx, stream.stream_id)
                     for ty in range(A3_CHANNEL.tiles_side)
                     for tx in range(A3_CHANNEL.tiles_side)

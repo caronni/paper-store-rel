@@ -1,11 +1,9 @@
-import sys; from pathlib import Path
-
 import hashlib
 
 import pytest
 
 from holo.format.envelope import (
-    LEN_BYTES, MAX_PAYLOAD_BYTES, OVERHEAD_BYTES, EnvelopeError,
+    MAX_PAYLOAD_BYTES, OVERHEAD_BYTES, EnvelopeError,
     source_symbol_count, try_unwrap, unwrap, wrap,
 )
 

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import signal
-import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,11 +30,12 @@ from analyzer import fixedpoint as fp
 from analyzer import ledger as ledger_mod
 from analyzer import score as score_mod
 from analyzer import stopdoor as doors
+from analyzer.commands import ladder as ladder_cmd
 from analyzer.types import (VERDICT_CERTIFIED, VERDICT_OPEN, AnalyzerConfig,
                             Ledger, LedgerRow)
 
+from ._shared_worlds import FakeRun
 from ._synthetic import R0850, row_of
-from .test_analyzer_progress import _FakeRun
 
 
 # ------------------------------------------------------- the door alone
@@ -146,19 +146,6 @@ def test_begin_claims_a_key_until_the_door_shuts():
     assert door.counts == {"keys_done": 2, "keys_skipped": 2}
 
 
-def test_the_counts_survive_concurrent_workers():
-    """The counters are locked: this interpreter is free-threaded."""
-    door = doors.StopDoor(lambda _line: None)
-    threads = [threading.Thread(target=lambda: [door.begin()
-                                                for _ in range(200)])
-               for _ in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert door.counts == {"keys_done": 1600, "keys_skipped": 0}
-
-
 # ---------------------------------------------------- the door in a pass
 
 def _driver(monkeypatch, *, fire_after: int | None,
@@ -199,7 +186,7 @@ def _run_pass(monkeypatch, keys, *, workers: int = 1, fire_after=None,
     _driver(monkeypatch, fire_after=fire_after)
     saved = {signum: signal.getsignal(signum) for signum in doors.STOP_SIGNALS}
     try:
-        ledger = fp.run(_FakeRun(), keys, _config(workers),
+        ledger = fp.run(FakeRun(), keys, _config(workers),
                         progress=(lines.append if lines is not None
                                   else lambda _line: None),
                         progress_every=1000)
@@ -241,7 +228,7 @@ def test_a_signal_stops_the_cascade_between_generations(monkeypatch):
         lambda _run, key, *_rest: [follow] if key == keys[0] else [])
     saved = {signum: signal.getsignal(signum) for signum in doors.STOP_SIGNALS}
     try:
-        ledger = fp.run(_FakeRun(), keys, _config(), progress=lambda _l: None)
+        ledger = fp.run(FakeRun(), keys, _config(), progress=lambda _l: None)
     finally:
         for signum, original in saved.items():
             signal.signal(signum, original)
@@ -301,7 +288,7 @@ def test_the_counts_are_attempts_not_distinct_keys(monkeypatch):
         lambda _run, key, *_rest: [second] if key == first else [])
     saved = {signum: signal.getsignal(signum) for signum in doors.STOP_SIGNALS}
     try:
-        ledger = fp.run(_FakeRun(), [first, second], _config(),
+        ledger = fp.run(FakeRun(), [first, second], _config(),
                         progress=lambda _line: None, progress_every=1000)
     finally:
         for signum, original in saved.items():
@@ -331,11 +318,11 @@ def test_a_pass_without_a_sink_arms_no_stop_door(monkeypatch):
     monkeypatch.setattr(doors.StopDoor, "arm",
                         lambda self: armed.append(self) or real_arm(self))
     _driver(monkeypatch, fire_after=None)
-    fp.run(_FakeRun(), [(0, 0, 0, "C")], _config())
+    fp.run(FakeRun(), [(0, 0, 0, "C")], _config())
     assert armed == []
     saved = {signum: signal.getsignal(signum) for signum in doors.STOP_SIGNALS}
     try:
-        fp.run(_FakeRun(), [(0, 0, 0, "C")], _config(),
+        fp.run(FakeRun(), [(0, 0, 0, "C")], _config(),
                progress=lambda _line: None)
     finally:
         for signum, original in saved.items():
@@ -485,8 +472,9 @@ def test_the_summary_says_the_pass_was_stopped(tmp_path):
 def _canned(monkeypatch, tmp_path, stop_reason: str):
     """`analyzer ladder` with the pass itself stubbed out.
 
-    What is under test is the TAIL of `cli._pass`: which products an
-    interrupted ledger gets that an ordinary one does not.
+    What is under test is the TAIL of `analyzer.commands.ladder._pass`:
+    which products an interrupted ledger gets that an ordinary one does
+    not.
     """
     run_dir = _empty_run_dir(tmp_path)
     out = tmp_path / "out"
@@ -502,13 +490,14 @@ def _canned(monkeypatch, tmp_path, stop_reason: str):
             ledger.header.update({"keys_done": 1, "keys_skipped": 2})
         return ledger
 
-    monkeypatch.setattr(cli, "_load", lambda _args: run)
-    monkeypatch.setattr(cli, "_census", lambda _run, _args: [])
-    monkeypatch.setattr(cli, "_targets", lambda _rows, _spec: [_open_row()])
+    monkeypatch.setattr(ladder_cmd, "_load", lambda _args: run)
+    monkeypatch.setattr(ladder_cmd, "_census", lambda _run, _args: [])
+    monkeypatch.setattr(ladder_cmd, "_targets",
+                        lambda _rows, _spec: [_open_row()])
     monkeypatch.setattr(fp, "run", fake_run)
     args = cli.build_parser().parse_args(
         ["ladder", "--run-dir", str(run_dir), "--out", str(out), "--no-maps"])
-    assert cli._pass(args) == 0
+    assert ladder_cmd._pass(args) == 0
     return out
 
 

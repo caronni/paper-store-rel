@@ -25,7 +25,7 @@ certifies and where its field reads the plant is a measured pin -- C,
 2.5 dots out, is the expected RECOVERY R17 makes a finding when refused,
 and the pin says what happened.
 
-LEDGER 2026-10-12 (A9), a record, not a test; four lane runs on fresh
+PIN LEDGER 2026-10-12 (A9), a record, not a test; four lane runs on fresh
 caches (machine 1, `-n 0`, 181, 151, 173 and 178 s cold for the module,
 renders included), every crop record identical wherever it was decoded
 (Z, A drifting and C in all four, A's control in the last two and in the
@@ -63,6 +63,14 @@ attempts (4.2e-9) -- R17's expected recovery refused, a FINDING.  Across
 a two-tile scrap the field's per-tile range is 0.08-0.11 dot against the
 drift's +-0.25 tile-row means: it reads the scrap's mean.  The 1x2/2x2
 shapes, B and the other controls are the record's.
+
+2026-11-24, the whole-lane review: the module is two classes, the page
+with G8 and the lane fit (`TestC2PageAndDeadToners`) and G12's scraps
+(`TestC2ColdScraps`), two scopes under `--dist loadscope` that share no
+session fixture; by the ledger above the G8 half is about 100-130 s
+cold and the scraps the smaller share, and each G8 decode runs eight
+workers.  What the split buys on a cold cache waits on a measured slow
+lane.
 """
 from __future__ import annotations
 
@@ -150,87 +158,23 @@ def _assert_verified_byte_exact(record: object,
     assert final.certified == record.certified
 
 
-def test_the_c2_sim_decode_is_verified_and_byte_exact(decode_cmy_c2_w8,
-                                                      sim_cmy_c2):
-    _assert_verified_byte_exact(decode_cmy_c2_w8, sim_cmy_c2)
-
-
-def test_every_c2_certificate_is_the_generators(decode_cmy_c2_w8,
-                                                sim_cmy_c2):
-    assert _streams(decode_cmy_c2_w8) == {"hi", "lo"}
-    wrong = _wrong_label_bits(decode_cmy_c2_w8, sim_cmy_c2)
-    assert wrong and not any(wrong.values()), wrong
-
-
 #: Design §2.2's death map through the engine: the stream each dead
 #: toner leaves certifiable, None where none is (C carries the words'
 #: '1' and both labels' C state).
 SURVIVING_STREAM = {"Y": "hi", "M": "lo", "C": None}
 
 
-@pytest.mark.parametrize("toner", sorted(SURVIVING_STREAM))
-def test_a_dead_toner_closes_on_its_surviving_stream_or_stays_open(
-        decode_cmy_c2_dead, sim_cmy_c2_dead, toner):
-    """G8 at q = 0.35, under the pair's any-one-stream ceiling (17/36):
-    the stream tier closes a dead Y on hi alone and a dead M on lo alone;
-    a dead C certifies nothing, the close stays OPEN, and the run ends --
-    a RunDone, the frontier drained."""
-    record = decode_cmy_c2_dead(toner)
-    capture = sim_cmy_c2_dead(toner)
-    survivor = SURVIVING_STREAM[toner]
-    if survivor is None:
-        assert record.certified == 0
-        assert record.exit_code != 0 and record.payload is None
-        (done,) = [event for event in record.events
-                   if isinstance(event, data.RunDone)]
-        assert done.status == "open"
-        final = [event for event in record.events
-                 if isinstance(event, data.CloseCheck)][-1]
-        assert (final.status, final.metadata_rank) == ("open", 0)
-        return
-    _assert_verified_byte_exact(record, capture)
-    assert _streams(record) == {survivor}
-    wrong = _wrong_label_bits(record, capture)
-    assert not any(wrong.values()), wrong
-
-
 def _page_window(row: identity.FormatRow) -> color_region.RegionWindow:
-    """The whole page as one window at the render's own pose (cell c
-    starts at BORDER_PX + pitch * c, pixel-edge frame)."""
+    """The whole page as one window at the render's own pose: cell c's
+    block starts at pixel BORDER_PX + pitch * c, which
+    `page_native_affine` turns into the pixel-centre frame a native
+    affine maps into, half a pixel earlier."""
     cells_y, cells_x = row.cells_yx
     placement = _h3_fixture_geometry.window_placement(
         ("sim-cmy-c2", 0, 0, (0, 0, cells_y, cells_x)),
-        _h3_fixture_geometry.page_native_affine(_pitch_px(row),
-                                                BORDER_PX - 0.5),
+        _h3_fixture_geometry.page_native_affine(_pitch_px(row), BORDER_PX),
         _h3_fixture_geometry.grid_cells((0, 0), (cells_y, cells_x)))
     return _h3_fixture_geometry.window_pose(row, placement)
-
-
-@pytest.mark.parametrize("toner, erased", [
-    (None, ()), ("Y", (1,)), ("M", (0,))], ids=["live", "dead-Y", "dead-M"])
-def test_the_lane_fit_erases_the_dead_toners_stream(
-        sim_cmy_c2, sim_cmy_c2_dead, toner, erased):
-    """The erasure trigger (`color_model.cmy_unsupported_streams`, A3)
-    over the whole page at the render's own pose: it erases nothing on
-    the live page, lo (stream 1) under a dead Y, hi (stream 0) under a
-    dead M -- what the dead decodes' every lane fit did (the ledger)."""
-    import tifffile
-
-    row = _row()
-    capture = sim_cmy_c2 if toner is None else sim_cmy_c2_dead(toner)
-    image = tifffile.imread(capture.tiff)
-    planes = tuple(SimpleNamespace(
-        open=lambda channel=channel: image[..., channel])
-        for channel in range(3))
-    inputs = color_region.build_region_inputs(
-        row, identity.build_site_geometry(row), (_page_window(row),), (),
-        planes, {}, "sim-cmy-c2", 0)
-    stack = color_region_head.fit_region_stack(
-        row, inputs.selection, inputs.row_tuple, inputs.base_tuple,
-        inputs.corrected, inputs.emission_by_row,
-        color_region_head.StackConfig())
-    assert stack.selected is not None, stack.refusal_reason
-    assert stack.selected.erased_streams == erased
 
 
 def _crop_tiles(shape: tuple[int, int]) -> set[tuple[int, int, int]]:
@@ -256,36 +200,6 @@ def _crop_offset_px(event: data.PoseCommitted, shape: tuple[int, int],
 
 CROPS = _h3_sims_cmy.CMY_C2_TESTED_CROPS
 CROP_IDS = [_h3_sims_cmy.cmy_c2_crop_name(*crop) for crop in CROPS]
-
-
-@pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
-def test_a_cold_scrap_is_placed_at_its_true_counters(
-        decode_cmy_c2_crop, shape, plant, drift):
-    record = decode_cmy_c2_crop(shape, plant, drift)
-    pitch_px = _pitch_px(_row())
-    covered = {(event.page, ty, tx) for event in record.events
-               if isinstance(event, data.AddressCoverage)
-               for ty, tx, _sites in event.tiles}
-    assert covered == _crop_tiles(shape)
-    poses = [event for event in record.events
-             if isinstance(event, data.PoseCommitted)]
-    assert poses
-    for event in poses:
-        assert (event.page, event.rot_k) == (0, 0)
-        assert _crop_offset_px(event, shape, pitch_px) < pitch_px / 2
-
-
-@pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
-def test_a_cold_scrap_certifies_only_the_generators_tiles_and_never_closes(
-        decode_cmy_c2_crop, sim_cmy_c2_crop, shape, plant, drift):
-    record = decode_cmy_c2_crop(shape, plant, drift)
-    wrong = _wrong_label_bits(record, sim_cmy_c2_crop(shape, plant, drift))
-    assert not any(wrong.values()), wrong
-    assert {key[:3] for key in record.certificates} <= _crop_tiles(shape)
-    assert record.exit_code != 0 and record.payload is None
-    (done,) = [event for event in record.events
-               if isinstance(event, data.RunDone)]
-    assert done.status == "open"
 
 
 def _field_reading(record: object, shape: tuple[int, int],
@@ -330,14 +244,114 @@ CROP_OUTCOMES = {
 }
 
 
-@pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
-def test_what_a_cold_scrap_certifies_and_where_its_field_reads_the_plant(
-        decode_cmy_c2_crop, shape, plant, drift):
-    record = decode_cmy_c2_crop(shape, plant, drift)
-    counts = tuple(sum(1 for key in record.certificates if key[3] == stream)
-                   for stream in ("hi", "lo"))
-    name = _h3_sims_cmy.cmy_c2_crop_name(shape, plant, drift)
-    _h3_support.assert_measured(
-        f"{name}: (hi, lo) certified, field (M, Y) tiles and - plant",
-        (counts, *_field_reading(record, shape, plant)),
-        CROP_OUTCOMES[name])
+class TestC2PageAndDeadToners:
+    """The page and G8: the live decode, the three dead-toner decodes and
+    the lane fit at the render's pose.  One loadscope scope apart from
+    the scraps (2026-11-24, the whole-lane review), so a cold cache
+    decodes the two halves on two workers."""
+
+    def test_the_c2_sim_decode_is_verified_and_byte_exact(
+            self, decode_cmy_c2_w8, sim_cmy_c2):
+        _assert_verified_byte_exact(decode_cmy_c2_w8, sim_cmy_c2)
+
+    def test_every_c2_certificate_is_the_generators(self, decode_cmy_c2_w8,
+                                                    sim_cmy_c2):
+        assert _streams(decode_cmy_c2_w8) == {"hi", "lo"}
+        wrong = _wrong_label_bits(decode_cmy_c2_w8, sim_cmy_c2)
+        assert wrong and not any(wrong.values()), wrong
+
+    @pytest.mark.parametrize("toner", sorted(SURVIVING_STREAM))
+    def test_a_dead_toner_closes_on_its_surviving_stream_or_stays_open(
+            self, decode_cmy_c2_dead, sim_cmy_c2_dead, toner):
+        """G8 at q = 0.35, under the pair's any-one-stream ceiling
+        (17/36): the stream tier closes a dead Y on hi alone and a dead M
+        on lo alone; a dead C certifies nothing, the close stays OPEN, and
+        the run ends -- a RunDone, the frontier drained."""
+        record = decode_cmy_c2_dead(toner)
+        capture = sim_cmy_c2_dead(toner)
+        survivor = SURVIVING_STREAM[toner]
+        if survivor is None:
+            assert record.certified == 0
+            assert record.exit_code != 0 and record.payload is None
+            (done,) = [event for event in record.events
+                       if isinstance(event, data.RunDone)]
+            assert done.status == "open"
+            final = [event for event in record.events
+                     if isinstance(event, data.CloseCheck)][-1]
+            assert (final.status, final.metadata_rank) == ("open", 0)
+            return
+        _assert_verified_byte_exact(record, capture)
+        assert _streams(record) == {survivor}
+        wrong = _wrong_label_bits(record, capture)
+        assert not any(wrong.values()), wrong
+
+    @pytest.mark.parametrize("toner, erased", [
+        (None, ()), ("Y", (1,)), ("M", (0,))],
+        ids=["live", "dead-Y", "dead-M"])
+    def test_the_lane_fit_erases_the_dead_toners_stream(
+            self, sim_cmy_c2, sim_cmy_c2_dead, toner, erased):
+        """The erasure trigger (`color_model.cmy_unsupported_streams`, A3)
+        over the whole page at the render's own pose: it erases nothing on
+        the live page, lo (stream 1) under a dead Y, hi (stream 0) under a
+        dead M -- what the dead decodes' every lane fit did (the ledger)."""
+        import tifffile
+
+        row = _row()
+        capture = sim_cmy_c2 if toner is None else sim_cmy_c2_dead(toner)
+        image = tifffile.imread(capture.tiff)
+        planes = tuple(SimpleNamespace(
+            open=lambda channel=channel: image[..., channel])
+            for channel in range(3))
+        inputs = color_region.build_region_inputs(
+            row, identity.build_site_geometry(row), (_page_window(row),), (),
+            planes, {}, "sim-cmy-c2", 0)
+        stack = color_region_head.fit_region_stack(
+            row, inputs.selection, inputs.row_tuple, inputs.base_tuple,
+            inputs.corrected, inputs.emission_by_row,
+            color_region_head.StackConfig())
+        assert stack.selected is not None, stack.refusal_reason
+        assert stack.selected.erased_streams == erased
+
+
+class TestC2ColdScraps:
+    """G12: the four 2x3 scraps, each decoded at one worker."""
+
+    @pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
+    def test_a_cold_scrap_is_placed_at_its_true_counters(
+            self, decode_cmy_c2_crop, shape, plant, drift):
+        record = decode_cmy_c2_crop(shape, plant, drift)
+        pitch_px = _pitch_px(_row())
+        covered = {(event.page, ty, tx) for event in record.events
+                   if isinstance(event, data.AddressCoverage)
+                   for ty, tx, _sites in event.tiles}
+        assert covered == _crop_tiles(shape)
+        poses = [event for event in record.events
+                 if isinstance(event, data.PoseCommitted)]
+        assert poses
+        for event in poses:
+            assert (event.page, event.rot_k) == (0, 0)
+            assert _crop_offset_px(event, shape, pitch_px) < pitch_px / 2
+
+    @pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
+    def test_a_cold_scrap_certifies_only_the_generators_tiles_and_never_closes(
+            self, decode_cmy_c2_crop, sim_cmy_c2_crop, shape, plant, drift):
+        record = decode_cmy_c2_crop(shape, plant, drift)
+        wrong = _wrong_label_bits(record, sim_cmy_c2_crop(shape, plant, drift))
+        assert not any(wrong.values()), wrong
+        assert {key[:3] for key in record.certificates} <= _crop_tiles(shape)
+        assert record.exit_code != 0 and record.payload is None
+        (done,) = [event for event in record.events
+                   if isinstance(event, data.RunDone)]
+        assert done.status == "open"
+
+    @pytest.mark.parametrize("shape, plant, drift", CROPS, ids=CROP_IDS)
+    def test_what_a_cold_scrap_certifies_and_where_its_field_reads_the_plant(
+            self, decode_cmy_c2_crop, shape, plant, drift):
+        record = decode_cmy_c2_crop(shape, plant, drift)
+        counts = tuple(sum(1 for key in record.certificates
+                           if key[3] == stream) for stream in ("hi", "lo"))
+        name = _h3_sims_cmy.cmy_c2_crop_name(shape, plant, drift)
+        _h3_support.assert_measured(
+            f"{name}: (hi, lo) certified, field (M, Y) tiles and - plant",
+            (counts, *_field_reading(record, shape, plant)),
+            CROP_OUTCOMES[name])

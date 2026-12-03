@@ -18,20 +18,25 @@ from holo.receiver import data
 from holo.receiver.descriptor import KEY_POSE_AFFINE
 from holo.receiver.diag import model as diag_model
 from holo.receiver.diag import panes, readout as diag_readout, report as diag_report
-from holo.receiver.lib import geometry
 from holo.receiver.plugins import contradiction, place, place_sched
 from holo.receiver.tests import _h3_facts, _h3_support
+from holo.receiver.tests import _h3_page_map_refs as refs
 
+# The bench is `_h3_page_map_refs`' alarm bench, which was copied from
+# this module (2026-11-24) and is its one spelling since the same day
+# (the whole-lane review's stimulus folds); the names below are kept for
+# this module's tests (test_h3_probe_centre reads the bench from
+# `_h3_page_map_refs` since 2026-11-27).
 CAPTURE = _h3_facts.CAPTURE_ID
 #: the fixture region's printed pitch: 1200 dpi over c3's 1/200 inch
 #: cell, which is what `place.region_frame` derives for it
-PITCH_PX = 6.0
+PITCH_PX = refs.ALARM_PITCH_PX
 #: its window lattice: `geometry.window_starts(341)` over a 2048 px
 #: region, asserted against the store's own plan below
-HOME = (0, 0, 200, 200)
-EAST = (0, 141, 200, 341)
+HOME = refs.ALARM_HOME_CELLS
+EAST = refs.ALARM_EAST_CELLS
 SOUTH = (141, 0, 341, 200)
-OVERLAP = (0, 141, 200, 200)
+OVERLAP = refs.ALARM_OVERLAP_CELLS
 FORMAT_ID = "holo/v2/1i300-k-r0550-p60-v1@3x3"
 
 
@@ -44,20 +49,20 @@ def _placement(extent: tuple[int, int, int, int],
                offset_cells: tuple[float, float] = (0.0, 0.0),
                page: int = 0, route: str = place.ROUTE_WORD,
                level_index: int = 0) -> data.Placement:
-    """A placement of `extent` that reads the paper cell under it as the
-    page cell `offset_cells` away — zero offset is the honest one."""
-    dy, dx = offset_cells
-    return data.Placement(
-        window_id=_wid(extent, level_index), capture_id=CAPTURE,
-        level_index=level_index, region_index=0, patch_ordinal=0,
-        page=page, rot_k=0, page_origin_yx=(extent[0], extent[1]),
-        native_affine=(PITCH_PX, 0.0, -PITCH_PX * dy,
-                       0.0, PITCH_PX, -PITCH_PX * dx),
-        pitch_px=PITCH_PX, route=route,
-        local_cells_yx=_h3_facts.tile_cells())
+    """`refs.alarm_placement`: a placement of `extent` that reads the paper
+    cell under it as the page cell `offset_cells` away.  Zero offset is the
+    honest one: region cell c is page cell c, and page cell c by edge goes
+    to native pixel `PITCH_PX * c - 1/2` by centre, where the frame's
+    region cell c starts (the frame's origin is (0, 0);
+    `page_map.region_to_native`).  Here on any page, by any route, at any
+    level."""
+    return dataclasses.replace(
+        refs.alarm_placement(extent, offset_cells),
+        window_id=_wid(extent, level_index), level_index=level_index,
+        page=page, route=route)
 
 
-def _capture(n_levels: int = 1) -> data.Capture:
+def _capture(n_levels: int) -> data.Capture:
     base = _h3_facts.capture()
     levels = tuple(
         data.Level(index=index, ppc=Fraction(4, index + 1),
@@ -77,6 +82,12 @@ def _survey() -> data.CaptureSurvey:
 
 
 def _store(n_levels: int = 1) -> object:
+    """`refs.alarm_store`, the bench's one-level store; with `n_levels`
+    over one, the capture's further rungs (each a coarser level over the
+    same paper) are declared before the same survey (the helper's store
+    takes no level count)."""
+    if n_levels == 1:
+        return refs.alarm_store()
     store = _h3_facts.new_engine()
     store._ingest(_capture(n_levels))
     store._ingest(_survey())
@@ -88,10 +99,7 @@ def store() -> object:
     return _store()
 
 
-def _find(store: object, standing: data.Placement,
-          arriving: data.Placement) -> tuple[data.Contradiction, ...]:
-    store._ingest(standing)
-    return contradiction.find(store, arriving)
+_find = refs.alarm_find
 
 
 def test_the_planned_windows_this_test_uses_are_real_ring_neighbours(store):
@@ -102,8 +110,16 @@ def test_the_planned_windows_this_test_uses_are_real_ring_neighbours(store):
     frame = store.frame(_wid(HOME)[:3])
     assert frame.pitch_native_px == PITCH_PX
     assert contradiction.overlap_cells(HOME, EAST) == OVERLAP
+    # the overlap's centre as a native pixel by centre: the mean of the
+    # native pixel indices its region cells cover (the frame's origin is
+    # the native pixel (0, 0)); the point counted by edge is half a pixel
+    # later
+    assert frame.origin_native_yx == (0, 0)
+    covered_y = np.arange(PITCH_PX * OVERLAP[0], PITCH_PX * OVERLAP[2])
+    covered_x = np.arange(PITCH_PX * OVERLAP[1], PITCH_PX * OVERLAP[3])
     assert contradiction.probe_native_yx(frame, OVERLAP) == (
-        PITCH_PX * 100.0, PITCH_PX * 170.5)
+        float(covered_y.mean()), float(covered_x.mean())) == (
+        PITCH_PX * 100.0 - 0.5, PITCH_PX * 170.5 - 0.5)
 
 
 def test_the_neighbour_set_is_the_relation_the_scheduler_subscribes_to(
@@ -371,80 +387,10 @@ def test_the_events_file_round_trips_a_contradiction(tmp_path):
 
 
 # --- on a real decode's own geometry -------------------------------------
-
-def _overlapping_placed_pairs(store: object) -> tuple[tuple[tuple, tuple],
-                                                      ...]:
-    pairs = []
-    for wid in store.placements():
-        for other in contradiction.neighbour_windows(store, wid):
-            if (store.placement(other) is not None
-                    and contradiction.overlap_cells(wid[3], other[3])):
-                pairs.append((wid, other))
-    return tuple(pairs)
-
-
-def _pair_delta_cells(store: object, wid: tuple, other: tuple) -> float:
-    frame = store.frame(wid[:3])
-    overlap = contradiction.overlap_cells(wid[3], other[3])
-    native_y, native_x = contradiction.probe_native_yx(frame, overlap)
-    deltas = []
-    for placement in (store.placement(wid), store.placement(other)):
-        inverse = geometry.invert_affine(tuple(placement.native_affine))
-        deltas.append(contradiction.page_cell_at(inverse, native_y,
-                                                 native_x))
-    return max(abs(deltas[0][0] - deltas[1][0]),
-               abs(deltas[0][1] - deltas[1][1]))
-
-
-def test_a_real_decodes_own_poses_never_contradict_each_other(
-        decode_k_local_patch_w8):
-    """The false-alarm margin, measured rather than assumed.
-
-    Every overlapping pair of placements a real sim decode committed,
-    re-asked at the shared paper point.  Worst disagreement measured
-    2026-09-04 on this (deliberately smeared and noisy) capture: 0.41
-    cells over 100+ pairs — which is why the bar is a WHOLE cell and not
-    the half a rounding rule would have given it.  Since 2026-09-20 the
-    store is the eight-worker decode's (the one that keeps its engine);
-    same capture, same placements law.
-    """
-    store = decode_k_local_patch_w8.engine
-    pairs = _overlapping_placed_pairs(store)
-    assert len(pairs) > 10
-    worst = max(_pair_delta_cells(store, wid, other) for wid, other in pairs)
-    assert worst < 0.5 * contradiction.DISAGREEMENT_CELLS, worst
-    for wid in store.placements():
-        assert contradiction.find(store, store.placement(wid)) == ()
-
-
-def test_a_displaced_pose_over_a_real_decodes_paper_fires_the_alarm(
-        decode_k_local_patch_w8):
-    """Existence on real geometry, honestly labelled.
-
-    The mis-addressed placement is INJECTED, not produced: the receiver
-    admits no such pose on this material (the test above), and a page
-    crop pasted to fabricate one cannot both pass the pose gate at the
-    wrong address and leave its overlapping neighbour enough agreement
-    to place — so this is the closest honest existence proof the sim
-    lane holds.  Everything else here is real: the standing pose, its
-    window, its region frame and the paper point they share.
-    """
-    store = decode_k_local_patch_w8.engine
-    wid, other = _overlapping_placed_pairs(store)[0]
-    standing = store.placement(other)
-    displaced = dataclasses.replace(
-        store.placement(wid), route=place.ROUTE_WORD,
-        native_affine=geometry.shift_affine(
-            tuple(store.placement(wid).native_affine), 2.0, 0.0))
-    found = contradiction.find(store, displaced)
-    named = [row for row in found if row.standing_window_id == other]
-    assert len(named) == 1
-    assert named[0].window_id == wid
-    assert named[0].standing_page == standing.page
-    # 2 cells of displacement plus the neighbour's own sub-cell
-    # disagreement, which rides along and is bounded by the test above
-    assert abs(named[0].delta_cells_yx[0]) == pytest.approx(2.0, abs=0.5)
-    assert "CONTRADICTION" in contradiction.warning_line(named[0])
+# The two tests on the local-patch decode's finished store (no false alarm
+# over its own poses; a displaced pose over its paper fires) moved
+# 2026-11-24 (the whole-lane review, R5 B2) to test_h3_local_patch_store.py,
+# where every reader of that decode is.
 
 
 # --- the null, on the two sim decodes ------------------------------------

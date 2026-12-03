@@ -1,0 +1,9 @@
+2026-11-22T01:06:19Z start p7-unrepaired-2400-growth-1ad387ee capture scratch/typed-11-11/stage5-cmy8-2400-p7.tiff sha256 4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc cap 40 min workers 8 src scratch/e049-qual/trees/src-1ad387ee (src-1ad387ee)
+2026-11-22T01:46:24Z cap p7-unrepaired-2400-growth-1ad387ee: SIGINT after 40 min
+2026-11-22T01:46:44Z end p7-unrepaired-2400-growth-1ad387ee rc=2 wall 40 min
+2026-11-22T01:46:49Z start p7-unrepaired-2400-growth-62840678 capture scratch/typed-11-11/stage5-cmy8-2400-p7.tiff sha256 4c0d2a128a15bc38f3073e72766549aa1c6280ed5e123d68dde105a9b0ac36dc cap 40 min workers 8 src scratch/e049-qual/trees/src-62840678 (src-62840678)
+2026-11-22T02:26:54Z cap p7-unrepaired-2400-growth-62840678: SIGINT after 40 min
+2026-11-22T02:27:15Z end p7-unrepaired-2400-growth-62840678 rc=2 wall 40 min
+2026-11-22T02:27:21Z start p7-reinserted-2400-growth-8369e379 capture scratch/typed-11-11/stage5-cmy8-2400-p7-reinserted.tiff sha256 9033edaa915602de0cca9e7ecf65462c8288a192c10c5cb4b6b26a2f30606690 cap 40 min workers 8 src scratch/e049-qual/trees/head/src (src)
+2026-11-22T03:07:26Z cap p7-reinserted-2400-growth-8369e379: SIGINT after 40 min
+2026-11-22T03:07:49Z end p7-reinserted-2400-growth-8369e379 rc=2 wall 40 min

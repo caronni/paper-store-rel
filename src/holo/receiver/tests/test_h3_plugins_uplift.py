@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 
 import numpy as np
@@ -136,7 +137,9 @@ def test_the_retired_applicability_floors_were_not_ported():
     assert not hasattr(color_conditioning, "CONDITIONING_REASON_REGION_GATE")
 
 
-def test_the_arms_expose_no_tuning_surface_beyond_the_shrinkage_prior():
+def test_the_a3_arm_exposes_no_tuning_surface_beyond_the_shrinkage_prior():
+    assert [f.name for f in dataclasses.fields(
+        color_photometry.WindowPhotometryConfig)] == ["prior_labels"]
     config = color_photometry.WindowPhotometryConfig()
     assert config.prior_labels == color_photometry.WINDOW_PHOT_PRIOR_LABELS
     stack = region_head.StackConfig()
@@ -501,13 +504,10 @@ def test_a_fully_certified_tile_is_never_offered_to_either_arm(cmy8_row):
 # --------------------------------------------------------------- the row
 
 
-def test_the_row_declares_only_attempts_and_certificates():
-    assert uplift.UPLIFT_DESCRIPTOR.produces == (
-        data.AttemptFact, data.Certificate), (
-        "the correction is transient: the row writes no evidence row and "
-        "no standing cell")
+def test_the_row_is_born_by_an_attempt_fact():
+    # 2026-11-24 test diet: `produces` and the name are held by
+    # test_h3_engine_contract.py's single-writer check; born_by is not.
     assert uplift.UPLIFT_DESCRIPTOR.born_by == (data.AttemptFact,)
-    assert uplift.UPLIFT_DESCRIPTOR.name == "tiles.uplift"
 
 
 def test_the_row_runs_after_refinement_and_re_prices_by_fire_ordinal():
@@ -532,7 +532,6 @@ def test_the_row_runs_after_refinement_and_re_prices_by_fire_ordinal():
 def test_the_heavy_budget_is_the_retry_budget_and_lives_in_one_place():
     assert tiles.max_iters_for(uplift.STAGE_A3) == tiles.RETRY_BP_MAX_ITERS
     assert tiles.max_iters_for(uplift.STAGE_A4B) == tiles.RETRY_BP_MAX_ITERS
-    assert tiles.RETRY_BP_MAX_ITERS == 150
     assert uplift.STAGE_A3 not in tiles.ORDINARY_STAGES
     assert uplift.STAGE_A4B not in tiles.ORDINARY_STAGES
 
@@ -553,7 +552,7 @@ def test_the_row_retires_when_the_page_has_no_residue_left():
     for grid, cause in ((grid_done, uplift.RETIRE_PAGE_DONE),
                         (grid_open, None)):
         store = SimpleNamespace(
-            lane_page_windows=lambda *a: ("w",),
+            lane_page_window_count=lambda *a: 1,
             done_grid=lambda page, grid=grid: grid)
         assert uplift._uplift_retire(store, subject) == cause
         assert uplift._uplift_eligible(store, subject) is (cause is None)

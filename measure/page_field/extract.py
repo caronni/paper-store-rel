@@ -313,7 +313,7 @@ def run_identity(opens: Sequence[dict], surveys: Sequence[dict],
     """The row id this snapshot's run opened with, and where it said so.
 
     ``None`` when nothing attests it -- a snapshot copied away from its
-    run dir, which is how sheet I's and sheet J's arrived here from the
+    run dir, which is how sheet I's and sheet J's arrived here from
     machine 4 and machine 2.  `estimate.py` refuses that.  There is deliberately
     no way for the operator to type the identity in instead: a declared
     format reference is exactly what the gate exists to check, and the

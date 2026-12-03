@@ -125,9 +125,10 @@ SHRINKAGE_CANDIDATES: tuple[float, ...] = (1e-3, 1e-2, 1e-1)
 #: chooses, on its own search fold.
 SHRINKAGE_UNDERDETERMINED_RUNG: float = 1.0
 FEATURE_CANDIDATES: tuple[str, ...] = ("pixels", "rings")
-#: A7's aperture widths, in cells.  0.7 is production's own
-#: (`color_region_anchor.APERTURE_CELLS`) and therefore the inherited one.
-APERTURE_CANDIDATES: tuple[float, ...] = (0.5, 0.7, 1.0)
+#: A7's aperture widths, in cells.  The middle one is production's own
+#: (`lib/aperture.APERTURE_CELLS`, 0.7) and therefore the inherited one.
+APERTURE_CANDIDATES: tuple[float, ...] = (0.5, float(anchor.APERTURE_CELLS),
+                                          1.0)
 
 #: The order the coordinate pass walks.  Geometry first (it moves the
 #: features), then the reduction.  THE REGULARISER LEFT THIS LIST (W4,

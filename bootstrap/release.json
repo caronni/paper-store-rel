@@ -1,0 +1,4 @@
+{
+  "note": "The public repository the bootstrap carries, by name. Since 2026-12-02 the release itself (commit, tag, tag object, tree, date) is read from git when a tool needs it, by bootstrap/release.py: the newest annotated tag release-N-export that this checkout's HEAD reaches, else the one that the HEAD of ~/src/<repo> reaches. Stage 4's d.ata is cut from that commit, stage 5's e.py restores that tag, and every page's header names the commit's first 8 hex. From 2026-11-08 (card 4 of PIPELINE-REVIEW-2026-11-08.md) to 2026-12-02 this file spelled the ids, and the raw objects were kept as stage5/git/<tag>.commit and <tag>.tag. The owner, 2026-12-02: \"will release-2-export be able to regenerate stage-1 - stage-5 in its main if the commit id are read out at runtime?\"",
+  "repo": "paper-store-rel"
+}

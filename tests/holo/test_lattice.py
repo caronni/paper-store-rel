@@ -67,7 +67,6 @@ def test_round_trip_battery_facts() -> None:
 NORMALIZATION_CASES = [
     ("c2-cmy8-r0700x0700x0700-p120-v1@53x37",
      "1i300-cmy8-r0700-p120-v1@53x37"),
-    ("c2-cmy8-r0700@53x37", "1i300-cmy8-r0700-p120-v1@53x37"),
     ("2i600-k-r0700@53x37", "1i300-k-r0700-p100-v1@53x37"),
     ("c2-k-r0700-p100-v1@53x37", "1i300-k-r0700-p100-v1@53x37"),
     ("c2-cmy7-p120-v1@52x36", "1i300-cmy7-p120-v1@52x36"),

@@ -60,7 +60,8 @@ from holo.receiver.format import identity
 from holo.receiver.plugins import tiles
 from holo.receiver.tests import test_h3_cmy_cond as g13
 
-REPO_MAIN = Path("<repo>")
+_ROOT: Path = Path(__file__).resolve().parents[2]
+REPO_MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
 READOUT = REPO_MAIN / "scratch2" / "e043c" / "readout" / "summary.json"
 ART = REPO_MAIN / "scratch2" / "e043c" / "cond"
 SHAPES = g13.SHAPES

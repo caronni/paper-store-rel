@@ -1,0 +1,148 @@
+A lane 0 fire 1 event 2076 lane windows committed before 5 seats 16 rot_k Counter({0: 5}) pages Counter({6: 5})
+  #1 ev 2016 (0, 1440, 200, 1640) origin (-3, 1443) interior seated 6/6 footprint seated 16/16  COVERED
+  #2 ev 2025 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 0/6 footprint seated 0/16
+  #3 ev 2031 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 3/9 footprint seated 8/20  COVERED
+  #4 ev 2037 (320, 1280, 520, 1480) origin (323, 1277) interior seated 0/6 footprint seated 0/20
+  #5 ev 2043 (0, 1600, 200, 1800) origin (-3, 1605) interior seated 0/6 footprint seated 4/16
+covered windows (>=1 interior tile seated): 2 ordinal in lane commit order [1, 3] | seats unexplained by covered footprints: 0
+A lane 1 fire 1 event 34469 lane windows committed before 29 seats 72 rot_k Counter({0: 29}) pages Counter({6: 29})
+  #1 ev 33989 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 9/9 footprint seated 16/20  COVERED
+  #2 ev 33995 (0, 1440, 200, 1640) origin (-2, 1443) interior seated 6/6 footprint seated 16/16  COVERED
+  #3 ev 34000 (160, 1280, 360, 1480) origin (160, 1279) interior seated 6/6 footprint seated 16/20  COVERED
+  #4 ev 34006 (160, 1440, 360, 1640) origin (161, 1443) interior seated 4/4 footprint seated 16/16  COVERED
+  #5 ev 34012 (160, 1600, 360, 1800) origin (161, 1607) interior seated 4/4 footprint seated 16/16  COVERED
+  #6 ev 34021 (0, 0, 200, 200) origin (-2, -25) interior seated 6/6 footprint seated 12/12  COVERED
+  #7 ev 34028 (0, 160, 200, 360) origin (-1, 138) interior seated 6/6 footprint seated 16/16  COVERED
+  #8 ev 34035 (0, 320, 200, 520) origin (-1, 301) interior seated 3/6 footprint seated 8/16  COVERED
+  #9 ev 34088 (0, 480, 200, 680) origin (-1, 463) interior seated 0/6 footprint seated 0/16
+  #10 ev 34096 (0, 800, 200, 1000) origin (-1, 790) interior seated 0/6 footprint seated 0/16
+  #11 ev 34101 (0, 640, 200, 840) origin (-2, 627) interior seated 0/6 footprint seated 0/16
+  #12 ev 34107 (0, 960, 200, 1160) origin (-2, 953) interior seated 0/9 footprint seated 0/20
+  #13 ev 34112 (0, 1120, 200, 1320) origin (-2, 1116) interior seated 0/6 footprint seated 4/16
+  #14 ev 34121 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 1/6 footprint seated 4/16  COVERED
+  #15 ev 34128 (0, 1920, 200, 2120) origin (-3, 1932) interior seated 0/6 footprint seated 0/16
+  #16 ev 34190 (0, 2080, 200, 2280) origin (-3, 2096) interior seated 0/6 footprint seated 0/16
+  #17 ev 34195 (0, 2116, 200, 2316) origin (-3, 2132) interior seated 0/6 footprint seated 0/12
+  #18 ev 34205 (160, 0, 360, 200) origin (161, -25) interior seated 2/4 footprint seated 6/12  COVERED
+  #19 ev 34212 (160, 160, 360, 360) origin (161, 139) interior seated 2/4 footprint seated 8/16  COVERED
+  #20 ev 34220 (160, 320, 360, 520) origin (162, 301) interior seated 1/4 footprint seated 4/16  COVERED
+  #21 ev 34227 (160, 480, 360, 680) origin (161, 464) interior seated 0/4 footprint seated 0/16
+  #22 ev 34234 (160, 640, 360, 840) origin (162, 627) interior seated 0/4 footprint seated 0/16
+  #23 ev 34304 (160, 800, 360, 1000) origin (162, 790) interior seated 0/4 footprint seated 0/16
+  #24 ev 34310 (160, 960, 360, 1160) origin (161, 954) interior seated 0/6 footprint seated 0/20
+  #25 ev 34316 (160, 1120, 360, 1320) origin (161, 1116) interior seated 0/4 footprint seated 4/16
+  #26 ev 34326 (160, 1760, 360, 1960) origin (160, 1769) interior seated 2/4 footprint seated 8/16  COVERED
+  #27 ev 34334 (160, 1920, 360, 2120) origin (161, 1932) interior seated 0/4 footprint seated 0/16
+  #28 ev 34340 (160, 2116, 360, 2316) origin (160, 2133) interior seated 0/4 footprint seated 0/12
+  #29 ev 34345 (160, 2080, 360, 2280) origin (161, 2096) interior seated 0/4 footprint seated 0/16
+covered windows (>=1 interior tile seated): 13 ordinal in lane commit order [1, 2, 3, 4, 5, 6, 7, 8, 14, 18, 19, 20, 26] | seats unexplained by covered footprints: 0
+A lane 2 fire 1 event 77424 lane windows committed before 15 seats 71 rot_k Counter({0: 15}) pages Counter({6: 15})
+  #1 ev 77209 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 8/9 footprint seated 15/20  COVERED
+  #2 ev 77217 (0, 1440, 200, 1640) origin (-2, 1443) interior seated 6/6 footprint seated 15/16  COVERED
+  #3 ev 77223 (160, 1280, 360, 1480) origin (160, 1279) interior seated 6/6 footprint seated 15/20  COVERED
+  #4 ev 77229 (160, 1440, 360, 1640) origin (161, 1443) interior seated 4/4 footprint seated 15/16  COVERED
+  #5 ev 77236 (160, 1600, 360, 1800) origin (161, 1607) interior seated 4/4 footprint seated 16/16  COVERED
+  #6 ev 77244 (0, 0, 200, 200) origin (-2, -26) interior seated 6/6 footprint seated 12/12  COVERED
+  #7 ev 77251 (0, 160, 200, 360) origin (-1, 138) interior seated 6/6 footprint seated 16/16  COVERED
+  #8 ev 77258 (0, 320, 200, 520) origin (-1, 301) interior seated 3/6 footprint seated 8/16  COVERED
+  #9 ev 77309 (0, 480, 200, 680) origin (-1, 463) interior seated 0/6 footprint seated 0/16
+  #10 ev 77315 (0, 640, 200, 840) origin (-2, 627) interior seated 0/6 footprint seated 0/16
+  #11 ev 77322 (0, 800, 200, 1000) origin (-1, 790) interior seated 0/6 footprint seated 0/16
+  #12 ev 77328 (0, 960, 200, 1160) origin (-2, 953) interior seated 0/9 footprint seated 0/20
+  #13 ev 77333 (0, 1120, 200, 1320) origin (-2, 1116) interior seated 0/6 footprint seated 4/16
+  #14 ev 77341 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 1/6 footprint seated 4/16  COVERED
+  #15 ev 77348 (0, 1920, 200, 2120) origin (-3, 1932) interior seated 0/6 footprint seated 0/16
+covered windows (>=1 interior tile seated): 9 ordinal in lane commit order [1, 2, 3, 4, 5, 6, 7, 8, 14] | seats unexplained by covered footprints: 0
+B lane 0 fire 1 event 2053 lane windows committed before 5 seats 16 rot_k Counter({0: 5}) pages Counter({6: 5})
+  #1 ev 1995 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 6/6 footprint seated 16/16  COVERED
+  #2 ev 2004 (0, 1440, 200, 1640) origin (-3, 1443) interior seated 0/6 footprint seated 0/16
+  #3 ev 2010 (0, 1120, 200, 1320) origin (-3, 1116) interior seated 0/6 footprint seated 0/16
+  #4 ev 2016 (0, 1600, 200, 1800) origin (-3, 1605) interior seated 3/6 footprint seated 8/16  COVERED
+  #5 ev 2028 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 0/9 footprint seated 0/20
+covered windows (>=1 interior tile seated): 2 ordinal in lane commit order [1, 4] | seats unexplained by covered footprints: 0
+B lane 1 fire 1 event 29716 lane windows committed before 7 seats 12 rot_k Counter({0: 7}) pages Counter({6: 7})
+  #1 ev 29656 (0, 0, 200, 200) origin (-2, -25) interior seated 6/6 footprint seated 12/12  COVERED
+  #2 ev 29669 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 0/6 footprint seated 0/16
+  #3 ev 29675 (0, 1920, 200, 2120) origin (-3, 1932) interior seated 0/6 footprint seated 0/16
+  #4 ev 29682 (160, 1600, 360, 1800) origin (161, 1607) interior seated 0/4 footprint seated 0/16
+  #5 ev 29687 (160, 1760, 360, 1960) origin (160, 1769) interior seated 0/4 footprint seated 0/16
+  #6 ev 29693 (160, 1920, 360, 2120) origin (161, 1932) interior seated 0/4 footprint seated 0/16
+  #7 ev 29699 (0, 160, 200, 360) origin (-1, 138) interior seated 0/6 footprint seated 4/16
+covered windows (>=1 interior tile seated): 1 ordinal in lane commit order [1] | seats unexplained by covered footprints: 0
+Traceback (most recent call last):
+  File "<tmp>", line 12, in <module>
+    f = fs[k - 1]
+        ~~^^^^^^^
+IndexError: list index out of range
+W4 lane 0 fire 1 event 2086 lane windows committed before 7 seats 16 rot_k Counter({0: 7}) pages Counter({6: 7})
+  #1 ev 2013 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 9/9 footprint seated 16/20  COVERED
+  #2 ev 2025 (0, 2080, 200, 2280) origin (-3, 2095) interior seated 0/6 footprint seated 0/16
+  #3 ev 2031 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 0/6 footprint seated 0/16
+  #4 ev 2040 (320, 1280, 520, 1480) origin (323, 1277) interior seated 0/6 footprint seated 0/20
+  #5 ev 2046 (320, 1440, 520, 1640) origin (323, 1443) interior seated 0/4 footprint seated 0/16
+  #6 ev 2054 (0, 1120, 200, 1320) origin (-3, 1116) interior seated 0/6 footprint seated 4/16
+  #7 ev 2061 (0, 1440, 200, 1640) origin (-3, 1443) interior seated 3/6 footprint seated 8/16  COVERED
+covered windows (>=1 interior tile seated): 2 ordinal in lane commit order [1, 7] | seats unexplained by covered footprints: 0
+W4 lane 1 fire 1 event 35904 lane windows committed before 8 seats 16 rot_k Counter({0: 8}) pages Counter({6: 8})
+  #1 ev 35841 (0, 1120, 200, 1320) origin (-2, 1116) interior seated 6/6 footprint seated 16/16  COVERED
+  #2 ev 35847 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 3/9 footprint seated 8/20  COVERED
+  #3 ev 35853 (0, 1440, 200, 1640) origin (-2, 1443) interior seated 0/6 footprint seated 0/16
+  #4 ev 35858 (160, 1120, 360, 1320) origin (161, 1116) interior seated 2/4 footprint seated 8/16  COVERED
+  #5 ev 35863 (160, 1280, 360, 1480) origin (160, 1279) interior seated 1/6 footprint seated 4/20  COVERED
+  #6 ev 35869 (160, 1440, 360, 1640) origin (161, 1443) interior seated 0/4 footprint seated 0/16
+  #7 ev 35877 (0, 0, 200, 200) origin (-2, -25) interior seated 0/6 footprint seated 0/12
+  #8 ev 35883 (0, 160, 200, 360) origin (-1, 138) interior seated 0/6 footprint seated 0/16
+covered windows (>=1 interior tile seated): 4 ordinal in lane commit order [1, 2, 4, 5] | seats unexplained by covered footprints: 0
+W4 lane 2 fire 1 event 82410 lane windows committed before 8 seats 16 rot_k Counter({0: 8}) pages Counter({6: 8})
+  #1 ev 82346 (0, 1120, 200, 1320) origin (-2, 1116) interior seated 6/6 footprint seated 16/16  COVERED
+  #2 ev 82352 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 3/9 footprint seated 8/20  COVERED
+  #3 ev 82359 (0, 1440, 200, 1640) origin (-2, 1443) interior seated 0/6 footprint seated 0/16
+  #4 ev 82365 (160, 1120, 360, 1320) origin (161, 1116) interior seated 2/4 footprint seated 8/16  COVERED
+  #5 ev 82370 (160, 1280, 360, 1480) origin (160, 1279) interior seated 1/6 footprint seated 4/20  COVERED
+  #6 ev 82376 (160, 1440, 360, 1640) origin (161, 1443) interior seated 0/4 footprint seated 0/16
+  #7 ev 82383 (0, 0, 200, 200) origin (-2, -26) interior seated 0/6 footprint seated 0/12
+  #8 ev 82389 (0, 160, 200, 360) origin (-1, 138) interior seated 0/6 footprint seated 0/16
+covered windows (>=1 interior tile seated): 4 ordinal in lane commit order [1, 2, 4, 5] | seats unexplained by covered footprints: 0
+W3 lane 0 fire 1 event 2082 lane windows committed before 5 seats 16 rot_k Counter({0: 5}) pages Counter({6: 5})
+  #1 ev 2007 (0, 1440, 200, 1640) origin (-3, 1443) interior seated 6/6 footprint seated 16/16  COVERED
+  #2 ev 2022 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 3/9 footprint seated 8/20  COVERED
+  #3 ev 2033 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 0/6 footprint seated 0/16
+  #4 ev 2043 (0, 1600, 200, 1800) origin (-3, 1605) interior seated 0/6 footprint seated 4/16
+  #5 ev 2050 (320, 1280, 520, 1480) origin (323, 1277) interior seated 0/6 footprint seated 0/20
+covered windows (>=1 interior tile seated): 2 ordinal in lane commit order [1, 2] | seats unexplained by covered footprints: 0
+W3 lane 1 fire 1 event 34294 lane windows committed before 29 seats 72 rot_k Counter({0: 29}) pages Counter({6: 29})
+  #1 ev 33806 (0, 1280, 200, 1480) origin (-3, 1279) interior seated 9/9 footprint seated 16/20  COVERED
+  #2 ev 33812 (0, 1440, 200, 1640) origin (-2, 1443) interior seated 6/6 footprint seated 16/16  COVERED
+  #3 ev 33817 (160, 1280, 360, 1480) origin (160, 1279) interior seated 6/6 footprint seated 16/20  COVERED
+  #4 ev 33823 (160, 1440, 360, 1640) origin (161, 1443) interior seated 4/4 footprint seated 16/16  COVERED
+  #5 ev 33829 (160, 1600, 360, 1800) origin (161, 1607) interior seated 4/4 footprint seated 16/16  COVERED
+  #6 ev 33838 (0, 0, 200, 200) origin (-2, -25) interior seated 6/6 footprint seated 12/12  COVERED
+  #7 ev 33845 (0, 160, 200, 360) origin (-1, 138) interior seated 6/6 footprint seated 16/16  COVERED
+  #8 ev 33852 (0, 320, 200, 520) origin (-1, 301) interior seated 3/6 footprint seated 8/16  COVERED
+  #9 ev 33905 (0, 480, 200, 680) origin (-1, 463) interior seated 0/6 footprint seated 0/16
+  #10 ev 33911 (0, 640, 200, 840) origin (-2, 627) interior seated 0/6 footprint seated 0/16
+  #11 ev 33919 (0, 960, 200, 1160) origin (-2, 953) interior seated 0/9 footprint seated 0/20
+  #12 ev 33924 (0, 800, 200, 1000) origin (-1, 790) interior seated 0/6 footprint seated 0/16
+  #13 ev 33929 (0, 1120, 200, 1320) origin (-2, 1116) interior seated 0/6 footprint seated 4/16
+  #14 ev 33938 (0, 1760, 200, 1960) origin (-3, 1769) interior seated 1/6 footprint seated 4/16  COVERED
+  #15 ev 33945 (0, 1920, 200, 2120) origin (-3, 1932) interior seated 0/6 footprint seated 0/16
+  #16 ev 34009 (0, 2080, 200, 2280) origin (-3, 2096) interior seated 0/6 footprint seated 0/16
+  #17 ev 34014 (0, 2116, 200, 2316) origin (-3, 2132) interior seated 0/6 footprint seated 0/12
+  #18 ev 34024 (160, 0, 360, 200) origin (161, -25) interior seated 2/4 footprint seated 6/12  COVERED
+  #19 ev 34031 (160, 160, 360, 360) origin (161, 139) interior seated 2/4 footprint seated 8/16  COVERED
+  #20 ev 34039 (160, 320, 360, 520) origin (162, 301) interior seated 1/4 footprint seated 4/16  COVERED
+  #21 ev 34046 (160, 480, 360, 680) origin (161, 464) interior seated 0/4 footprint seated 0/16
+  #22 ev 34053 (160, 640, 360, 840) origin (162, 627) interior seated 0/4 footprint seated 0/16
+  #23 ev 34123 (160, 800, 360, 1000) origin (162, 790) interior seated 0/4 footprint seated 0/16
+  #24 ev 34129 (160, 960, 360, 1160) origin (161, 954) interior seated 0/6 footprint seated 0/20
+  #25 ev 34135 (160, 1120, 360, 1320) origin (161, 1116) interior seated 0/4 footprint seated 4/16
+  #26 ev 34145 (160, 1760, 360, 1960) origin (160, 1769) interior seated 2/4 footprint seated 8/16  COVERED
+  #27 ev 34153 (160, 1920, 360, 2120) origin (161, 1932) interior seated 0/4 footprint seated 0/16
+  #28 ev 34159 (160, 2080, 360, 2280) origin (161, 2096) interior seated 0/4 footprint seated 0/16
+  #29 ev 34164 (160, 2116, 360, 2316) origin (160, 2133) interior seated 0/4 footprint seated 0/12
+covered windows (>=1 interior tile seated): 13 ordinal in lane commit order [1, 2, 3, 4, 5, 6, 7, 8, 14, 18, 19, 20, 26] | seats unexplained by covered footprints: 0
+Traceback (most recent call last):
+  File "<tmp>", line 12, in <module>
+    f = fs[k - 1]
+        ~~^^^^^^^
+IndexError: list index out of range

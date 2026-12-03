@@ -1,0 +1,315 @@
+
+===== lab.py start 2026-11-08 16:59:38
+cmy measured {"print_pdf": 63612029, "print_duplex_ps": 130241856, "ps_pages_sum": 130243425, "n_pages": 9, "print_pdf_images": {"count": 36, "total": 63598937, "big": [2346617, 2344675, 2369797, 2347158, 2341695, 2373710, 2347259, 2343280, 2370845, 2345646, 2342022, 2373324, 2344945, 2341888, 2372073, 2346292, 2344334, 2371852, 2346596, 2342688, 2370567, 2349141, 2342786, 2369872, 2346726, 2341578, 2371891], "small": [5518, 5518, 5520, 5536, 5506, 5520, 5503, 5532, 5527], "filters": ["/CCITTFaxDecode"]}}
+cmy8 measured {"print_pdf": 30292163, "print_duplex_ps": 217035192, "ps_pages_sum": 217036435, "n_pages": 7, "print_pdf_images": {"count": 14, "total": 30285213, "big": [4320293, 4320669, 4319926, 4319848, 4320648, 4320316, 4320939], "small": [6083, 6083, 6084, 6101, 6071, 6084, 6068], "filters": ["/CCITTFaxDecode", "/FlateDecode"]}}
+k measured {"print_pdf": 49603355, "print_duplex_ps": 140797166, "ps_pages_sum": 140800446, "n_pages": 18, "print_pdf_images": {"count": 36, "total": 49586921, "big": [2748730, 2748283, 2749941, 2751069, 2750006, 2749470, 2748178, 2748015, 2749931, 2749517, 2747993, 2748383, 2749753, 2749797, 2750194, 2749822, 2749702, 2749417], "small": [5457, 5458, 5459, 5475, 5445, 5459, 5442, 5471, 5466, 5521, 5506, 5507, 5508, 5524, 5499, 5511, 5492, 5520], "filters": ["/CCITTFaxDecode"]}}
+
+== (A) cmy: 4 blocks; prefix 310 B, suffix 25 B
+  plane {"block": 0, "plane": "0.000000 0.690196 1.000000 setrgbcolor", "w": 4608, "h": 6656, "ink": 7819472, "ink_frac": 0.25495, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "a85", "ps_data_bytes": 4795097, "exact_at_300": true}
+  plane {"block": 1, "plane": "0.941176 0.000000 0.752941 setrgbcolor", "w": 4608, "h": 6656, "ink": 7600812, "ink_frac": 0.24782, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "a85", "ps_data_bytes": 4790954, "exact_at_300": true}
+  plane {"block": 2, "plane": "1.000000 1.000000 0.000000 setrgbcolor", "w": 4608, "h": 6656, "ink": 7627432, "ink_frac": 0.24869, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "a85", "ps_data_bytes": 4790561, "exact_at_300": true}
+  plane {"block": 3, "plane": "0.000 0.000 0.000 1.000 setcmykcolor", "w": 56, "h": 6656, "ink": 33376, "ink_frac": 0.08954, "nonuniform_2x2": 4521, "translate": ["13.200000", "21.600000"], "scale": ["6.720000", "798.720000"], "enc": "hex", "ps_data_bytes": 93912, "nonuniform_bbox_cells_xy": [0, 2, 27, 3325], "exact_at_300": false}
+  GT planes equal to the decoded planes: [True, True, True] GT shape (3, 6656, 576)
+  overlaps {'CM': 0, 'CY': 0, 'MY': 0}
+
+== (A) cmy8: 2 blocks; prefix 321 B, suffix 25 B
+  plane {"block": 0, "plane": "C", "w": 4608, "h": 6656, "ink": 15359452, "ink_frac": 0.50078, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "hex", "ps_data_bytes": null, "exact_at_300": true}
+  plane {"block": 0, "plane": "M", "w": 4608, "h": 6656, "ink": 15352476, "ink_frac": 0.50056, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "hex", "ps_data_bytes": null, "exact_at_300": true}
+  plane {"block": 0, "plane": "Y", "w": 4608, "h": 6656, "ink": 14986984, "ink_frac": 0.48864, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "hex", "ps_data_bytes": null, "exact_at_300": true}
+  plane {"block": 0, "plane": "K", "w": 4608, "h": 6656, "ink": 0, "ink_frac": 0.0, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "hex", "ps_data_bytes": null, "exact_at_300": true}
+  plane {"block": 1, "plane": "0.000 0.000 0.000 1.000 setcmykcolor", "w": 56, "h": 6656, "ink": 38664, "ink_frac": 0.10373, "nonuniform_2x2": 5237, "translate": ["13.200000", "21.600000"], "scale": ["6.720000", "798.720000"], "enc": "hex", "ps_data_bytes": 93912, "nonuniform_bbox_cells_xy": [0, 2, 27, 3325], "exact_at_300": false}
+  GT planes equal to the decoded planes: [True, True, True] GT shape (3, 6656, 576)
+
+== (A) k: 2 blocks; prefix 308 B, suffix 25 B
+  plane {"block": 0, "plane": "0.000 0.000 0.000 1.000 setcmykcolor", "w": 4608, "h": 6656, "ink": 15336288, "ink_frac": 0.50003, "nonuniform_2x2": 0, "translate": ["21.120000", "21.600000"], "scale": ["552.960000", "798.720000"], "enc": "hex", "ps_data_bytes": 7727616, "exact_at_300": true}
+  plane {"block": 1, "plane": "0.000 0.000 0.000 1.000 setcmykcolor", "w": 56, "h": 6656, "ink": 32964, "ink_frac": 0.08844, "nonuniform_2x2": 4460, "translate": ["13.200000", "21.600000"], "scale": ["6.720000", "798.720000"], "enc": "hex", "ps_data_bytes": 93912, "nonuniform_bbox_cells_xy": [0, 2, 27, 3325], "exact_at_300": false}
+  GT planes equal to the decoded planes: [True] GT shape (6656, 576)
+  (B) cmy 0.000000 0.690196 1.000000 setrgbcolor {"plane": "0.000000 0.690196 1.000000 setrgbcolor", "raw600": 3833856, "zlib600": 991796, "png600": 866748, "raw300": 958464, "zlib300": 808965, "png300": 795514}
+  (B) cmy 0.941176 0.000000 0.752941 setrgbcolor {"plane": "0.941176 0.000000 0.752941 setrgbcolor", "raw600": 3833856, "zlib600": 980691, "png600": 860806, "raw300": 958464, "zlib300": 800837, "png300": 784549}
+  (B) cmy 1.000000 1.000000 0.000000 setrgbcolor {"plane": "1.000000 1.000000 0.000000 setrgbcolor", "raw600": 3833856, "zlib600": 982357, "png600": 861747, "raw300": 958464, "zlib300": 801835, "png300": 785176}
+  (B) cmy strip {"plane": "strip", "raw600": 46592, "zlib600": 2439, "png600": 2919}
+  (B) cmy composite {"bps": 2, "indices_used": [0, 1, 2, 3], "600": {"raw": 7667712, "zlib": 2287375, "png": 1972002, "png_bitdepth": 2}, "300": {"raw": 1916928, "zlib": 1917519, "png": 1922975, "png_bitdepth": 2}}
+  (B) cmy8 C {"plane": "C", "raw600": 3833856, "zlib600": 1153112, "png600": 991524, "raw300": 958464, "zlib300": 958765, "png300": 963150}
+  (B) cmy8 M {"plane": "M", "raw600": 3833856, "zlib600": 1153240, "png600": 991531, "raw300": 958464, "zlib300": 958765, "png300": 963149}
+  (B) cmy8 Y {"plane": "Y", "raw600": 3833856, "zlib600": 1152957, "png600": 990624, "raw300": 958464, "zlib300": 958765, "png300": 963154}
+  (B) cmy8 K {"plane": "K", "raw600": 3833856, "zlib600": 3737, "png600": 3801, "raw300": 958464, "zlib300": 951, "png300": 1011}
+  (B) cmy8 strip {"plane": "strip", "raw600": 46592, "zlib600": 2556, "png600": 3088}
+  (B) cmy8 composite {"bps": 4, "indices_used": [0, 2, 4, 6, 8, 10, 12, 14], "600": {"raw": 15335424, "zlib": 3512145, "png": 3095064, "png_bitdepth": 4}, "index_bytes_equal_cmyk_samples": true, "300": {"raw": 3833856, "zlib": 2908467, "png": 3388203, "png_bitdepth": 4}}
+  (B) k 0.000 0.000 0.000 1.000 setcmykcolor {"plane": "0.000 0.000 0.000 1.000 setcmykcolor", "raw600": 3833856, "zlib600": 1152979, "png600": 991513, "raw300": 958464, "zlib300": 958765, "png300": 963149}
+  (B) k strip {"plane": "strip", "raw600": 46592, "zlib600": 2443, "png600": 2947}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.8 s
+  cmy rendered colour of each index: {0: (255, 255, 255), 1: (0, 176, 255), 2: (240, 0, 192), 3: (255, 255, 0)}
+  cmy8 rendered colour of each index: {0: (255, 255, 255), 2: (255, 242, 0), 4: (236, 0, 140), 6: (237, 28, 36), 8: (0, 174, 239), 10: (0, 166, 80), 12: (46, 48, 146), 14: (54, 54, 57)}
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 4608 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 4608 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 4608 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 56 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 2304 /Rows 3328 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 2304 /Rows 3328 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 2304 /Rows 3328 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 56 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.0 s
+  built cmy ps masks300 a85: 3717172 B
+  built cmy ps masks600 a85g4: 8342478 B
+  built cmy ps masks300 a85g4: 6760716 B
+  built cmy ps masks600 a85flate: 3726838 B
+  built cmy ps masks300 a85flate: 3042525 B
+  built cmy ps idx600 a85: 9754199 B
+  built cmy ps idx300 a85: 2509663 B
+  built cmy ps idx600 a85flate: 2885579 B
+  built cmy ps idx300 a85flate: 2419647 B
+  built cmy8 ps cmyk300 hex: 7822384 B
+  built cmy8 ps cmyk600 a85: 19408970 B
+  built cmy8 ps cmyk300 a85: 4924527 B
+  built cmy8 ps cmyk600 a85flate: 4428634 B
+  built cmy8 ps cmyk300 a85flate: 3668140 B
+  built cmy8 ps idxrgb600 a85: 19409071 B
+  built cmy8 ps idxrgb300 a85: 4924628 B
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 4608 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 56 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.0 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 2304 /Rows 3328 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNODISPLAY -dNOSAFER -dBATCH -dNOPAUSE -c /f (<tmp> (w) file def /in (<tmp> (r) file def /out f << /K -1 /Columns 56 /Rows 6656 /BlackIs1 true >> /CCITTFaxEncode filter def /buf 65536 string def { in buf readstring exch out exch writestring not { exit } if } loop out closefile f closefile quit
+  -> exit 0, 0.1 s
+  built k ps masks300 hex: 2026574 B
+  built k ps masks600 a85: 4924381 B
+  built k ps masks300 a85: 1302109 B
+  built k ps masks600 a85g4: 3469243 B
+  built k ps masks300 a85g4: 2549352 B
+  built k ps masks600 a85flate: 1456397 B
+  built k ps masks300 a85flate: 1211733 B
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.8 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.1 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.1 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.3 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.8 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dMonoImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.7 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.9 s
+  gate cmy ps masks300 a85: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+  gate cmy ps masks300 a85g4: {'n': 0}
+  gate cmy ps masks600 a85g4: {'n': 0}
+  gate cmy ps masks600 a85flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+  gate cmy ps masks300 a85flate: {'n': 0}
+  gate cmy ps idx600 a85: {'n': 0}
+  gate cmy ps idx300 a85: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+  gate cmy ps idx300 a85flate: {'n': 0}
+  gate cmy ps idx600 a85flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.9 s
+  gate cmy8 ps cmyk300 hex: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.0 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.3 s
+  gate cmy8 ps cmyk300 a85: {'n': 0}
+  gate cmy8 ps cmyk600 a85: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.2 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.7 s
+  gate cmy8 ps cmyk600 a85flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.0 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+  gate cmy8 ps idxrgb600 a85: {'n': 0}
+  gate cmy8 ps cmyk300 a85flate: {'n': 0}
+  gate cmy8 ps idxrgb300 a85: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+  gate k ps masks300 hex: {'n': 0}
+  gate k ps masks600 a85: {'n': 0}
+  gate k ps masks300 a85: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.7 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+  gate k ps masks600 a85flate: {'n': 0}
+  gate k ps masks300 a85g4: {'n': 0}
+  gate k ps masks600 a85g4: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.5 s
+  gate k ps masks300 a85flate: {'n': 0}
+  gate cmy pdf masks600 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 1.0 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.5 s
+  gate cmy pdf masks600 ccitt (as sheets_e): {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.7 s
+  gate cmy pdf masks300 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.4 s
+  gate cmy pdf masks300 ccitt: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.3 s
+  gate cmy pdf idx600 flate: {'n': 0}
+  gate cmy pdf idx300 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.8 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.8 s
+  gate cmy8 pdf cmyk600 (as sheets_e): {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.6 s
+  gate cmy8 pdf cmyk600 flate: {'n': 0}
+  gate cmy8 pdf cmyk300 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.3 s
+  gate cmy8 pdf idxrgb600 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.5 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.3 s
+  gate cmy8 pdf idxrgb300 flate: {'n': 0}
+  gate k pdf masks600 ccitt (as sheets_e): {'n': 0}
+  gate k pdf masks600 flate: {'n': 0}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.4 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.3 s
+  gate k pdf masks300 ccitt: {'n': 0}
+  gate k pdf masks300 flate: {'n': 0}
+done 17:01:26
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+check cmy: render shape (7016, 4960, 3), colours [((0, 176, 255), 7819472), ((35, 31, 32), 33376), ((240, 0, 192), 7600812), ((255, 255, 0), 7627432), ((255, 255, 255), 11718268)]
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+check cmy: perturbed one cell at cell (1000,1000) -> {'n': 0} (expect 4 pixels at x 2176..2177, y 2180..2181)
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.7 s
+check cmy8: render shape (7016, 4960, 3), colours [((0, 166, 80), 3749112), ((0, 174, 239), 3748612), ((35, 31, 32), 38664), ((46, 48, 146), 4114104), ((54, 54, 57), 3747624), ((236, 0, 140), 3744732), ((237, 28, 36), 3746016), ((255, 242, 0), 3744232), ((255, 255, 255), 8166264)]
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.6 s
+check cmy8: perturbed one cell at cell (1000,1000) -> {'n': 4, 'bbox_xy': [2176, 2180, 2177, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2176..2177, y 2180..2181)
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.2 s
+check k: render shape (7016, 4960, 3), colours [((35, 31, 32), 15369252), ((255, 255, 255), 19430108)]
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.3 s
+check k: perturbed one cell at cell (1000,1000) -> {'n': 4, 'bbox_xy': [2176, 2180, 2177, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2176..2177, y 2180..2181)
+check cmy: cell (row, col) (1000, 1001) is white in all planes; C at the earlier cell (1000,1000): [False, True, False]
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.3 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+check cmy: one white cell made C -> {'n': 4, 'bbox_xy': [2178, 2180, 2179, 2181], 'in_strip_x110_166': 0, 'in_field_x176_4784': 4} (expect 4 pixels at x 2178.., y 2180..)
+== pdf/cmy8-pdf-cmyk600-flate.pdf
+== pdf/cmy8-pdf-idxrgb600-flate.pdf
+== pdf/cmy-pdf-masks600-flate.pdf
+== pdf/cmy-pdf-idx300-flate.pdf
+== pdf/cmy8-pdf-cmyk600-flate.pdf
+   b' obj <</Subtype/Image /ImageMask true /Width 56 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 56>>/Length 6083>>'
+   b' obj <</Subtype/Image /ColorSpace/DeviceCMYK /Width 4608 /Height 6656 /BitsPerComponent 1 /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 4608 /Colors 4>>/Length 4320293>>'
+== pdf/cmy8-pdf-idxrgb600-flate.pdf
+   b' obj <</Subtype/Image /ImageMask true /Width 56 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 56>>/Length 6083>>'
+   b' obj <</Subtype/Image /ColorSpace 7 0 R /Width 4608 /Height 6656 /BitsPerComponent 4 /Filter/FlateDecode/Length 3512146>>'
+   cs b'[/Indexed\n/DeviceRGB\n15\n(\\377\\377\\377\\377\\377\\377\\377\\362\\000\\377\\377\\377\\354\\000\\214\\377\\377\\377\\355\\034$\\377\\377\\377\\0'
+== pdf/cmy-pdf-masks600-flate.pdf
+   b' obj <</Subtype/Image /ImageMask true /Width 56 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 56>>/Length 3844>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 4608>>/Length 1266870>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 4608>>/Length 1264705>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 4608>>/Length 1281888>>'
+== pdf/cmy-pdf-idx300-flate.pdf
+   b' obj <</Subtype/Image /ImageMask true /Width 56 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/FlateDecode /DecodeParms<</Predictor 15 /Columns 56>>/Length 3844>>'
+   b' obj <</Subtype/Image /ColorSpace 7 0 R /Width 2304 /Height 3328 /BitsPerComponent 2 /Filter/FlateDecode/Length 1917519>>'
+   cs b'[/Indexed\n/DeviceRGB\n3\n(\\377\\377\\377\\000\\260\\377\\360\\000\\300\\377\\377\\000)]endobj\n10 0 obj\n<</R7\n7 0 R>>\nendobj\n11 0 obj\n'
+== pdf/cmy-pdf-masks600-ccitt-as-sheets-e.pdf
+   b' obj <</Subtype/Image /ImageMask true /Width 56 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 56>>/Length 5518>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 4608>>/Length 2346617>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 4608>>/Length 2344675>>'
+   b' obj <</Subtype/Image /ImageMask true /Width 4608 /Height 6656 /BitsPerComponent 1 /Decode[1 0] /Filter/CCITTFaxDecode /DecodeParms<</K -1 /Columns 4608>>/Length 2369797>>'
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.7 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+lab2 {'variant': 'ps idxcmyk600 a85 (LL2)', 'bytes': 19409104, 'whole': 135863728, 'gate': {'n': 0}}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 1.0 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.5 s
+lab2 {'variant': 'pdf idxcmyk600 flate', 'bytes': 3520220, 'whole': 24641540, 'gate': {'n': 0}, 'images': [{'w': 56, 'h': 6656, 'length': 6083, 'filter': '/CCITTFaxDecode', 'imagemask': 'true', 'colorspace': None, 'bpc': '1'}, {'w': 4608, 'h': 6656, 'length': 3512146, 'filter': '/FlateDecode', 'imagemask': None, 'colorspace': '7 0 R', 'bpc': '4'}]}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+lab2 {'variant': 'ps idxcmyk600 a85flate (LL3)', 'bytes': 4428768, 'whole': 31001376, 'gate': {'n': 0}}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+lab2 {'variant': 'ps idxcmyk300 a85 (LL2)', 'bytes': 4924661, 'whole': 34472627, 'gate': {'n': 0}}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoFilterColorImages=false -dAutoFilterGrayImages=false -dAutoFilterMonoImages=false -dDownsampleMonoImages=false -dDownsampleColorImages=false -dDownsampleGrayImages=false -dColorImageFilter=/FlateEncode -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.5 s
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> -dFirstPage=1 -dLastPage=1 <tmp>
+  -> exit 0, 0.4 s
+lab2 {'variant': 'pdf idxcmyk300 flate', 'bytes': 2916541, 'whole': 20415787, 'gate': {'n': 0}, 'images': [{'w': 56, 'h': 6656, 'length': 6083, 'filter': '/CCITTFaxDecode', 'imagemask': 'true', 'colorspace': None, 'bpc': '1'}, {'w': 2304, 'h': 3328, 'length': 2908467, 'filter': '/FlateDecode', 'imagemask': None, 'colorspace': '7 0 R', 'bpc': '4'}]}
+$ /opt/homebrew/bin/gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=tiff24nc -r600 -sOutputFile=<tmp> <tmp>
+  -> exit 0, 0.4 s
+lab2 {'variant': 'ps idxcmyk300 a85flate (LL3)', 'bytes': 3668274, 'whole': 25677918, 'gate': {'n': 0}}
+[/Indexed [/Indexed
+/DeviceCMYK
+15

@@ -6,6 +6,11 @@ from pathlib import Path
 
 import numpy as np
 
+# Step facts split to data_steps at data.py's 1000-line seam, 2026-11-21.
+# StepsMeasured and StepsAxisMark, the profile's event, joined it 2026-11-22.
+from .data_steps import (CaptureSteps, StepAxis,  # noqa: F401
+                         StepsAxisMark, StepsMeasured)
+
 WindowId = tuple[str, int, int, tuple[int, int, int, int]]
 RegionKey = tuple[str, int, int]
 LaneKey = tuple[str, int]
@@ -121,6 +126,16 @@ class Placement:
     rot_k: int
     page_origin_yx: tuple[int, int]
     native_affine: tuple[float, float, float, float, float, float]
+    #: Native px per cell: `page_map.native_pitch_px(native_affine)`, to
+    #: the bit, written by the receiver only where the native affine is
+    #: (birth in `place_pass.run_window_pass`, revision in
+    #: `refine.revised_placement`).  Stored because the snapshot, the
+    #: analyzer, the events and the instruments read it.  Two kinds of
+    #: placement can carry another number: one from a snapshot written
+    #: before revisions wrote the pitch, whose refined placements keep
+    #: their birth pitch (off by last bits) until their next revision, as
+    #: the snapshot has no version guard; and one a test or instrument
+    #: builds with a pitch of its own.
     pitch_px: float
     route: str
     #: The addressed cells, WINDOW-LOCAL and int16: non-negative, never
@@ -140,6 +155,25 @@ class Placement:
     #: Written only by `refine.revised_placement`; read only by the
     #: refinement guard (RULINGS.md D4).  Not in `placement_ordinal`.
     stood_affines: StoodPoses = ()
+    #: THE TERMS THE POSE WAS FITTED WITH (STEP-TERMS-PLAN section 3), a
+    #: fitted output like `local_cells_yx`: the mapping's `pose_for` (F0b)
+    #: reads them and no reader does; neither is in `affine_changed`.  `()`
+    #: is the one spelling of empty, which every placement carries where
+    #: its window held no line.  `print_steps`: per LOCAL axis (y, x) the
+    #: stepped cells int16 with their dots int8 and sign int8, and then k,
+    #: the dots per cell of the capture's file (`CaptureSteps.k`, held to
+    #: the format's `color_sites.cell_dots_of` where the engine folds the
+    #: file), which the dots need to become cells, so that
+    #: `page_map.pose_for` takes nothing from a reader (STEP-TERMS-PLAN
+    #: F3, 2026-11-21):
+    #: `((cells, dots, sign), (cells, dots, sign), k)`.
+    print_steps: tuple = ()
+    #: `scan_joints`: per SCAN axis (y, x) the joints the window's fit
+    #: read, `((position, size), (position, size))`, float64, NATIVE PX BY
+    #: CENTRE: the capture's own numbers (`CaptureSteps`), the scan
+    #: position sorted and the signed size (+ lost, - doubled), which
+    #: `pose_for` takes to any reader's level and gauge.
+    scan_joints: tuple[tuple[np.ndarray, ...], ...] = ()
 
 
 ROUTE_REFINE: str = "refine"
@@ -500,10 +534,14 @@ class SnapshotReplayed:
 
     Pure accounting for diag: the engine appends it and never reads it.
     Without it a resumed run's status counts only this run's own tile
-    outcomes and prints CERTIFIED 0 over a verified close.
+    outcomes and prints CERTIFIED 0 over a verified close.  `pages` are
+    the pages of the replayed placements and certificates, sorted and
+    unique: a replayed placement emits no `PoseCommitted`, so without
+    them diag lists only page 0 until a new placement lands.
     """
     facts: tuple[tuple[str, int], ...]
     certified: int
+    pages: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -613,6 +651,25 @@ class WorkerRetired:
     """
     plugin: str
     subject: object
+    cause: str
+
+
+@dataclass(frozen=True)
+class PluginSwitched:
+    """The operator's row switch, as the engine APPLIED it (2026-11-21).
+
+    `off` is the set of rows whose seats are parked from here: the
+    frontier holds no entry of theirs, a seat they take waits beside
+    it, and nothing of theirs fires until they are on again.  `cause`
+    is `operator` for a click on the diag pane's checkbox and `all_on`
+    for the engine's own rule -- nothing in flight and nothing left to
+    pop but a live parked seat, so every row flips on rather than let
+    the run end with work standing (operator.PluginSwitch).  One event
+    per
+    CHANGE of the applied set, at the loop top where it is applied; a
+    run nobody clicks on emits none.
+    """
+    off: tuple[str, ...]
     cause: str
 
 
@@ -818,10 +875,12 @@ Event = (
     | SnapshotReplayed
     | SurveyDone
     | SurveyPitchFallback
+    | StepsMeasured
     | PoseCommitted
     | WindowSettled
     | WorkerSeated
     | WorkerRetired
+    | PluginSwitched
     | EngineStat
     | WordOutcome
     | AddressCoverage
@@ -845,11 +904,17 @@ class PluginRow:
     words: int = 0
 
 
+#: `input_digests` is the scheduler trace's, and None unless it is armed
+#: (MAIN-THREAD-2026-11-27 4.4): a tile row's job builds its cut, so it
+#: takes the cut's `(kind, digest, bare digest)` itself, after its meter
+#: is read, and the merge hands them to `sched_trace.fire_done`.  No
+#: fold and no decision reads it.
 @dataclass(frozen=True)
 class JobResult:
     facts: tuple[object, ...]
     events: tuple[object, ...]
     cpu_s: float
+    input_digests: tuple[str, str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -888,3 +953,6 @@ class DecodeRequest:
     #: Per scan, True where it was declared with `--dpi-force`; empty
     #: means none was (the engine pads with False to one per scan).
     dpi_forced: tuple[bool, ...] = ()
+    #: `--sawtooth` files (`lib/sawtooth_file`), each matched to its scan
+    #: by sha256 and folded as its `CaptureSteps` at the start of a run.
+    sawtooth: tuple[Path, ...] = ()

@@ -18,7 +18,6 @@ from holo.receiver.tests import _h3_support
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
-# `test_arms_retry_is_armed_by_the_attempt_alone_not_by_close_readiness`,
 # `test_bp_budget_is_a_property_of_the_stage_alone`,
 # `test_failed_scan_yields_exactly_one_retry_subject`,
 # `test_failed_union_yields_a_ppc_scoped_retry_subject`,
@@ -89,11 +88,6 @@ def test_the_freeze_row_is_deleted_and_assembly_is_fire_time():
     checks.check("data.TileEvidence is deleted",
                  not hasattr(data, "TileEvidence"),
                  "the TileEvidence fact died with the freeze row")
-    for symbol in ("TileCut", "assemble_tile", "assemble_union",
-                   "cover_keys", "evidence_cover_cells",
-                   "color_cover_cells"):
-        checks.check(f"tiles.{symbol} exists", hasattr(tiles, symbol),
-                     "fire-time assembly is the replacement mechanism")
     checks.assert_clean()
 
 
@@ -121,15 +115,10 @@ def test_bp_budget_is_a_property_of_the_stage_alone():
 
 
 def test_arms_retry_is_armed_by_the_attempt_alone_not_by_close_readiness():
-    fact = _attempt_fact(tiles.STAGE_SCAN, tiles.OUTCOME_FAILED)
-    assert tiles.arms_retry(fact, False) is True
-    _h3_support.assert_measured(
-        "arms_retry parameters",
-        tuple(inspect.signature(tiles.arms_retry).parameters),
-        ("fact", "certified"))
-    source = inspect.getsource(tiles.arms_retry)
-    for forbidden in ("close", "ready", "k_total", "metadata"):
-        assert forbidden not in source, forbidden
+    """Two inputs, the attempt and its tile's certified flag: no third
+    one a close readiness could enter by (test diet of 2026-11-24,
+    SUITE-AUDIT-2026-11 R2 F7: the arity alone, not its spellings)."""
+    assert len(inspect.signature(tiles.arms_retry).parameters) == 2
 
 
 @pytest.mark.parametrize(
@@ -269,36 +258,18 @@ def test_merge_certificate_accepts_the_first_and_keeps_the_standing_source():
 
 
 def test_merge_certificate_raises_on_conflicting_user_bits():
+    # The second certificate differs from the first in ONE bit: a conflict
+    # test that flips every bit passes a comparison that sees a conflict only
+    # when all bits differ (whole-lane review 2026-11-24, folded from the
+    # retired mint walk).
+    bits_b = np.zeros(4, np.uint8)
+    bits_b[3] = 1
     certs: dict = {}
     tiles.merge_certificate(certs, _certificate(np.zeros(4, np.uint8), "a"))
     with pytest.raises(data.IntegrityError) as excinfo:
-        tiles.merge_certificate(
-            certs, _certificate(np.ones(4, np.uint8), "b"))
+        tiles.merge_certificate(certs, _certificate(bits_b, "b"))
     assert "conflicting certificates" in str(excinfo.value)
     assert "certify different user bits" in str(excinfo.value)
-
-
-# Moved here from test_h3_drift_receiver.py when the v1 receiver was retired
-# 2026-09-05: it never had a v1 oracle — it is holo3 mint logic that sat in
-# the drift module because the tile attempts around it were compared against
-# `holo.receive.tiles`.  It walks the whole mint boundary in one go: accept,
-# ignore the duplicate without losing the standing source, refuse the
-# conflict.
-def test_conflicting_certificate_mint_raises_integrity_error():
-    bits_a = np.zeros(8, np.uint8)
-    bits_b = bits_a.copy()
-    bits_b[3] = 1
-    certs: dict = {}
-    tiles.merge_certificate(certs, data.Certificate(0, 1, 2, "main", bits_a,
-                                                    "tiles/scan"))
-    tiles.merge_certificate(certs, data.Certificate(0, 1, 2, "main", bits_a,
-                                                    "tiles/union"))
-    assert len(certs) == 1
-    assert certs[(0, 1, 2, "main")].source == "tiles/scan"
-    with pytest.raises(data.IntegrityError):
-        tiles.merge_certificate(certs, data.Certificate(0, 1, 2, "main",
-                                                        bits_b,
-                                                        "tiles/union"))
 
 
 def test_merge_certificate_separates_streams_at_one_address():
@@ -453,8 +424,11 @@ def test_done_tile_grid_marks_only_fully_certified_tiles(cmy8_row):
 
 def _identity_pose(pitch_px: float, origin_yx: tuple[int, int],
                    extent: tuple[int, int, int, int]) -> tuple:
-    affine = (pitch_px, 0.0, float(origin_yx[0]),
-              0.0, pitch_px, float(origin_yx[1]))
+    """Region cells are page cells: page cell c by edge goes to native
+    pixel `origin + pitch * c - 1/2` by centre, where the frame's region
+    cell c starts (`page_map.region_to_native`)."""
+    affine = (pitch_px, 0.0, float(origin_yx[0]) - 0.5,
+              0.0, pitch_px, float(origin_yx[1]) - 0.5)
     return (0, extent, affine)
 
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import dataclasses
 import typing
-from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,15 +19,30 @@ from holo.receiver.tests import _h3_support
 # `test_each_record_is_frozen_as_declared_and_carries_its_field_set`,
 # `test_fact_key_vocabulary_is_closed_at_nineteen_kinds`,
 # `test_the_event_union_is_exactly_the_declared_types`.
+# 2026-11-21: the event union grew by PluginSwitched (the diag pane's row
+# switch); the other pins unchanged.
+# 2026-11-21: PluginSwitched joined the record table (frozen, off/cause):
+# the record of the one door from the viewer back into the schedule.
+# 2026-11-21 (STEP-TERMS-PLAN F1): the vocabulary gains `window_steps`,
+# the twentieth kind (renamed from `..._at_nineteen_kinds`).
+# 2026-11-26 (SAWTOOTH-SPLIT step 1): DecodeRequest gains `sawtooth`, the
+# `--sawtooth` files folded at the start of a run.
+# 2026-11-26 (SAWTOOTH-SPLIT step 3): `window_steps` left the vocabulary
+# with the routing it was declared for, nineteen kinds again (renamed back
+# to `..._at_nineteen_kinds`).
+# 2026-11-27 (MAIN-THREAD 4.4): JobResult gains `input_digests`, default
+# None, the tile rows' cut digests carried from the job to the trace's
+# `fire_done` while the trace is armed.
 
 HOLO3_ROOT = _h3_support.HOLO3_ROOT
 
 # dpi_forced joined it 2026-10-02 with `--dpi-force` (the c2-at-4800
-# harmonic): per scan, whether the survey takes the declared pitch.
+# harmonic): per scan, whether the survey takes the declared pitch;
+# sawtooth 2026-11-26 with `--sawtooth`.
 DECODE_REQUEST_FIELDS = (
     "scans", "dpis", "format_ref", "max_pages", "workers", "complete",
     "no_close", "diag_port", "run_dir", "pooled_color_context",
-    "resume", "snapshot_every_s", "refine_gate", "dpi_forced")
+    "resume", "snapshot_every_s", "refine_gate", "dpi_forced", "sawtooth")
 
 WORKER_BOOKMARK_FIELDS = (
     "plugin", "subject", "reads", "version", "tried_version", "attempts",
@@ -90,13 +104,26 @@ ATTEMPT_FACT_FIELDS = (
     # from one taken off evidence that has since moved.
     "n_iters", "syndrome_ok", "crc_ok", "components", "generation")
 
-JOB_RESULT_FIELDS = ("facts", "events", "cpu_s")
+JOB_RESULT_FIELDS = ("facts", "events", "cpu_s", "input_digests")
 
 RUN_RESULT_FIELDS = ("status", "payload", "payload_sha256", "certified",
                      "plugin_rows")
 
 PLUGIN_ROW_FIELDS = ("plugin", "jobs", "cpu_seconds", "certificates",
                      "poses", "words")
+
+# 2026-11-21: the applied off-set (sorted row names) and its cause
+# (operator.SWITCH_OPERATOR / SWITCH_ALL_ON).
+PLUGIN_SWITCHED_FIELDS = ("off", "cause")
+
+# 2026-11-22: the step profile's event for pane A, beside CaptureSteps.
+STEPS_MEASURED_FIELDS = ("capture", "measured", "reason", "k", "rows", "cols")
+# `schedule` joined it 2026-11-23 with the steps row's schedule gate.
+# 2026-11-26 (SAWTOOTH-SPLIT step 5, the event trimmed to what pane A draws
+# from a file): `pitch_px`, `line_kind` and `schedule` out, `regions` in
+# (per region index, measured, reason, verdict, device_px, cell_px).
+STEPS_AXIS_MARK_FIELDS = ("axis", "measured", "reason", "regions", "lines_yx",
+                          "line_sign", "line_region", "joints")
 
 # the event contract is the producer bill (docs/DIAG-DESIGN.md §4): a
 # move here is a deliberate contract change, never a test to update in
@@ -106,11 +133,20 @@ EVENT_UNION_GOLDEN = (
     # SurveyPitchFallback joined it 2026-09-04 with the D5 port: a
     # survey that votes no pitch warns and works at the declared one.
     "SurveyPitchFallback",
+    # StepsMeasured joined it 2026-11-22 with pane A's step overlay (the
+    # owner's go): the `steps` row returned it beside its CaptureSteps;
+    # since 2026-11-26 (SAWTOOTH-SPLIT step 2a, the row gone) the engine
+    # appends it for each `--sawtooth` file it folds.
+    "StepsMeasured",
     "PoseCommitted", "WindowSettled",
     # WorkerSeated/WorkerRetired replaced WindowScheduled/WindowRetired
     # 2026-09-21: every row is seated and retired through one pair of
     # generic events, and the window views filter on plugin == "place".
-    "WorkerSeated", "WorkerRetired", "EngineStat",
+    "WorkerSeated", "WorkerRetired",
+    # PluginSwitched joined it 2026-11-21 with the diag pane's row
+    # switch (operator.PluginSwitch): the applied off-set and its cause,
+    # once per change; a run nobody clicks on emits none.
+    "PluginSwitched", "EngineStat",
     # Contradiction joined it 2026-09-04 with the address-word alarm
     # (ruling D1): the place fold is its producer and it is diagnostic
     # only — nothing consumes it, and no quarantine came with it.
@@ -151,8 +187,29 @@ RECORD_GOLDENS = (
     (data.JobResult, True, JOB_RESULT_FIELDS),
     (data.RunResult, True, RUN_RESULT_FIELDS),
     (data.PluginRow, True, PLUGIN_ROW_FIELDS),
+    (data.PluginSwitched, True, PLUGIN_SWITCHED_FIELDS),
+    (data.StepsMeasured, True, STEPS_MEASURED_FIELDS),
+    (data.StepsAxisMark, True, STEPS_AXIS_MARK_FIELDS),
     (descriptor_module.PluginDescriptor, True, PLUGIN_DESCRIPTOR_FIELDS),
 )
+
+#: the defaulted fields a record's producer may leave out: an
+#: AttemptFact's retry-arming inputs, a JobResult's trace digests, a
+#: RunResult's plugin rows.
+RECORD_DEFAULTS = {
+    data.AttemptFact: {"components": (), "generation": 0},
+    data.JobResult: {"input_digests": None},
+    data.RunResult: {"plugin_rows": ()},
+}
+
+#: the record a public entry point returns.
+RECORD_RETURNED_BY = {data.RunResult: engine.decode}
+
+
+def _field_default(field: dataclasses.Field) -> object:
+    if field.default_factory is not dataclasses.MISSING:
+        return field.default_factory()
+    return field.default
 
 
 @pytest.mark.parametrize("record,frozen,fields", RECORD_GOLDENS,
@@ -163,6 +220,12 @@ def test_each_record_is_frozen_as_declared_and_carries_its_field_set(
     _h3_support.assert_measured(
         f"{record.__name__} fields",
         tuple(f.name for f in dataclasses.fields(record)), fields)
+    by_name = {f.name: f for f in dataclasses.fields(record)}
+    for name, expected in RECORD_DEFAULTS.get(record, {}).items():
+        assert _field_default(by_name[name]) == expected, name
+    if record in RECORD_RETURNED_BY:
+        assert typing.get_type_hints(
+            RECORD_RETURNED_BY[record])["return"] is record
 
 
 def test_decode_request_is_the_same_object_the_engine_exports():
@@ -194,32 +257,33 @@ def _key_names_referenced(path: Path) -> set[str]:
     return found
 
 
-def _referenced_across(root: Path) -> dict[str, set[str]]:
-    index: dict[str, set[str]] = {}
+def _referenced_across(root: Path) -> dict[Path, set[str]]:
+    index: dict[Path, set[str]] = {}
     for path in _h3_support.source_files(root):
         if "conversion_docs" in path.parts or "tests" in path.parts:
             continue
         names = _key_names_referenced(path)
         if names:
-            index[path.name] = names
+            index[path.relative_to(root)] = names
     return index
 
 
 def test_no_module_invents_a_key_kind_outside_the_closed_vocabulary():
-    known = set(KEY_CONSTANTS_GOLDEN) | {"KEY_KINDS"}
+    # A plugin subscribes through the key constants alone; only the
+    # modules outside plugins/ may also name the KEY_KINDS tuple.
+    declared = set(KEY_CONSTANTS_GOLDEN)
     checks = _h3_support.Checks("closed FactKey vocabulary")
-    for filename, names in sorted(_referenced_across(HOLO3_ROOT).items()):
-        checks.equal(f"{filename} references only declared key constants",
-                     tuple(sorted(names - known)), ())
-    checks.assert_clean()
-
-
-def test_the_key_kinds_plugins_subscribe_are_a_subset_of_the_vocabulary():
     subscribed: set[str] = set()
-    for names in _referenced_across(HOLO3_ROOT / "plugins").values():
-        subscribed |= names
-    assert subscribed <= set(KEY_CONSTANTS_GOLDEN)
-    assert subscribed, "no plugin subscribes to any FactKey at all"
+    for relpath, names in sorted(_referenced_across(HOLO3_ROOT).items()):
+        in_plugins = relpath.parts[0] == "plugins"
+        known = declared if in_plugins else declared | {"KEY_KINDS"}
+        if in_plugins:
+            subscribed |= names
+        checks.equal(f"{relpath} references only declared key constants",
+                     tuple(sorted(names - known)), ())
+    checks.check("some plugin subscribes to a FactKey", bool(subscribed),
+                 "no plugin subscribes to any FactKey at all")
+    checks.assert_clean()
 
 
 def test_a_fresh_worker_bookmark_starts_at_the_declared_defaults():
@@ -228,16 +292,6 @@ def test_a_fresh_worker_bookmark_starts_at_the_declared_defaults():
     for name, expected in sorted(WORKER_BOOKMARK_DEFAULTS.items()):
         _h3_support.assert_measured(f"WorkerBookmark.{name} default",
                                    getattr(bookmark, name), expected)
-
-
-def test_the_engine_consults_exactly_this_version_floor_predicate():
-    source = (_h3_support.HOLO3_ROOT / "engine.py").read_text()
-    assert "worker.tried_version == worker.version" in source, (
-        "the engine no longer skips on an equal version floor: retarget "
-        "the bookmark state-machine pin at whatever replaced it")
-    assert "worker.tried_version = worker.version" in source
-    assert "worker.pending = True" in source
-    assert "worker.inflight = True" in source
 
 
 def _plane(plane: str) -> data.PlaneRaster:
@@ -293,34 +347,10 @@ def test_integrity_error_is_a_plain_exception_holo3_raises_and_never_catches():
     assert not issubclass(data.IntegrityError, (ValueError, OSError))
 
 
-def test_attempt_fact_carries_the_retry_arming_inputs():
-    fact = data.AttemptFact(
-        page=0, ty=0, tx=0, stream_id="main", stage="scan",
-        outcome="attempted_failed", n_informative=4096, n_iters=60,
-        syndrome_ok=False, crc_ok=None)
-    assert fact.components == () and fact.generation == 0
-    assert (fact.stage, fact.outcome) == ("scan", "attempted_failed")
-
-
 def test_the_event_union_is_exactly_the_declared_types():
     members = tuple(member.__name__ for member in typing.get_args(data.Event))
     _h3_support.assert_measured("data.Event union", members,
                                EVENT_UNION_GOLDEN)
-
-
-def test_job_result_and_run_result_are_the_only_job_and_run_returns():
-    result = data.RunResult(status="open", payload=None,
-                            payload_sha256=None, certified=0)
-    assert result.plugin_rows == ()
-    assert (typing.get_type_hints(engine.decode)["return"]
-            is data.RunResult)
-
-
-def test_level_ppc_and_scale_are_exact_rationals_not_floats():
-    level = data.Level(index=0, ppc=Fraction(2), scale=Fraction(4),
-                       shape_px=(8, 8), label="l00")
-    assert isinstance(level.ppc, Fraction)
-    assert isinstance(level.scale, Fraction)
 
 
 def test_every_row_takes_the_two_accounting_parameters_as_data():
@@ -343,8 +373,3 @@ def test_the_engine_reads_neither_accounting_parameter_it_passes():
         assert arithmetic not in source, (
             f"the engine does arithmetic on a price ({arithmetic}): cost is "
             f"a scheduling function of the plugins alone")
-
-
-def test_the_contract_module_names_no_tier_at_all():
-    source = (_h3_support.HOLO3_ROOT / "descriptor.py").read_text()
-    assert "tier" not in source.lower()

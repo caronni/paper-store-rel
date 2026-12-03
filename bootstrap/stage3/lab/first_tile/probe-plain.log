@@ -1,0 +1,89 @@
+[plain] scratch/typed-11-08/stage3p1-600dpi.pgm: 5104 x 7016, trial pitch 3.003 px
+[plain] edge estimate: 4.4141654360081555
+[plain] 1. the lock at the nine seeds
+  seed (0.5,0.5) px (3508,2552): sweep best at +8.5 deg: variance 53447, phase (+0.36, -0.02) cell, best/worst 1.13  -> REFUSED (ratio <= 1.2)
+  seed (0.35,0.5) px (2456,2552): sweep best at -1.0 deg: variance 52830, phase (+0.11, -0.01) cell, best/worst 1.26
+  seed (0.35,0.5) px (2456,2552): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 7), (1024, 2), (2048, 0)]; 66 points, 60 within 0.3 cell; fit |si| 3.0126 |sj| 3.0045 px (+0.32%, +0.05% of trial), angle -0.09 deg, cos(si,sj) 0.0020 -> LATTICE
+  seed (0.65,0.5) px (4560,2552): sweep best at -0.5 deg: variance 47472, phase (-0.13, +0.31) cell, best/worst 1.24
+  seed (0.65,0.5) px (4560,2552): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 6), (1024, 2), (2048, 0)]; 65 points, 60 within 0.3 cell; fit |si| 3.0138 |sj| 3.0059 px (+0.36%, +0.10% of trial), angle -0.08 deg, cos(si,sj) 0.0025 -> LATTICE
+  seed (0.5,0.3) px (3508,1531): sweep best at -0.5 deg: variance 50797, phase (-0.31, -0.06) cell, best/worst 1.35
+  seed (0.5,0.3) px (3508,1531): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 7), (1024, 4), (2048, 0)]; 68 points, 55 within 0.3 cell; fit |si| 3.0267 |sj| 3.0173 px (+0.79%, +0.48% of trial), angle +0.01 deg, cos(si,sj) 0.0021 -> LATTICE
+  seed (0.5,0.7) px (3508,3573): sweep best at -0.5 deg: variance 50927, phase (+0.31, +0.06) cell, best/worst 1.22
+  seed (0.5,0.7) px (3508,3573): rings (radius, points) [(4, 8), (8, 7), (16, 8), (32, 8), (64, 8), (128, 8), (256, 5), (512, 7), (1024, 4), (2048, 0)]; 64 points, 54 within 0.3 cell; fit |si| 3.0337 |sj| 3.0071 px (+1.02%, +0.13% of trial), angle +0.05 deg, cos(si,sj) 0.0026 -> LATTICE
+  seed (0.3,0.3) px (2105,1531): sweep best at -0.5 deg: variance 54068, phase (+0.06, -0.06) cell, best/worst 1.23
+  seed (0.3,0.3) px (2105,1531): rings (radius, points) [(4, 7), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 6), (1024, 2), (2048, 0)]; 64 points, 61 within 0.3 cell; fit |si| 3.0106 |sj| 3.0030 px (+0.25%, +0.00% of trial), angle -0.05 deg, cos(si,sj) 0.0001 -> LATTICE
+  seed (0.7,0.7) px (4911,3573): sweep best at +0.0 deg: variance 53626, phase (-0.06, -0.55) cell, best/worst 1.24
+  seed (0.7,0.7) px (4911,3573): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 7), (1024, 3), (2048, 0)]; 67 points, 64 within 0.3 cell; fit |si| 3.0110 |sj| 3.0038 px (+0.27%, +0.03% of trial), angle +0.03 deg, cos(si,sj) 0.0000 -> LATTICE
+  seed (0.3,0.7) px (2105,3573): sweep best at -0.5 deg: variance 55405, phase (-0.50, +0.35) cell, best/worst 1.30
+  seed (0.3,0.7) px (2105,3573): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 7), (1024, 3), (2048, 0)]; 67 points, 60 within 0.3 cell; fit |si| 3.0131 |sj| 3.0053 px (+0.34%, +0.08% of trial), angle +0.00 deg, cos(si,sj) 0.0000 -> LATTICE
+  seed (0.7,0.3) px (4911,1531): sweep best at -0.5 deg: variance 56865, phase (-0.41, +0.30) cell, best/worst 1.31
+  seed (0.7,0.3) px (4911,1531): rings (radius, points) [(4, 8), (8, 8), (16, 8), (32, 8), (64, 8), (128, 8), (256, 8), (512, 7), (1024, 4), (2048, 0)]; 68 points, 64 within 0.3 cell; fit |si| 3.0058 |sj| 3.0017 px (+0.09%, -0.04% of trial), angle -0.06 deg, cos(si,sj) 0.0016 -> LATTICE
+[plain] 8 lattices of 9 seeds, 28 s
+[plain] 2. first_tile blocks on lattice 0 (seed (0.35,0.5)): origin (2456.0,2552.1), |si| 3.0126 |sj| 3.0045, aperture 2 px step 1
+   block (-96,-96): thr 505, ink 0.57; pad-exact candidates 1154 of 65536; ORACLE best: 3 of 100 wrong at rot 2 R 81 C 58 -> page 0 tile (22, 11); of the 23 bits first_tile needs exact, 0 wrong  [first_tile would take it]
+      tiles seen (err, rot, R, C): p0(22, 11):3, p0(22, 10):9, p0(23, 11):10, p0(23, 10):14, p1(24, 2):24, p0(34, 15):25, p1(26, 11):25, p1(29, 7):25, p1(30, 9):25, p1(31, 7):25, p1(34, 22):25, p0(20, 7):25
+      first_tile itself: (3, 2, -15, -38, 539)
+   block (-300,-96): thr 508, ink 0.58; pad-exact candidates 1188 of 65536; ORACLE best: 8 of 100 wrong at rot 2 R 29 C 58 -> page 0 tile (26, 11); of the 23 bits first_tile needs exact, 4 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(26, 11):8, p0(25, 11):9, p0(25, 10):11, p0(26, 10):16, p0(7, 5):23, p0(7, 22):24, p0(21, 22):25, p0(26, 20):25, p1(17, 7):25, p1(5, 14):25, p0(0, 3):25, p0(27, 22):25
+      first_tile itself: None
+   block (+108,-96): thr 506, ink 0.58; pad-exact candidates 1169 of 65536; ORACLE best: 9 of 100 wrong at rot 2 R 5 C 58 -> page 0 tile (20, 11); of the 23 bits first_tile needs exact, 2 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(20, 11):9, p0(20, 10):10, p0(19, 10):11, p0(19, 11):19, p0(24, 18):22, p0(7, 12):24, p0(30, 11):24, p0(32, 13):24, p0(7, 4):24, p0(27, 12):25, p0(27, 14):25, p1(5, 10):25
+      first_tile itself: None
+   block (-96,-300): thr 511, ink 0.58; pad-exact candidates 1242 of 65536; ORACLE best: 10 of 100 wrong at rot 2 R 17 C 6 -> page 0 tile (23, 15); of the 23 bits first_tile needs exact, 1 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 15):10, p0(23, 14):11, p0(22, 14):14, p1(30, 9):23, p0(20, 18):24, p0(30, 14):24, p0(33, 23):24, p1(4, 4):24, p1(32, 11):24, p1(34, 17):24, p1(6, 0):24, p0(5, 17):25
+      first_tile itself: None
+   block (-96,+108): thr 508, ink 0.57; pad-exact candidates 1281 of 65536; ORACLE best: 8 of 100 wrong at rot 2 R 17 C 46 -> page 0 tile (23, 8); of the 23 bits first_tile needs exact, 4 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 8):8, p0(22, 8):8, p0(22, 7):9, p0(23, 7):19, p0(28, 18):23, p1(30, 7):23, p0(22, 6):24, p0(34, 22):24, p1(25, 11):24, p0(4, 13):24, p0(7, 17):24, p0(9, 7):24
+      first_tile itself: None
+   block (-500,-96): thr 508, ink 0.59; pad-exact candidates 1137 of 65536; ORACLE best: 15 of 100 wrong at rot 2 R 101 C 122 -> page 0 tile (28, 10); of the 23 bits first_tile needs exact, 2 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(28, 10):15, p0(28, 11):16, p0(2, 7):22, p0(26, 19):24, p0(32, 19):24, p1(19, 20):24, p0(23, 14):25, p1(20, 0):25, p0(3, 3):25, p0(7, 4):25, p0(10, 22):25, p0(18, 18):25
+      first_tile itself: None
+   block (+308,-96): thr 504, ink 0.59; pad-exact candidates 1105 of 65536; ORACLE best: 10 of 100 wrong at rot 2 R 61 C 122 -> page 0 tile (16, 10); of the 23 bits first_tile needs exact, 4 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(15, 10):10, p0(16, 10):10, p0(16, 11):12, p0(15, 11):15, p1(33, 8):22, p1(7, 19):24, p1(6, 23):24, p1(24, 15):24, p0(2, 15):25, p0(6, 23):25, p1(0, 3):25, p1(6, 10):25
+      first_tile itself: None
+   block (-96,-500): thr 498, ink 0.57; pad-exact candidates 1258 of 65536; ORACLE best: 16 of 100 wrong at rot 2 R 17 C 78 -> page 0 tile (23, 17); of the 23 bits first_tile needs exact, 3 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(23, 17):16, p0(23, 18):19, p0(14, 1):22, p1(16, 6):23, p1(33, 5):23, p1(1, 16):23, p0(22, 17):23, p0(11, 16):24, p0(34, 14):24, p0(10, 19):24, p0(28, 19):24, p1(6, 22):25
+      first_tile itself: None
+   block (-96,+308): thr 501, ink 0.60; pad-exact candidates 1019 of 65536; ORACLE best: 12 of 100 wrong at rot 2 R 81 C 38 -> page 0 tile (22, 5); of the 23 bits first_tile needs exact, 5 wrong  [first_tile cannot]
+      tiles seen (err, rot, R, C): p0(22, 5):12, p0(22, 4):13, p0(23, 4):14, p0(23, 5):23, p0(14, 5):24, p1(25, 6):24, p0(14, 18):24, p0(33, 7):24, p1(13, 2):24, p0(11, 18):25, p0(12, 3):25, p0(19, 15):25
+      first_tile itself: None
+[plain] 3. from the oracle's best tile (err 3, block (-96,-96), rot 2, R 81, C 58, counter 539):
+   place() on that tile: net 0.25: residual (-0.125, +0.000) cell, 4 of 100 sites wrong (gate 20), paper-ink 419
+   place_page walk: 840 of 840 tiles placed in 3 s
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+      oooooooooooooooooooooooo
+   decode_tile on the first 16 placed: 16 certified, 1 s
+[plain] done, 36 s

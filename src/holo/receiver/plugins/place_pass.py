@@ -13,15 +13,17 @@ search, the straddle audit and the `Placement` they mint.  It reads
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from fractions import Fraction
 
 import numpy as np
 
 from .. import data
 from ..format import pilots
 from ..format.identity import FormatRow
-from ..lib import geometry
+from ..lib import aperture, geometry, page_steps
 from ..lib.decimate import plane_mean_luma_f32
+from ..lib.page_map import CellFrame, native_pitch_px, to_native
 from . import cold, pose, words
 from .place import (
     E022_SUPPORT_FLOOR_SITES,
@@ -40,11 +42,27 @@ from .place import (
     cold_tried_id,
     local_search,
     min_support_for,
-    page_affine_terms,
     pass_budget_hypotheses,
     predict_from_page_affine,
     word_address,
 )
+
+@dataclass(frozen=True)
+class StepsPayload:
+    """What place's prepare hands the job of its capture's step profile
+    (`data.CaptureSteps`, STEP-TERMS-PLAN sections 6.1 to 6.3), read from
+    the store there and never inside the job (API.md section 7): k; the
+    cell size the file gives the window's survey region per scan axis
+    (y, x), native px, None where it gives none (`page_steps.region_cell_px`,
+    the lattice the fit looks for); and the lines and joints near the
+    window (`page_steps.lines_near`, its terms).  None where the profile
+    changes nothing for the window, which is then today's job
+    (`place_sched.steps_payload`)."""
+
+    cell_dots: int
+    cell_px_yx: tuple[float | None, float | None]
+    lines: page_steps.NearLines
+
 
 @dataclass(frozen=True)
 class WindowPass:
@@ -63,6 +81,7 @@ class WindowPass:
     lattice_seed: tuple[float, float, float, float] | None
     patch_ordinal: int
     cold_h_pages: int = 0
+    steps: StepsPayload | None = None
 
 
 @dataclass(frozen=True)
@@ -95,11 +114,12 @@ def _crop_luma(planes: tuple[np.ndarray, ...], y0: int, y1: int,
 
 def support_pixels(frame: RegionFrame, y0: int, y1: int, x0: int,
                    x1: int) -> np.ndarray:
-    scale = frame.scale
-    native_y = (np.arange(y0, y1, dtype=np.int64) * scale + scale // 2
-                - frame.origin_native_yx[0])
-    native_x = (np.arange(x0, x1, dtype=np.int64) * scale + scale // 2
-                - frame.origin_native_yx[1])
+    native_y = (geometry.native_pixel_at_level_centre(
+        np.arange(y0, y1, dtype=np.int64), frame.scale)
+        - frame.origin_native_yx[0])
+    native_x = (geometry.native_pixel_at_level_centre(
+        np.arange(x0, x1, dtype=np.int64), frame.scale)
+        - frame.origin_native_yx[1])
     iy = native_y // frame.survey_step_px
     ix = native_x // frame.survey_step_px
     valid_y = ((native_y >= 0) & (native_y < frame.survey_extent_px[0])
@@ -112,6 +132,55 @@ def support_pixels(frame: RegionFrame, y0: int, y1: int, x0: int,
     picked = frame.survey_cells[np.ix_(iy[valid_y], ix[valid_x])]
     out[np.ix_(np.flatnonzero(valid_y), np.flatnonzero(valid_x))] = picked
     return out
+
+
+def lattice_prior(declared_px: float,
+                  cell_px_yx: tuple[float | None, float | None] | None,
+                  scale: Fraction) -> pose.LatticePrior | None:
+    """THE LATTICE TO LOOK FOR (SAWTOOTH-SPLIT-2026-11-26 section 4, item
+    3): the lattice a window's fit looks for, in level px of the level of
+    scale `scale`, from the cell size its sawtooth file gives the window's
+    region per scan axis (native px; None where it gives none).  On an
+    axis with a cell size, that size over the scale and the gate
+    `pose.PROFILE_PITCH_TOLERANCE` around it; on an axis without, the
+    declared pitch `declared_px` and `pose.PITCH_TOLERANCE`.  None where
+    neither axis has one, so that the fit keeps the declared pitch and its
+    gate (an early return, not an arithmetic path that gives the same
+    number)."""
+    if cell_px_yx is None or all(cell is None for cell in cell_px_yx):
+        return None
+    return pose.LatticePrior(
+        tuple(declared_px if cell is None else float(cell) / float(scale)
+              for cell in cell_px_yx),
+        tuple(pose.PITCH_TOLERANCE if cell is None
+              else pose.PROFILE_PITCH_TOLERANCE for cell in cell_px_yx))
+
+
+# The window's crop is cut on the region's declared tiling and halo
+# whatever lattice the fit looks for: the window's place in its region is
+# the frame's (the plan tiles the region at the declared pitch), and the
+# halo at the declared pitch holds the window at any prior under it; what
+# follows the file is the fit (the pixels' aperture, the window's extent,
+# the search and the gate, STEP-TERMS-PLAN section 6.1), handed the
+# lattice its payload's cell sizes give and the lines near the window.
+def _lattice_of(job: WindowPass) -> float | pose.LatticePrior:
+    """The lattice the window's fit looks for: its payload's
+    (`lattice_prior`), else the declared pitch."""
+    steps = job.steps
+    found = (None if steps is None else lattice_prior(
+        job.frame.pitch_level_px, steps.cell_px_yx, job.frame.scale))
+    return job.frame.pitch_level_px if found is None else found
+
+
+def _profile_of(job: WindowPass,
+                crop_origin: tuple[int, int]) -> pose.WindowProfile | None:
+    """The payload's lines and joints near the window, which the fit's
+    poses carry as their terms; None where it holds none."""
+    steps = job.steps
+    if steps is None or steps.lines.empty:
+        return None
+    return pose.WindowProfile(steps.lines, steps.cell_dots, job.frame.scale,
+                              crop_origin)
 
 
 def _window_crop(job: WindowPass) -> tuple[pose.WindowPixels,
@@ -137,11 +206,31 @@ def _window_crop(job: WindowPass) -> tuple[pose.WindowPixels,
     luma = _crop_luma(planes, y0, y1, x0, x1)
     support = support_pixels(frame, y0, y1, x0, x1)
     pixels = pose.window_pixels(
-        luma, support, (wy - y0, wx - x0), cells, pitch, frame.backing,
-        job.row)
+        luma, support, (wy - y0, wx - x0), cells, _lattice_of(job),
+        frame.backing, job.row, _profile_of(job, (y0, x0)))
     if pixels is None:
         return None
     return pixels, (y0, x0)
+
+
+def _level_origin_yx(crop_origin: tuple[int, int],
+                     pose_origin_yx: tuple[float, float],
+                     aperture_px: int) -> tuple[float, float]:
+    """The level pose's origin, from the crop-local pose the fit found.
+
+    The pose fit, the address search, the audit and placement's own
+    refinement read `pixels.filtered` in the filtered crop's own index
+    space, so the origin they fit is a lookup coordinate of that crop
+    (`lib/aperture`).  The level pose is the mapping, which puts a cell
+    where it is: its origin is the fitted one plus the crop's origin,
+    less the lookup's translation at the pose aperture's width,
+    `aperture.lookup_yx(0, width)`.  At an odd width that is the sum
+    alone; at an even width it is half a level pixel earlier on both
+    raster axes.
+    """
+    shift = aperture.lookup_yx(np.zeros(2, np.float64), aperture_px)
+    return (crop_origin[0] + pose_origin_yx[0] - float(shift[0]),
+            crop_origin[1] + pose_origin_yx[1] - float(shift[1]))
 
 
 def _seed_fact(job: WindowPass,
@@ -205,12 +294,9 @@ def _address_coverage(placement: data.Placement,
     local = np.asarray(placement.local_cells_yx, np.int64)
     if not local.size:
         return None
-    mapped = geometry.rotated_points(local, local_shape_yx, placement.rot_k)
-    mapped = mapped + np.asarray(placement.page_origin_yx, np.int64)
-    height, width = row.cells_yx
-    inside = ((mapped[:, 0] >= 0) & (mapped[:, 0] < height)
-              & (mapped[:, 1] >= 0) & (mapped[:, 1] < width))
-    mapped = mapped[inside]
+    frame = CellFrame.window_cells(placement.rot_k, local_shape_yx,
+                                   placement.page_origin_yx)
+    mapped, _local = frame.on_page(local, row.cells_yx)
     if not mapped.size:
         return None
     period = pilots.TILE_CELLS
@@ -266,6 +352,11 @@ def run_window_pass(job: WindowPass) -> WindowPassResult:
                                  np.float64).reshape(2, 2))
     fit = pose.fit_window_pose(pixels, seed_rows)
     seed_fact = _seed_fact(job, fit)
+    if fit.segment is None and fit.steps_refused is not None:
+        # The window's lines or joints could not be applied to its fitted
+        # pose: its own reason, which every reader of an outcome treats as
+        # `pose_refused` (the ladder, the folds, diag).
+        return _settled(job, "terms_refused", seed_fact=seed_fact)
     if fit.segment is None:
         return _settled(job, "pose_refused", seed_fact=seed_fact)
     sample = pose.sample_segment(pixels, fit.segment)
@@ -287,8 +378,8 @@ def run_window_pass(job: WindowPass) -> WindowPassResult:
         for seed in seeds:
             rot_k, predicted = predict_from_page_affine(
                 seed.affine, sample.segment.pose.matrix(),
-                (crop_origin[0] + sample.segment.pose.origin_yx[0],
-                 crop_origin[1] + sample.segment.pose.origin_yx[1]),
+                _level_origin_yx(crop_origin, sample.segment.pose.origin_yx,
+                                 pixels.aperture_px),
                 pixels.shape_yx_cells, frame.scale)
             outcome = local_search(
                 memo, sample.evidence, sample.bits, core, seed.page,
@@ -362,14 +453,19 @@ def run_window_pass(job: WindowPass) -> WindowPassResult:
                         wide_spent=job.wide, cold_spent=cold_spent,
                         hypotheses=hypotheses)
     final_pose = sample.segment.pose
-    native = page_affine_terms(
-        final_pose.matrix(),
-        (crop_origin[0] + final_pose.origin_yx[0],
-         crop_origin[1] + final_pose.origin_yx[1]),
-        pixels.shape_yx_cells, rot_k, origin_yx, frame.scale)
-    pitch_native = 0.5 * (float(np.hypot(native[0], native[3]))
-                          + float(np.hypot(native[1], native[4])))
+    native = to_native(
+        replace(final_pose,
+                origin_yx=_level_origin_yx(crop_origin, final_pose.origin_yx,
+                                           pixels.aperture_px)),
+        frame.scale,
+        CellFrame.window_cells(rot_k, pixels.shape_yx_cells, origin_yx))
+    pitch_native = native_pitch_px(native)
     local_cells = local_cells_of(audited)
+    # THE TERMS THE FINAL POSE WAS FITTED WITH (STEP-TERMS-PLAN F3): the
+    # slices its fit read and its refinement carried, in the placement's
+    # frame (window-local cells, k; the joints in native px), `()` where it
+    # read none.
+    slices = sample.segment.slices
     placement = data.Placement(
         window_id=job.window.window_id,
         capture_id=frame.capture_id,
@@ -383,7 +479,9 @@ def run_window_pass(job: WindowPass) -> WindowPassResult:
         pitch_px=pitch_native,
         route=str(route),
         local_cells_yx=local_cells,
-        quality=float(mismatch))
+        quality=float(mismatch),
+        print_steps=() if slices is None else slices.print_steps,
+        scan_joints=() if slices is None else slices.scan_joints)
     local_shape = (int(np.asarray(audited).shape[0]),
                    int(np.asarray(audited).shape[1]))
     event = data.PoseCommitted(
@@ -397,7 +495,7 @@ def run_window_pass(job: WindowPass) -> WindowPassResult:
         accepted=True,
         page_origin_yx=(int(origin_yx[0]), int(origin_yx[1])),
         rot_k=int(rot_k),
-        pitch_px=float(pitch_native),
+        pitch_px=pitch_native,
         native_affine=native,
         shape_yx=local_shape)
     pass_events: list[object] = [event]

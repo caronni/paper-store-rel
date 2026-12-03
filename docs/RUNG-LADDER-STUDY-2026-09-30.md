@@ -721,7 +721,9 @@ none of them.
       degree and ARA, per the overnight search's confirmed rows;
     - (c) refuse any recipe change.
   - Cost of (a): about half a day, with the goldens and H_SHA/CW_SHA
-    proving the six draws unchanged. (b) priced 2026-10-17 from the
+    proving the six draws unchanged (2026-11-02: a recipe parameter is
+    mirrored in `src/paperholo/ldpc_pure.py` too; its check() requires
+    equal constants). (b) priced 2026-10-17 from the
     confirm (§7.4, the loadability reading): the winners need three
     degree classes, light degree 4 and, at k 1216, an ARA precoder on
     n > 4096 — schema changes, not parameters; the best schema-fitting
@@ -736,7 +738,8 @@ none of them.
     - (b) mint after the overnight search, on a confirmed construction;
     - (c) mint when a measured customer appears.
   - Cost: minting is irreversible, with ~14 pin sites and four ladder
-    spellings.
+    spellings (2026-11-02: plus `src/paperholo/ldpc_pure.py`, a fifth
+    spelling with its own pinned keys and digests).
   - Evidence:
     - No regime measured with a blind detector sits inside their hard
       reach (§5).

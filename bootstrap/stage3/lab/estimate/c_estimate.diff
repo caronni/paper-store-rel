@@ -1,0 +1,149 @@
+--- bootstrap/stage3/c_readable.py
++++ bootstrap/stage3/lab/estimate/c_estimate.py
+@@ -25,4 +25,6 @@
+-twice is harmless.  While a scan is read, one line says when a cell
+-lattice has placed its tiles.
+-After each scan it prints one line: the page it found, tiles placed, tiles
+-certified, the volume's symbols held / needed, and `done` or `more`.  ONE
++twice is harmless.  While a scan is read, a few lines say how it goes:
++the pitch its edges suggest, each trial pitch that placed no tile, and the
++cell lattice that placed (its pitch, angle and turn).
++After each scan it prints a map of the tiles of every page the volume holds
++tiles of, and of this page, then one line: the page it found, tiles placed,
++tiles certified, the volume's symbols held / needed, and `done` or `more`.  ONE
+@@ -43,6 +45,6 @@
+-in the order of the lock's own first step: at the page's centre, each
+-rung's coarse angle sweep, the rung whose best angle shows the most contrast
+-first (the nearest rung first on 101 of 118 test renders, 2026-11-04, but on
+-round two's ladder, 2.5 x 1.08^k for k below 22: on this one, and below 2.5
+-pixels at all, the order is not measured).  The first rung on which a
+-lattice places tiles ends the ladder.  A failing page is given up quickly:
++nearest first to an estimate of the pitch from the page's edges (Scan.estimate,
++a fraction of a second), so the walk goes outward from it, one side and
++then the other; a page with no estimate (blank) is walked outward from 3.0
++pixels, the 600 dpi pitch.  The estimate only orders the ladder: a wrong one
++costs time, not the page.  The first rung on which a lattice places tiles
++ends the ladder.  A failing page is given up quickly:
+@@ -54 +56,2 @@
+-  2. the scan: the cell lattice (its pitch from the ladder, then measured,
++  2. the scan: the cell lattice (its pitch from the edge estimate and the
++     ladder walked outward from it, then measured,
+@@ -541,0 +545,63 @@
++    # ---- the pitch the page's edges suggest
++    def estimate(self):
++        """The cell pitch in pixels that the page's edges suggest, or None.
++        Along 16 rows and 16 columns through the middle of the page (at most
++        1,500 pixels of each) the absolute difference of neighbouring pixels
++        is large where a line crosses a cell edge; its autocorrelation,
++        summed over the 32 lines, peaks at the pitch and at its multiples.
++        The estimate is the smallest strong peak (0.4 of the strongest local
++        maximum, a peak that falls between two lags counted with its larger
++        neighbour, never lag 1, the edge's own width) whose double and
++        triple are strong too, refined by a parabola at each of its
++        multiples up to lag 48 and a least-squares line through them.
++        What it cannot do: under about 2.5 pixels a cell the edges run into
++        each other and it names a multiple of the pitch; blur sinks the
++        peaks, and it names a multiple or nothing; and it has no way to say
++        it is unsure.  So it only orders the ladder, and a wrong estimate
++        costs rungs, not the page.  None where the lines show no edges (a
++        blank page)."""
++        r = [0.0] * 51                            # the autocorrelation at lags 0 .. 50
++        for along, across, n, m in ((self.bpp, self.row, self.W, self.H),
++                                    (self.row, self.bpp, self.H, self.W)):   # rows, then columns
++            span, width = min(1500, n - 2), min(1500, m - 2)
++            for k in range(16):
++                at = (self.off + (n - span) // 2 * along
++                      + ((m - width) // 2 + (2 * k + 1) * width // 32) * across)
++                line = self.buf[at:at + span * along:along]
++                edge = [abs(x - y) for x, y in zip(line, line[1:])]
++                mean = sum(edge) / (len(edge) or 1)   # a line cut short by a truncated file: nothing
++                edge = [x - mean for x in edge]
++                for L in range(51):
++                    r[L] += sum(x * y for x, y in zip(edge, edge[L:]))
++        if not r[0]:                              # a sum of squares: zero only with no edges
++            return None
++        r = [x / r[0] for x in r]
++        s = [x + max(0, r[L - 1] if L > 2 else 0, r[L + 1]) for L, x in enumerate(r[:50])]
++        peaks = [L for L in range(2, 49) if r[L - 1] <= r[L] >= r[L + 1]]
++        if not peaks:
++            return None
++        high = 0.4 * max(s[L] for L in peaks)
++        for L in peaks:                           # the smallest strong peak whose multiples are strong
++            if s[L] >= high and all(max(s[int(k * L * 0.94):int(k * L * 1.06) + 2]) >= high
++                                    for k in (2, 3) if k * L * 1.06 + 1 <= 48):
++                break
++        else:
++            return None
++        high = 0.2 * max(r[j] for j in peaks)
++        p, kk, kc = L, 0, 0
++        for k in range(1, 48 // L + 1):           # refined over its multiples
++            c = round(k * p)
++            if c > 48:
++                break
++            c = max((c - 1, c, c + 1), key=lambda j: r[j] if j <= 48 else -9)
++            if c < 2:
++                break
++            lo, mid, hi = r[c - 1:c + 2]
++            den = lo - 2 * mid + hi
++            if den >= 0 or mid < high:
++                break
++            kk += k * k
++            kc += k * (c + 0.5 * (lo - hi) / den)
++            p = kc / kk
++        return p
++
+@@ -594,4 +660,4 @@
+-        """The coarse sweep, the lock's first step and the ladder's ranker:
+-        the box set for trial pitch p, phase at cell (0, 0) of the lattice
+-        through pixel (cy, cx) at every angle; (phase, lattice) at the angle
+-        whose cells are most spread, or None."""
++        """The coarse sweep, the lock's first step: the box set for trial
++        pitch p, phase at cell (0, 0) of the lattice through pixel (cy, cx)
++        at every angle; (phase, lattice) at the angle whose cells are most
++        spread, or None."""
+@@ -958,5 +1024,15 @@
+-        of the ladder, ranked by the contrast of their coarse sweep at the
+-        page's centre (none there: 0), are tried best first; on each, the
+-        candidate lattices until one places a tile, a rung ending once two
+-        have placed nothing; the first rung that places ends the ladder.
+-        The decoding ends once 16 tiles are tried and none certified."""
++        of the ladder are tried nearest first to the page's edge estimate
++        (Scan.estimate; none: 3.0 pixels, the 600 dpi pitch), near as a
++        ratio, so the walk goes outward, one side and then the other; on
++        each, the candidate lattices until one places a tile, a rung ending
++        once two have placed nothing; the first rung that places ends the
++        ladder.  The decoding ends once 16 tiles are tried and none
++        certified.  On the way it prints the estimate, each rung that placed
++        nothing, and the lattice that placed: its pitch (the mean of its two
++        steps), its angle and the page's turn.  At the end, the tile map:
++        every page the volume holds tiles of, and this one, two pages side
++        by side, in the page's own frame, '#' a tile the volume holds, 'o'
++        one placed on this scan but not certified, '.' neither.  The map
++        says where tiles are missing, not what is owed: the fountain closes
++        on any K tiles, and the progress line's symbols held / needed is
++        that measure."""
+@@ -965,2 +1041,5 @@
+-        for sc.pitch in sorted((LADDER_P0 * 1.08 ** k for k in range(LADDER_K)), reverse=True,
+-                               key=lambda p: (sc.sweep(sc.H / 2, sc.W / 2, p) or [[0] * 4])[0][3]):
++        est = sc.estimate()
++        print('%s: pitch estimate %.2f px' % (name, est) if est else '%s: no pitch estimate' % name)
++        est = est or 3.0
++        for sc.pitch in sorted((LADDER_P0 * 1.08 ** k for k in range(LADDER_K)),
++                               key=lambda p: p / est + est / p):
+@@ -973,0 +1053 @@
++            print('%s: trial pitch %.2f px: no tile placed' % (name, sc.pitch))
+@@ -979 +1059,4 @@
+-        print('%s: cell lattice found, %d tiles placed, decoding' % (name, len(placed)))
++        _, _, ay, ax, by, bx = lat
++        lb = (by * by + bx * bx) ** 0.5             # the angle by its sine, in degrees
++        print('%s: cell lattice found, pitch %.3f px, angle %.1f deg, turn %d, %d tiles placed, decoding' % (
++            name, (lb + (ay * ay + ax * ax) ** 0.5) / 2, by / lb * 57.3, 90 * sc.rot, len(placed)))
+@@ -1013,0 +1097,8 @@
++        held = vol.symbols if vol else {}           # the tile map, two pages a block
++        pages = sorted({c // TILES_PER_PAGE for c in held} | {page})
++        for k in range(0, len(pages), 2):
++            print('\n' + '   '.join('page %-19d' % p for p in pages[k:k + 2]))
++            for y in range(TILES_Y):
++                print('   '.join(''.join('#' if p * TILES_PER_PAGE + y * TILES_X + x in held
++                                         else 'o' if p == page and (y, x) in placed else '.'
++                                         for x in range(TILES_X)) for p in pages[k:k + 2]))

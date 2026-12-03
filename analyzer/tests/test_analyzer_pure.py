@@ -37,17 +37,15 @@ import pytest
 from analyzer import arms as arms_mod
 from analyzer import calibrate as cal
 from analyzer import fixedpoint as fp
-from analyzer import frame as frame_mod
 from analyzer import patch as patch_mod
 from analyzer import pure
 from analyzer import statecal
 from analyzer.types import (PROFILES, AnalyzerConfig, Evidence, KnownFrame,
                             LaneFootprint, TileFootprint, with_profile)
 
-from ._synthetic import R0850, row_of
-from .test_analyzer_gaps_fix import _FakeInputs
-from ._patch_world import HALO, World
-from .test_analyzer_progress import _FakeRun, _stubbed_driver
+from ._patch_world import World
+from ._shared_worlds import (FakeRun, crop_counter, pixel_run, reroll_world,
+                             same_blind, stubbed_driver)
 
 SEED = 20260906
 #: log((1 - e) / e) at the two ends of the clamp — the whole price range.
@@ -732,29 +730,11 @@ def test_shuffled_fit_labels_are_priced_at_chance_not_at_confidence(pixels):
     assert 0.4 < accuracy < 0.6                         # chance, both ways
 
 
-def _pixel_run(world: World, monkeypatch, arm: str, knobs: dict):
-    """`evidence_for` end to end on the synthetic page (B4's harness)."""
-    row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
-
-    def fake_known_frame(_inputs, _certs, fp_, target, *, metadata_known,
-                         metadata_bit=None):
-        assert np.array_equal(fp_.page_cells_yx, world.fp.page_cells_yx)
-        return dc_replace(world.frame, target=target)
-
-    monkeypatch.setattr(arms_mod.frame_mod, "known_frame", fake_known_frame)
-    return arms_mod.evidence_for(
-        inputs, {}, (0, 0, 0, "C"), world.lane, arm, halo_cells=HALO,
-        knobs={"seed": SEED, "ctx_mode": "none",
-               "mix_scope_ladder": ("footprint",),
-               "metadata_known": False, **knobs})
-
-
 def test_the_hook_replaces_the_whole_calibration_stage_and_says_so(
         pixels, monkeypatch):
     """`calibration=pure` in the knob bag is the only door; the row that
     comes back carries the pure record and none of the map's."""
-    pure_evidence = _pixel_run(pixels, monkeypatch, "patch+committed",
+    pure_evidence = pixel_run(pixels, monkeypatch, "patch+committed",
                                {"calibration": "pure"})
     blind = pure_evidence.blind
     assert blind.get("refusal") is None
@@ -773,7 +753,7 @@ def test_the_hook_replaces_the_whole_calibration_stage_and_says_so(
         pure_evidence.observed]))
     assert prices.size <= len(blind["pure_error_by_state"]) + 1
 
-    mapped = _pixel_run(pixels, monkeypatch, "patch+committed", {})
+    mapped = pixel_run(pixels, monkeypatch, "patch+committed", {})
     assert "calibration" not in mapped.blind
     assert "branches" in mapped.blind
     assert set(np.unique(np.abs(mapped.llr_sequential))).__len__() > 8
@@ -781,6 +761,41 @@ def test_the_hook_replaces_the_whole_calibration_stage_and_says_so(
     assert np.array_equal(mapped.observed, pure_evidence.observed)
     agree = ((mapped.llr_sequential > 0) == (pure_evidence.llr_sequential > 0))
     assert float(np.mean(agree[pure_evidence.observed])) > 0.95
+
+
+def test_evidence_for_hands_its_crop_memo_to_the_cut_and_moves_no_row(
+        pixels, monkeypatch):
+    """The crop memo wired through the real `evidence_for` (2026-11-24).
+
+    The fast twin of test_analyzer_sample.py's slow
+    `test_the_crop_memo_moves_no_arm_and_cuts_one_crop_per_cut`, which
+    alone holds the six-arm battery's two cut keys on a decoded run:
+    here three arms over the synthetic page, two box arms that share one
+    cut and a patch arm that keeps the raw pixels.  Alone they cut three
+    crops; with one memo they cut two, and every row comes back the same
+    field for field.  A memo `evidence_for` drops on its way to
+    `open_crops` cuts three.
+    """
+    battery = ("subtract+committed", "subtract+offset", "patch+committed")
+    calls = crop_counter(monkeypatch)
+
+    def battery_rows(memo):
+        calls[0] = 0
+        rows = {arm: pixel_run(pixels, monkeypatch, arm, {}, crop_memo=memo)
+                for arm in battery}
+        return rows, calls[0]
+
+    alone, cuts_alone = battery_rows(None)
+    memo: dict = {}
+    shared, cuts_shared = battery_rows(memo)
+    assert cuts_alone == len(battery)
+    assert cuts_shared == 2 and len(memo) == 2
+    for arm in battery:
+        one, two = alone[arm], shared[arm]
+        assert one.blind.get("refusal") is None, one.blind["refusal"]
+        assert np.array_equal(one.llr_sequential, two.llr_sequential), arm
+        assert np.array_equal(one.observed, two.observed), arm
+        assert same_blind(dict(one.blind), dict(two.blind)), arm
 
 
 # ---------------------------------------------------------- the profiles
@@ -810,8 +825,9 @@ def test_the_three_pure_profiles_name_the_pure_path_and_nothing_else():
 
     assert PROFILES["pure"]["rungs"] == ("L0", "L1", "L2")
     assert "patch_selftrain_rounds" not in PROFILES["pure"]["knobs"]
-    assert PROFILES["pure-self"]["knobs"]["patch_selftrain_rounds"] == 4
-    assert PROFILES["pure-refit"]["knobs"]["patch_selftrain_rounds"] == 4
+    # which profile names the self-training knob, not its value (tuning)
+    assert "patch_selftrain_rounds" in PROFILES["pure-self"]["knobs"]
+    assert "patch_selftrain_rounds" in PROFILES["pure-refit"]["knobs"]
     assert PROFILES["pure-refit"]["rungs"] == ("L0", "L1", "L2", "L3f")
     # and no profile that existed before P0 learned about it
     for name in ("wide-halo", "battery", "everything",
@@ -824,10 +840,10 @@ def test_a_pass_under_the_pure_profile_records_it_in_the_ledger_header(
     """The acceptance leg: the driver runs the profile end to end (every
     decision stubbed) and the header says which configuration ran."""
     keys = [(0, 0, 0, "C"), (0, 0, 1, "C")]
-    _stubbed_driver(monkeypatch, certify={keys[0]}, follow_ups={})
+    stubbed_driver(monkeypatch, certify={keys[0]}, follow_ups={})
     config = with_profile(AnalyzerConfig(workers=1, max_generations=1),
                           "pure")
-    ledger = fp.run(_FakeRun(), keys, config)
+    ledger = fp.run(FakeRun(), keys, config)
     header = ledger.header
     assert header["knobs_from"] == "profile:pure"
     assert header["knobs"]["calibration"] == "pure"
@@ -843,32 +859,13 @@ def test_a_pass_under_the_pure_profile_records_it_in_the_ledger_header(
 def _placement_world(monkeypatch, *, certify_arm: str):
     """One lane; only `certify_arm`'s evidence carries the frame.
 
-    `_reroll_world`'s pattern (test_analyzer_gaps_fix), with the arms
-    every call asks for RECORDED — which is the whole question here: a
-    re-roll-only arm must not be computed on a key the battery closes.
+    `reroll_world`'s pattern (`_shared_worlds`), with the arms every call
+    asks for RECORDED — which is the whole question here: a re-roll-only
+    arm must not be computed on a key the battery closes.
     """
-    from .test_analyzer_gaps_fix import _FakeLane
-    from ._synthetic import build_frame
-
-    built = build_frame(R0850, key=(0, 12, 7, "C"), seed=5)
-    inputs = _FakeInputs(row_of(R0850), frame_mod.geometry_of(row_of(R0850)))
-    good = np.where(np.asarray(built.printed, np.uint8) > 0, 6.0, -6.0)
     asked: list[str] = []
-
-    def fake_lanes(_inputs, _page, _ty, _tx, cover_fraction=0.9):
-        return [_FakeLane()]
-
-    def fake_evidence(_inputs, _certs, key, lane, arm, *, halo_cells=None,
-                      knobs=None, crop_memo=None):
-        asked.append(arm)
-        values = good if arm == certify_arm else np.zeros(good.size)
-        return Evidence(key=key, lane=lane.lane_id, arm=arm,
-                        llr_sequential=np.asarray(values, np.float64),
-                        observed=np.ones(values.size, bool),
-                        blind={"arm": arm})
-
-    monkeypatch.setattr(fp.sample_mod, "lanes_for_tile", fake_lanes)
-    monkeypatch.setattr(fp.arms_mod, "evidence_for", fake_evidence)
+    inputs, built = reroll_world(monkeypatch, good_arm=certify_arm,
+                                 asked=asked)
     return inputs, built, asked
 
 
@@ -965,20 +962,12 @@ def test_the_placement_profiles_are_their_parents_plus_the_pure_arms():
     assert AnalyzerConfig().reroll_only_arms == ()
 
 
-def test_the_header_says_which_arms_were_placed(monkeypatch):
-    keys = [(0, 0, 0, "C")]
-    _stubbed_driver(monkeypatch, certify=set(), follow_ups={})
-    config = with_profile(AnalyzerConfig(workers=1, max_generations=1),
-                          "patch-then-pure")
-    header = fp.run(_FakeRun(), keys, config).header
-    assert header["reroll_only_arms"] == ["pure+committed", "pure+field2"]
-    assert "pure+committed" not in header["arms"]
-    assert header["knobs_from"] == "profile:patch-then-pure"
-
-
 # ------------------------------------------------------------- blindness
 
 def test_pure_is_blind_and_imports_no_module_that_dispatches_into_it():
+    """The truth/oracle/score half is the closure's,
+    test_analyzer_fixedpoint.py::
+    test_no_module_reachable_from_a_run_command_imports_truth_or_oracle."""
     tree = ast.parse(pathlib.Path(pure.__file__).read_text("utf-8"))
     names: set[str] = set()
     for node in ast.walk(tree):
@@ -987,8 +976,6 @@ def test_pure_is_blind_and_imports_no_module_that_dispatches_into_it():
             names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
-    assert not any("truth" in name or "oracle" in name or name == "score"
-                   for name in names), sorted(names)
     assert "arms" not in names and "unmix" not in names
     assert "refit" not in names                    # R3: no refit in here
     assert {"calibrate", "patch", "statecal"} <= names

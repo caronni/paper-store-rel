@@ -32,7 +32,7 @@ A generator spec is four different things mixed. Keep them labelled.
 
 | kind | example | how an implementer treats it |
 |---|---|---|
-| **Convention** | MSB-first bits, big-endian integers, ink=1, origin top-left y-down in device dots, cell-edge affines | Write it once. Violate it anywhere and every golden fails. |
+| **Convention** | MSB-first bits, big-endian integers, ink=1, origin top-left y-down in printer dots, cell-edge affines | Write it once. Violate it anywhere and every golden fails. |
 | **Math** | BCH over GF(2⁷), the degree-24 LFSR, 11-bit → four radix-7 digits, fountain GE | Implement from the algebra. Pin a vector. |
 | **Algorithm** | quota-site construction, 16-bit rejection, affine slot perm, per-page fountain quotas, the e-IRA *draw* | Numbered procedure, no hidden consumption, no numpy dtype. |
 | **Generated, then pinned** | the six LDPC JSON files | There is a generator (`util/regen_holo_ldpc_data.py`). A page encoder *expands* the committed JSON. Remaking the JSON is legal only through that construction (or an equivalent of it) and only if the independent edge-array goldens still match. A textbook IRA from this prose is a fork. |
@@ -43,7 +43,9 @@ The 012.3 incident (a missing `dtype=` regenerated the "same" stream wrongly) is
 The IETF instinct is right: a second implementation is the only
 conformance test that matters. For this format the second
 implementation already exists as `keystream_spec.py` vs OpenSSL
-`keystream.py`, and as the receiver's copy-and-stripped kernels
+`keystream.py`, as `src/paperholo/ldpc_pure.py` vs `ldpc.py` for the
+e-IRA draw (2026-11-02, §8), and as the receiver's copy-and-stripped
+kernels
 (`src/holo/receiver/`, holo3 in the records). A generator
 written from *this* note without those pins will look right and print
 noise.
@@ -57,13 +59,13 @@ Receiver behaviour (PAVA, windows, prices) is not in this document.
 A **volume** is N pages of A4 (or other media). Each page is a
 rectangle of **cells**. A cell has a physical pitch — an exact
 rational of an inch, the only quantity in the format id. How many
-*device dots* make a cell, and how many *scanner pixels* sample it,
+*printer dots* make a cell, and how many *scanner pixels* sample it,
 are not format. They are the engine grid and the capture grid
 (§2a).
 
 Cells tile a **field** of `tiles_y × tiles_x` **tiles**, each tile
 64×64 cells. Partial tiles do not exist. Slack between field and
-payload-safe margin is split across the two borders; the odd device
+payload-safe margin is split across the two borders; the odd printer
 dot goes to bottom/right.
 
 What is *not* on the page: finder patterns, quiet zones, headers,
@@ -167,7 +169,7 @@ plus morphology:
   ctx+PAVA reads 2–5% on the same prints (016.2). The Canon of
   record has knife-edge MTF10 ≈ 17 lp/mm ≈ 860 dpi information
   ceiling (e028) — the optical reason the old decimate-to-1600
-  doctrine existed. Footings are `ppc`, never a hardcoded 600.
+  doctrine existed. Scan resolutions are `ppc`, never a hardcoded 600.
 - **Receiver (e021 survey):** one 340 µm tensor scale, converted
   through the caller's true scan dpi, was qualification-tested on c1,
   c2, c3, c8, c12 (global pitch votes correct on the held-out 4800-dpi
@@ -178,7 +180,7 @@ plus morphology:
   receiver ladder, not a format cap — the format bounds pitch neither
   from above nor from below, only by integrality.
 
-The page *raster in device dots* is `media_mm × engine_dpi`,
+The page *raster in printer dots* is `media_mm × engine_dpi`,
 byte-aligned. A4 @ 600 dpi happens to be 4960×7016; at another
 engine dpi it is a different integer. The field in *cells* is what
 the format id names (`@53x37`).
@@ -225,7 +227,7 @@ the coding id becomes the seed payload verbatim and a display spelling
 would mint a second seed for one format. Parse normalizes; only the
 canonical spelling is stored, so seed ↔ parameters stays bijective.
 
-**Family seed** (site construction only, geometry-free):
+**Site seed** (site construction only, geometry-free):
 `b"holo/v1/sites/" || family_id` (e.g. `p100`, `p120`). One lattice
 serves every geometry of that density.
 
@@ -342,7 +344,7 @@ collision-free cells by 16-bit rejection over `[0, 4096)` (domain 5,
 fillers. `65536 % 4096 == 0`, so the modulus is unbiased.
 
 **Dust (colour).** `n_dust = p - 100` extra sites from the same filler
-construction under THAT `p`'s own family seed, `holo/v1/sites/p{p}`,
+construction under THAT `p`'s own site seed, `holo/v1/sites/p{p}`,
 then sorted into canonical physical raster order (by `y·64+x`). Only
 colour assigns *states* to them. **p120 (20 dust) is the printed case**
 and the only one qualified on paper; every other lawful `p` is a
@@ -391,7 +393,7 @@ cmy renders `1` as C and `0` as a keyed W or Y per site (§12.5).
 
 ## 8. Inner code (one tile)
 
-Mother code: e-IRA QC-LDPC, `n = 4096 = 64²`, `Z = 64`. Six rungs;
+Mother code: e-IRA QC-LDPC, `n = 4096 = 64²`, circulant size 64. Six rungs;
 `k_bits` is a multiple of 64:
 
 | rung | k_bits | heavy column degree |
@@ -423,6 +425,17 @@ that live construction, checks it against paperholo's `H_SHA`
 anchors, and writes `src/holo/core/ldpc/data/<rung>.json`
 byte-identically — `pi`, heavy/light rows and shifts, `restart`,
 geometry. Demonstrated 2026-07-19.
+
+*Amended 2026-11-02:* the same draw exists without numpy or hashlib.
+`src/paperholo/ldpc_pure.py` restates the frozen constants and carries
+its own BLAKE2b (RFC 7693), Philox-4x64-10 in numpy's framing and
+numpy's bounded `integers` draw; its construction path imports nothing.
+All six rungs agree with `build_code` field by field and with the
+`H_SHA` anchors, and `python3 src/paperholo/ldpc_pure.py --write DIR`
+rewrites the six JSON files byte-identically under a bare interpreter
+with no numpy. The draw is re-derivable without numpy or hashlib;
+`ldpc.py` stays normative; no codec path calls the twin; not a format
+change. Pinned by `tests/test_ldpc_pure.py` (paperholo lane).
 
 A **page** generator does not re-draw. `holo.core.ldpc.construct`
 only *expands* those JSON files to bit-level edges (no RNG). The
@@ -474,7 +487,7 @@ cell of transmitted bit j = nonsite[ (a_t · j + b_t) mod T ]
 Site cells are **not** written by the LDPC mapper. The generator
 overwrites them with word / filler / dust values after the payload
 scatter. (Implementation order: zero the sites in the codeword
-image, then paint furniture.)
+image, then paint the pilots.)
 
 ---
 
@@ -545,14 +558,14 @@ contiguous slice of the packed envelope.
 
 **Block assignment** (the occupancy law; not `ESI mod B`):
 
-Let `T = tiles_per_page`, page `p`, local index `i = c % T`.
+Let `page` be the page index and `i = c % tiles_per_page` the local index.
 
 ```
-quota_b(p) = T//B + (1 if (b − p) mod B < (T mod B) else 0)
-key(p, i)  = u64 BE of AES block domain 8 at (major=p, u=i, v=0)
+quota_b(page) = tiles_per_page//B + (1 if (b − page) mod B < (tiles_per_page mod B) else 0)
+key(page, i)  = u64 BE of AES block domain 8 at (major=page, u=i, v=0)
 ```
 
-Argsort the T keys (ties by `i`). The sorted tiles receive
+Argsort the `tiles_per_page` keys (ties by `i`). The sorted tiles receive
 `[0]*quota_0 ++ [1]*quota_1 ++ …`. Within `(page, block)`, ascending
 local index takes consecutive in-block rows, starting after the
 cumulative quota of that block on earlier pages.
@@ -566,13 +579,13 @@ the same. Quotas and keys are per
 `(page, stream)`:
 
 ```
-quota_b(p, s) = T//B + (1 if (b − (p·n + s)) mod B < (T mod B) else 0)
-key(p, i, s)  = u64 BE of AES block domain 8 at (major=p, u=i·n+s, v=0)
+quota_b(page, s) = tiles_per_page//B + (1 if (b − (page·n + s)) mod B < (tiles_per_page mod B) else 0)
+key(page, i, s)  = u64 BE of AES block domain 8 at (major=page, u=i·n+s, v=0)
 ```
 
-argsorted **within each stream's T keys**; within `(page, stream,
+argsorted **within each stream's `tiles_per_page` keys**; within `(page, stream,
 block)`, ascending local index takes consecutive in-block rows starting
-at that block's cumulative quota over all earlier `(p, s)` pairs,
+at that block's cumulative quota over all earlier `(page, s)` pairs,
 ascending. Repair coefficients ride domain 7 exactly like K. `n = 1`
 reproduces the K assignment bit-exactly — that identity is the
 format-fork guard. A dead plane then removes exactly its quota from
@@ -596,16 +609,16 @@ assignment)` means.
 
 ## 11. Payload scramble and cell paint (K)
 
-For each non-site cell at page coordinates `(Y, X)` on page `p`:
+For each non-site cell at page coordinates `(Y, X)` on the page of index `page`:
 
 ```
-printed = code_bit XOR bit(row_seed, domain=1, aux=3, major=p, u=Y, v=X)
+printed = code_bit XOR bit(row_seed, domain=1, aux=3, major=page, u=Y, v=X)
 ```
 
 Site cells: word values (§7), not payload. Filler sites (if F>0):
 known bits from domain 3 at the cell address.
 
-Expand each cell to `dots_per_cell × dots_per_cell` device dots
+Expand each cell to `dots_per_cell × dots_per_cell` printer dots
 (`dots_per_cell = pitch × engine_dpi`). Place the field at
 `origin_dots_yx` on the page raster (media × engine_dpi,
 byte-aligned). Pack rows MSB-first, pad each row to a byte, emit
@@ -710,14 +723,14 @@ state = (W, Y, M, C)[(hi << 1) | lo]       // presence ids (0, 4, 2, 1)
 Each stream is one independent inner code per tile (§8) at its own
 rung — the id spells `r{hi}x{lo}`, one rung meaning both — shortened by
 `p`, so `S = k_bits − p − 33` per stream. Each stream's transmitted bits
-are XORed with domain 13 at aux `1` (hi) or `2` (lo); a payload cell's
-two dithered bits index the table above; domain 12 orders the payload
+are XORed with domain 13 at aux `1` (hi) or `2` (lo); a data cell's
+two dithered bits index the table above; domain 12 orders the data
 cells as for every colour row. Fountain: pooled (§10) at `n = 2`,
 `esi = c·2 + s`, `k_total = 2·k_meta`, metadata index `c·2 + s` (§9). An
 uneven pair carries column groups (`docs/CMY8-COLUMN-GROUPS.md`; e.g.
 `r0775x0700` at p120: `Z = 19`, carried 19:17).
 
-**Furniture sites** are §6's: the 100 word sites and the
+**Pilot sites** are §6's: the 100 word sites and the
 `n_dust = p − 100` dust sites of `holo/v1/sites/p{p}`. `p` is spelled
 in the id; p120 is the input default and p100 is refused (M appears
 only in dust).
@@ -778,7 +791,7 @@ cell is the whole alphabet: it refuses CMY7 and CMY8. Job size, A4-4mm
 Given payload bytes, a canonical format id (or `L:` fossil), q, media
 and margins:
 
-1. Resolve identity → row seed, family seed, family, rungs, p, tile
+1. Resolve identity → row seed, site seed, family, rungs, p, tile
    matrix, pitch. Fossils: look up, do not parse.
 2. Wrap envelope; compute canonical K (and k_meta if pooled); refuse
    if K exceeds the 18-bit field or the q/page budget.
@@ -790,7 +803,7 @@ and margins:
       onto non-site cells.
    4. XOR payload scramble at absolute cell addresses.
    5. Paint word (and dust/fillers) onto site cells.
-5. Rasterize cells → device dots at field origin.
+5. Rasterize cells → printer dots at field origin.
 6. Emit PS as §11/§12.4. Hash the artifact; that hash is the
    generator's claim, not a printed field.
 
@@ -811,7 +824,9 @@ canonical fountain assignment digest (stable-sort ties).
 - Fiducials, quiet zones, a human-readable seed on the data sheet
   (the Plate is a different object; see BOOTSTRAP-DESIGN).
 - A new LDPC draw, a "simpler" BCH, `ESI mod B`. Remaking the
-  committed JSON is `util/regen_holo_ldpc_data.py`, not a fresh IRA.
+  committed JSON is `util/regen_holo_ldpc_data.py` (or its twin without
+  numpy or hashlib, `src/paperholo/ldpc_pure.py --write`), not a fresh
+  IRA.
 
 ---
 
@@ -824,6 +839,7 @@ canonical fountain assignment digest (stable-sort ties).
 | LDPC JSON (expanded by holo, drawn by paperholo) | `src/holo/core/ldpc/data/` |
 | LDPC regen | `util/regen_holo_ldpc_data.py` (`--check` is read-verify) |
 | LDPC draw (normative docstring) | `src/paperholo/ldpc.py` |
+| LDPC draw, twin without numpy or hashlib (2026-11-02) | `src/paperholo/ldpc_pure.py` (`--write DIR`; pinned by `tests/test_ldpc_pure.py`, paperholo lane) |
 | tile framing | `src/holo/core/ldpc/tile.py` |
 | sites + words | `src/holo/format/pilots.py` |
 | fountain assignment | `src/holo/core/fountain.py` (module docstring is the derivation) |

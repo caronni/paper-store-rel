@@ -6,7 +6,7 @@ the rows cite are the primary record. Setup and usage are in `HOWTO.md`.
 
 ## What the record shows
 
-Each row is one sheet, decoded byte-exact unless marked. Densities are net payload bits over
+Each row is one or multiple sheets, decoded byte-exact unless marked. Densities are net payload bits over
 the full A4 area, as the logs compute them. Rows marked * have no scans or jobs in an
 evidence release yet.
 
@@ -23,6 +23,9 @@ evidence release yet.
 | Canon imageRUNNER ADVANCE | c2 cmy8 r0700, r0775 (e039 G, H) | 1,598,326 B, 1,785,886 B | VERIFIED, receiver plus analyzer, six captures each; r0850 (e039 I) NOT RECOVERED | `experiments/040-canon-iradv.md` |
 | HP M281fdw (fresh toner) | c3 and c2 `cmy` (single toner per cell) | 558,886 B, 1,123,545 B | VERIFIED, one 2400 dpi scan each (PROVISIONAL) * | `experiments/044-m281-cmy-first-print.md` |
 | Xerox AltaLink C8245 | c2 cmy8 r0547, duplex, cut up | 1,048,576 B | VERIFIED from scraps, see below | `experiments/035-sheet-j-confetti.md` |
+| HP M281fdw | c2 K r0547 p300, c2 `cmy` r0547 p200 (e048 A, D), cut by hand | 43,825 B, 96,300 B | VERIFIED from the cut pieces, two and three scans (PROVISIONAL) * | `experiments/048-fine-k-cuts-p300.md` |
+| HP M281fdw | c2 `cmy` r0850, nine pages (the bootstrap's stage 5) | 9,700,684 B | VERIFIED from nine 1200 dpi scans * | `experiments/047-bootstrap-typed-rung-first-paper-close.md` |
+| Xerox AltaLink C8245 | c2 cmy8, a different rung per plane, seven pages (stage 5) | 9,703,936 B | VERIFIED, first by receiver plus analyzer from scans repaired with each page's ground truth; then by the receiver with the sawtooth command from the fourteen scans, no pixel repaired, on machine 5 * | `experiments/049-stage5-cmy8-dropped-lines.md` |
 
 What the rows rest on, and what failed:
 
@@ -55,10 +58,19 @@ located on the page) is in `docs/PILOTS-DESIGN.md`; the shred-grade sweep is ope
 
 **The deep-time bootstrap.** `bootstrap/` designs the front leaves of a volume so that a
 finder with only the paper and a general-purpose computer able to run a small Python
-program can rebuild the reader: a 28-line program typed by hand, a typed data sheet, pages
+program can rebuild the reader: a 21-line program typed by hand, a typed data sheet, pages
 of large printed marks (R2 pages) read from phone photos, then the archive pages from
-flatbed scans (`bootstrap/README.md`). On 2026-10-26 the chain closed once on one HP M281
-print, the R2 pages read from 300 dpi grey scans and the archive from eight 600 dpi scans;
-the 321 files unpacked from the archive pages do not yet run on their own
-(`bootstrap/PAPER-2026-10-26.md`). The phone-photo route closed stages 1 to 3 on 2026-10-20
-(`experiments/047-bootstrap-typed-rung-first-paper-close.md`). Neither run is released yet.
+flatbed scans, and last the colour pages of the release tag (`bootstrap/README.md`). On
+2026-10-26 the chain closed once on one HP M281 print, the R2 pages read from 300 dpi grey
+scans and the archive from eight 600 dpi scans; the 321 files unpacked from the archive
+pages did not run on their own (`bootstrap/PAPER-2026-10-26.md`). Since 2026-11-03 the
+archive pages carry a program and its data, `d.py` and `d.ata`, which restore the release's
+receiver and analyzer. On 2026-11-06/07 the loop closed to the release repository: the
+typed and photographed stages gave `d.py`'s 134 files, and the nine colour pages, read by
+the repository's own `confetti3.py` rather than the restored tree's receiver, gave the
+repository at tag `release-1-export`; on 2026-11-08 a tree restored from paper read a
+stage-4 page that `c.py` did not (`experiments/047-bootstrap-typed-rung-first-paper-close.md`,
+`bootstrap/README.md`).
+The phone-photo route closed stages 1 to 3 on 2026-10-20
+(`experiments/047-bootstrap-typed-rung-first-paper-close.md`). None of these runs is
+released yet.

@@ -1,0 +1,8 @@
+screen bootstrap/stage5/cm/dec_e.py --group text --bytes 262144 --cfg 1
+quick bootstrap/stage5/cm/dec_e.py --group py --cfg 0
+quick bootstrap/stage5/cm/dec_e.py --group md --cfg 1
+quick bootstrap/stage5/cm/dec_e.py --group json --cfg 2
+quick bootstrap/stage5/cm/dec_e.py --group xzraw --cfg 2
+quick bootstrap/stage5/cm/dec_e.py --group text --cfg 1
+screen bootstrap/stage5/cm/dec_e.py --group py --paths experiments/ --bytes 262144 --cfg 0
+screen bootstrap/stage5/cm/dec_e.py --group py --paths experiments/ --bytes 262144 --cfg 0 --primer

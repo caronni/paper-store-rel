@@ -103,6 +103,10 @@ components = local_ctx._color_components(row, geometry, plans,
 — and that is the expensive half: one `color_region.region_job` per
 lane, the whole QDA class model, detector calibration, registration
 residuals and context matrix re-fitted over the covering windows alone.
+Since 2026-11-27 (`src/holo/receiver/docs/MAIN-THREAD-2026-11-27.md` section 4.5) the plans
+hold the covering windows unmapped (`color_region.placed_window`) and `region_job` maps them, so
+the timed component build now includes the mapping of each window onto the page and the scan,
+which the untimed plans did before; a build figure measured since is not one measured before.
 It is charged ONCE and reported separately from either arm's decode
 cost, because a production per-origin stage would reuse it too.
 

@@ -6,12 +6,21 @@ writes `b.py`.
 
 ## Files and the one command
 - `a.py`, `data.txt`, `codes.txt`: the print of record — whatever
-  `make_typed.py` built last (it always copies them here, whatever `--out`
+  `make_typed_v3.py` (named `make_typed.py` until 2026-11-08) built last (it always copies them here, whatever `--out`
   says). The final build: the diet reader `r2reader/reader_lite_v1.py`
   (sha b273cf3a…; N 4,564 once its tokens are in), bundle 50,533 B, three
   pages — made by
-  `bootstrap/build.py`; loader/rebuild.py's make_typed output is
-  byte-identical to it (a.py, data.txt, codes.txt, r.py).
+  `bootstrap/build.py` (retired 2026-11-06 with R2-FORMAT v1: run as a
+  script it prints its retirement note and exits 2; the note names what
+  replaced it); loader/rebuild.py's make_typed output (make_typed_v3.py
+  since 2026-11-08) is byte-identical to it (a.py, data.txt, codes.txt,
+  r.py).
+- [2026-11-09: `rebuild.py`, `standin.py` and `refute5/` with
+  `refute5/crc-not-taken/`, named in the next two items, were removed on
+  2026-10-23 in the thinning (commit 01b66196,
+  ../ARCHIVE-INDEX-2026-10-23.md); they are at tag
+  `bootstrap-pre-thinning-2026-10-23`. The two items are the record of
+  the loader as it stood before.]
 - `python3 loader/rebuild.py` re-runs everything on the stand-in (with the
   snapshot bundle build/w3/payloads/bundle_b.py for its N2 and B2);
   `python3 loader/rebuild.py --reader PATH --bundle PATH [--page PATH ...]
@@ -20,7 +29,7 @@ writes `b.py`.
   CRLF negative), refute5, and with `--orders` the order-tuple frontier on
   that reader and bundle; `--no-record` builds and tests in build/w3/loader
   only and leaves loader/ alone. Logs: build/w3/rebuild/.
-- `make_typed.py` encodes, proves and writes `OUT/r.py` and `OUT/build.json`
+- `make_typed_v3.py` encodes, proves and writes `OUT/r.py` and `OUT/build.json`
   (the reader file, the bundle, N2 and B2 it built from); `e2e_pipe.py`
   types; `standin.py` derives the stand-in reader; `refute5/` refutes the
   build in build/w3/loader (run it through rebuild.py, or with `LOADER_OUT`
@@ -30,8 +39,8 @@ writes `b.py`.
   tuple), `cm2_enc.py` (encoder), `kat_v2.json` + `kat_v2.py`, the
   measurements `measure_v2.py`, `measure_v2_final.py`,
   `measure_v2-result.json`; the 10-18 range coder as `cm2_v1_*.py`.
-- `bootstrap/build.py` runs this typed chain as its stage 7b (a.py typed,
-  r.py, both pages, b.py == the bundle); `pages/compose_leaves.py` reads N,
+- `bootstrap/build.py` ran this typed chain as its stage 7b until its
+  retirement of 2026-11-06 (a.py typed, r.py, both pages, b.py == the bundle); `pages/compose_leaves.py` reads N,
   the loop bound, the reader code and the slice numbers from this a.py.
 
 ## The program (a.py v3, 29 lines)

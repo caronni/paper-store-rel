@@ -4,13 +4,18 @@
 loop.  This module is everything that serves the PERSON watching it, and
 the two are separated because the engine crossed the 1000-line
 split-here signal: a run's operator surface is a coherent seam of its
-own, and none of it takes part in a scheduling decision.
+own, and none of it takes part in a scheduling decision — save
+`PluginSwitch` (2026-11-21), the row switch the engine applies at its
+loop top.
 
 What lives here:
 
 * `OPERATOR_SIGNALS` and `OperatorDoors` — arming, the handler, and the
   loop-top service that turns a signal into work done at a consistent
   point.
+* `PluginSwitch` — the per-row ON/OFF switch behind the diag pane's
+  checkboxes (2026-11-21), the one door that leads from the viewer back
+  into the schedule; the engine applies it at the same loop top.
 * the PRODUCTS a run leaves behind: the fact snapshot (`_write_snapshot`,
   `snapshot_traced`), the diag run-dir dump (`_diag_products`), the live
   viewer (`_diag_serve` / `_diag_stop`) and the status rows the shell
@@ -29,6 +34,7 @@ import signal
 import sys
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import data, snapshot
@@ -101,15 +107,90 @@ def snapshot_traced(engine: object) -> None:
         engine._trace.leave()
 
 
+#: `PluginSwitched.cause`: the operator's click on the pane, or the
+#: engine's own rule that flips every row on when nothing else is left
+#: to schedule.
+SWITCH_OPERATOR = "operator"
+SWITCH_ALL_ON = "all_on"
+
+
+class PluginSwitch:
+    """The operator's per-row ON/OFF switch (2026-11-21, the owner: "for
+    me to play with priorities and yield interactively"), the one door
+    that leads from the diag pane back INTO the schedule.
+
+    Two writers, one reader.  The viewer's thread writes the set the
+    operator clicked off (`set_off`, `POST /switch`); the engine's
+    thread writes the empty set when its all-on rule fires (`all_on`);
+    the engine reads the standing set at every loop top (`snapshot`)
+    and parks or re-seats to match (`_Engine._schedule`).  The state is
+    one immutable `(rev, off)` pair, replaced under a lock and never
+    mutated: `StatBoard`'s free-threading discipline, in the other
+    direction.  `rev` counts CHANGES, never time: the pane keeps the
+    highest it has seen, so a poll that left before a click cannot
+    un-tick the box the click ticked.
+
+    Untouched, the switch is invisible: the applied set stays empty,
+    no `PluginSwitched` is emitted, and the run is byte-identical to
+    one without the viewer (DIAG-DESIGN §0).
+    """
+
+    def __init__(self, names: Iterable[str]) -> None:
+        self._names = tuple(names)
+        self._state: tuple[int, frozenset[str]] = (0, frozenset())
+        self._lock = threading.Lock()
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return self._names
+
+    def snapshot(self) -> tuple[int, frozenset[str]]:
+        return self._state
+
+    def set_off(self, off: Iterable[str]) -> tuple[int, frozenset[str]]:
+        wanted = frozenset(off)
+        unknown = sorted(wanted.difference(self._names))
+        if unknown:
+            raise ValueError(f"no such row: {', '.join(unknown)}")
+        return self._replace(wanted)
+
+    def all_on(self, expected_rev: int) -> bool:
+        """The engine's flip, as a compare-and-swap: every row on, but
+        only if the switch still stands at the revision the engine
+        applied.  A click that landed in between is newer than the set
+        the all-on rule judged, so the engine applies it first and asks
+        again; `False` says so."""
+        with self._lock:
+            rev, standing = self._state
+            if rev != expected_rev:
+                return False
+            if standing:
+                self._state = (rev + 1, frozenset())
+            return True
+
+    def _replace(self, off: frozenset[str]) -> tuple[int, frozenset[str]]:
+        with self._lock:
+            rev, standing = self._state
+            if off != standing:
+                self._state = (rev + 1, off)
+            return self._state
+
+    def status(self) -> dict:
+        rev, off = self._state
+        return {"rev": rev, "off": sorted(off)}
+
+
 #: Diag may never change payload, status or exit code, so every diag
 #: door swallows to one stderr line and returns.  The bare excepts here
-#: and in `_diag_products` are that rule, not laziness.
+#: and in `_diag_products` are that rule, not laziness.  The switch is
+#: the operator's, not diag's: the viewer only carries the click.
 def _diag_serve(port: int, events: list[data.Event],
-                board: data.StatBoard) -> object | None:
+                board: data.StatBoard,
+                switch: PluginSwitch | None = None) -> object | None:
     try:
         from .diag import server
 
-        return server.serve(port, events, board)
+        return server.serve(port, events, board, switch)
     except Exception as exc:
         print(f"diag: viewer unavailable ({exc})", file=sys.stderr)
         return None

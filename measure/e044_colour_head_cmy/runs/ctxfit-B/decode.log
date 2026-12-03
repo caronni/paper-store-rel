@@ -1,0 +1,30 @@
+survey: WARNING: capture aeeca25cfab0 voted no printed pitch (tie or no snap); proceeding on the declared pitch 1/200 in
+CONTRADICTION: capture aeeca25cfab0… window 0.0 (160, 160, 360, 360) decoded page 0 tile 2,5 rot 0 (word) but standing window 0.0 (0, 320, 200, 520) asserts page 0 tile 2,5 rot 0 (word) over the same cells (160, 320, 200, 360), apart by +1.02,-0.17 cells — quarantine is not built; the payload is unaffected
+CONTRADICTION: capture aeeca25cfab0… window 0.0 (160, 1120, 360, 1320) decoded page 0 tile 2,17 rot 0 (word) but standing window 0.0 (0, 960, 200, 1160) asserts page 0 tile 2,17 rot 0 (word) over the same cells (160, 1120, 200, 1160), apart by +1.38,-0.02 cells — quarantine is not built; the payload is unaffected
+format   c3-cmy-r0850@35x24 · 35x24 tiles · 1 possible · streams hi,lo · PROVISIONAL
+capture  2 ingested · 5dd6ff30b2bf… · regions 2 · support 6898179 cells · calibrated 12/12
+frontier queued 0 [-] · in flight 0 · workers 18
+work     jobs 31786 · cpu 8869.0s · certs by plugin [color:0 · color.pooled_ctx:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · survey:0 · tiles.cond:146 · tiles.local:23 · tiles.planek:672 · tiles.retry:0 · tiles.scan:522 · tiles.swim:296 · tiles.union:21]
+tiles    UNKNOWN 0 · ADDRESSED 0 · FLOOR 0 · ATTEMPTED 0 · CERTIFIED 1680 [hi 840 · lo 840]
+close    VERIFIED sha 3310f2171e2e79ee… · K 1680/1328 · metadata rank 24/24 · equations 1680/48 · blocks 1/1
+fields   page 0 — C 0 (gauge) M 1.44±1.75 Y 1.32±1.75 dots, support 100% · rev 4265 · passes 30 · worst C 1.60x
+conflict 2 address contradictions · latest window 0.0.0 page 0 tile 2,17 vs standing window 0.0.0 page 0 tile 2,17 · quarantine is not built — the payload is unaffected
+planes   certified [hi:840 · lo:840]
+churn    color: 5.2 cpu-s/fire at price 794 · 26.4 fires/subject; color.pooled_ctx: 3 cpu-s/fire at price 1512 · 18.8 fires/subject; fields: 1.24 cpu-s/fire at price 40 · 19.0 fires/subject; fields.collect: 36.3 cpu-s/fire at price 786 · 9.5 fires/subject; survey: 8.23 cpu-s/fire at price 10 · 1.0 fires/subject; tiles.union: 0.0729 cpu-s/fire at price 23 · 3.6 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color           211   1096.57      0      0      0
+color.pooled_ctx     75    225.02      0      0      0
+fields           19     23.49      0      0      0
+fields.collect     19    689.95      0      0      0
+place          2513    224.10      0    880     15
+refine.color    890    151.82      0    454      0
+survey            2     16.45      0      0      0
+tiles.cond     4397    410.11    146      0      0
+tiles.local     416    812.11     23      0      0
+tiles.planek   1611   2323.64    672      0      0
+tiles.retry    5036    509.71      0      0      0
+tiles.scan    11841    780.80    522      0      0
+tiles.swim      594   1301.75    296      0      0
+tiles.union    4162    303.48     21      0      0
+run dir: scratch/e044/ctxfit-B/rundir.14591
+VERIFIED 558886 bytes sha256 3310f2171e2e79ee229214475809403008cafdad3b11b09203baa8e6df0d84f1

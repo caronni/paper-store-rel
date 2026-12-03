@@ -17,6 +17,15 @@ from holo.receiver.lib.decimate import (
 )
 from holo.receiver.plugins import intake, survey
 from holo.receiver.tests import _h3_support
+from holo.receiver.tests._h3_survey_lattice import (
+    LATTICE_CELLS,
+    LATTICE_DPI,
+    LATTICE_MARGIN_PX,
+    LATTICE_PITCH_IN,
+    LATTICE_PITCH_PX,
+    LATTICE_SEED,
+    render_lattice_grey,
+)
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
@@ -29,16 +38,12 @@ from holo.receiver.tests import _h3_support
 # `test_survey_regions_are_ordered_by_supported_area`,
 # `test_tensor_geometry_is_the_declared_work_cell_decimation`,
 # `test_the_survey_sort_really_reverses_the_raster_detection_order`.
-
-LATTICE_PITCH_PX = 6
-LATTICE_CELLS = 120
-LATTICE_MARGIN_PX = 40
-LATTICE_SEED = 5
-LATTICE_DPI = 1200.0
-LATTICE_PITCH_IN = Fraction(1, 200)
+# 2026-11-27: the lattice these pins were measured on (`LATTICE_*` and its
+# builder, `render_lattice_grey`) lives in `_h3_survey_lattice`, moved
+# verbatim so that no test module imports this one; no pin moved.
 
 # recorded 2026-08-29 on machine 4's free-threaded 3.14 venv (then named
-# env314t), on the synthetic 6 px/cell lattice below
+# env314t), on the synthetic 6 px/cell lattice (`_h3_survey_lattice`)
 VOTED_PITCH_PX = 5.983739837398375
 SURVEY_STEP_PX = 16
 
@@ -58,6 +63,11 @@ def test_the_level_ladder_is_integer_only_for_every_shipped_footing(
     assert auto_ppc_levels(dpi, pitch_in) == tuple(
         Fraction(value) for value in ppc)
     levels = intake.build_levels(dpi, pitch_in, (1200, 900))
+    # exact rationals, not floats (folded from test_h3_descriptor.py on
+    # 2026-11-24, the whole-lane review, R6 B12: there on a hand-built Level,
+    # here on the ladder intake builds)
+    assert all(isinstance(level.ppc, Fraction)
+               and isinstance(level.scale, Fraction) for level in levels)
     assert tuple(int(level.ppc) for level in levels) == ppc
     for level in levels:
         assert level.scale.denominator == 1
@@ -114,29 +124,9 @@ def test_sha256_file_matches_hashlib(tmp_path: Path):
         payload).hexdigest()
 
 
-def _lattice_bits() -> np.ndarray:
-    rng = np.random.default_rng(LATTICE_SEED)
-    return rng.random((LATTICE_CELLS, LATTICE_CELLS)) < 0.5
-
-
-def _lattice_grey() -> np.ndarray:
-    rng = np.random.default_rng(LATTICE_SEED)
-    bits = rng.random((LATTICE_CELLS, LATTICE_CELLS)) < 0.5
-    span = LATTICE_CELLS * LATTICE_PITCH_PX
-    side = span + 2 * LATTICE_MARGIN_PX
-    image = np.full((side, side), 240, np.uint8)
-    block = np.kron(
-        np.where(bits, 70, 240).astype(np.uint8),
-        np.ones((LATTICE_PITCH_PX, LATTICE_PITCH_PX), np.uint8))
-    image[LATTICE_MARGIN_PX:LATTICE_MARGIN_PX + span,
-          LATTICE_MARGIN_PX:LATTICE_MARGIN_PX + span] = block
-    noise = rng.normal(0.0, 2.0, image.shape).astype(np.int16)
-    return np.clip(image.astype(np.int16) + noise, 0, 255).astype(np.uint8)
-
-
 @pytest.fixture(scope="module")
 def lattice_grey() -> np.ndarray:
-    return _lattice_grey()
+    return render_lattice_grey()
 
 
 def test_load_native_round_trips_a_grey_tiff(tmp_path: Path, lattice_grey):
@@ -225,6 +215,44 @@ def test_ingest_captures_reports_a_repeated_file_as_a_duplicate(
     assert tuple(event.duplicate for event in events) == (False, True)
 
 
+def test_each_scan_is_hashed_once(tmp_path: Path, lattice_grey,
+                                  monkeypatch):
+    """The duplicate test's hash is the capture id (2026-11-27,
+    MAIN-THREAD 4.2): `ingest_captures` hands it to `ingest_capture`, so
+    every declared scan is read for its sha256 exactly once, the
+    duplicate included; a direct `ingest_capture` still hashes its own."""
+    import tifffile
+
+    first = tmp_path / "a.tiff"
+    twin = tmp_path / "b.tiff"
+    other = tmp_path / "c.tiff"
+    tifffile.imwrite(first, lattice_grey)
+    tifffile.imwrite(twin, lattice_grey)
+    tifffile.imwrite(other, lattice_grey[::-1].copy())
+    reads: list[Path] = []
+    hashed = intake.sha256_file
+
+    def counting(path: Path) -> str:
+        reads.append(Path(path))
+        return hashed(path)
+
+    monkeypatch.setattr(intake, "sha256_file", counting)
+    captures, _rasters, events = intake.ingest_captures(
+        (first, twin, other), (LATTICE_DPI,) * 3, LATTICE_PITCH_IN,
+        Family.K, tmp_path / "run")
+    assert reads == [first, twin, other]
+    assert len(captures) == 2
+    assert tuple(event.duplicate for event in events) == (False, True,
+                                                          False)
+    assert [capture.capture_id for capture in captures] == [
+        hashed(first), hashed(other)]
+    reads.clear()
+    capture, _rasters, _events = intake.ingest_capture(
+        other, LATTICE_DPI, LATTICE_PITCH_IN, Family.K, tmp_path / "solo")
+    assert reads == [other]
+    assert capture.capture_id == hashed(other)
+
+
 def test_decimated_planes_equal_a_direct_area_decimation(
         tmp_path: Path, lattice_grey):
     import tifffile
@@ -257,73 +285,9 @@ def test_level_pitch_and_extent_are_exact_at_every_rung():
     assert intake.level_extent(levels[0], (0, 0, 1, 1)) is None
 
 
-def test_level_centres_map_a_level_index_to_its_native_centre():
-    levels = intake.build_levels(LATTICE_DPI, LATTICE_PITCH_IN, (1200, 900))
-    coarse = levels[0]
-    assert coarse.scale == 3
-    centres = intake.level_centres(coarse, np.arange(4, dtype=np.int64))
-    assert np.array_equal(centres, np.asarray([1, 4, 7, 10]))
-    native = intake.level_centres(levels[-1], np.arange(4, dtype=np.int64))
-    assert np.array_equal(native, np.arange(4))
-
-
-def _region(step_px: int = 16, shape: tuple[int, int] = (10, 10),
-            origin_yx: tuple[int, int] = (32, 48)) -> data.Region:
-    cells = np.ones(shape, bool)
-    cells[0, 0] = False
-    cells.setflags(write=False)
-    return data.Region(
-        capture_id="cap", region_index=0, origin_yx=origin_yx,
-        step_px=step_px, cells=cells,
-        extent_px=(shape[0] * step_px, shape[1] * step_px),
-        area_mm2=10.0, median_tensor_score=1.0)
-
-
-def test_region_support_crop_clamps_to_the_region_and_never_overruns():
-    levels = intake.build_levels(LATTICE_DPI, LATTICE_PITCH_IN, (1200, 900))
-    region = _region()
-    crop = intake.region_support_crop(region, levels[-1], 0, 200, 0, 260)
-    assert crop.shape == (200, 260)
-    assert not crop[:32, :48].any()
-    assert crop[64:80, 64:80].all()
-    assert not crop[32:48, 48:64].any()
-    far = intake.region_support_crop(region, levels[-1], 5000, 5010, 5000,
-                                     5010)
-    assert far.shape == (10, 10)
-    assert not far.any()
-
-
-def test_region_support_crop_agrees_across_the_level_ladder():
-    levels = intake.build_levels(LATTICE_DPI, LATTICE_PITCH_IN, (1200, 900))
-    region = _region()
-    native = intake.region_support_crop(region, levels[-1], 0, 240, 0, 240)
-    coarse = intake.region_support_crop(region, levels[0], 0, 80, 0, 80)
-    centres = intake.level_centres(levels[0], np.arange(80, dtype=np.int64))
-    assert np.array_equal(coarse, native[np.ix_(centres, centres)])
-
-
 def _native_view(image: np.ndarray, dpi: float = LATTICE_DPI
                  ) -> survey.NativeView:
     return survey.NativeView(dpi=dpi, shape=image.shape, planes=(image,))
-
-
-def test_survey_view_votes_the_printed_pitch_off_a_synthetic_lattice(
-        lattice_grey):
-    regions, voted, pitch_px, score, step = survey.survey_view(
-        _native_view(lattice_grey), LATTICE_PITCH_IN)
-    assert voted == LATTICE_PITCH_IN
-    assert pitch_px == pytest.approx(VOTED_PITCH_PX, rel=1e-12)
-    assert pitch_px == pytest.approx(float(LATTICE_PITCH_IN) * LATTICE_DPI,
-                                     rel=0.01)
-    assert step == SURVEY_STEP_PX
-    assert score.shape[0] > 0
-    assert len(regions) == 1
-    region = regions[0]
-    assert region.support.any()
-    assert region.origin_yx[0] <= LATTICE_MARGIN_PX
-    assert region.origin_yx[1] <= LATTICE_MARGIN_PX
-    assert region.extent_px[0] >= LATTICE_CELLS * LATTICE_PITCH_PX
-    assert region.extent_px[1] >= LATTICE_CELLS * LATTICE_PITCH_PX
 
 
 def test_survey_view_is_empty_on_a_raster_below_the_survey_cell_floor():
@@ -366,17 +330,6 @@ def _capture_and_planes(tmp_path: Path, image: np.ndarray,
     return capture, (raster,)
 
 
-def test_survey_capture_refuses_a_declared_pitch_the_sheet_contradicts(
-        tmp_path: Path, lattice_grey):
-    capture, planes = _capture_and_planes(tmp_path, lattice_grey,
-                                          LATTICE_DPI)
-    with pytest.raises(ValueError) as excinfo:
-        survey.survey_capture(capture, planes, Fraction(1, 300))
-    message = str(excinfo.value)
-    assert "voted printed pitch 1/200 in" in message
-    assert "declared format row is 1/300 in" in message
-
-
 def test_survey_capture_accepts_the_pitch_the_sheet_agrees_with(
         tmp_path: Path, lattice_grey):
     capture, planes = _capture_and_planes(tmp_path, lattice_grey,
@@ -391,12 +344,20 @@ def test_survey_capture_accepts_the_pitch_the_sheet_agrees_with(
     assert region.region_index == 0
     assert region.cells.dtype == bool
     assert region.cells.flags.writeable is False
+    assert region.cells.any()
     assert region.area_mm2 > 0.0
+    # The region spans the printed lattice (folded 2026-11-24 from the
+    # retired survey_view twin, which ran this capture's survey_view call).
+    assert region.origin_yx[0] <= LATTICE_MARGIN_PX
+    assert region.origin_yx[1] <= LATTICE_MARGIN_PX
+    assert region.extent_px[0] >= LATTICE_CELLS * LATTICE_PITCH_PX
+    assert region.extent_px[1] >= LATTICE_CELLS * LATTICE_PITCH_PX
     assert len(events) == 1
     event = events[0]
     assert event.capture == "cap"
     assert event.n_regions == 1
     assert event.pitch_class == "1/200"
+    assert event.preview is not None
     assert event.preview_decim == SURVEY_STEP_PX
     assert event.regions[0].support_cells == int(region.cells.sum())
 

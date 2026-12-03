@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""R2 placement statistics (qualification instrument): how far apart the
+"""RETIRED 2026-11-06 (bootstrap/STAGE2-REVAMP-2026-11-05.md, the landing
+plan, step C).  R2-FORMAT v2 (bootstrap/R2-FORMAT.md, 2026-11-06) has no
+chunks, no copies and no placement: every slot carries a distinct residue
+block, and any N of them close.  So there is nothing for this instrument to
+measure on a v2 sidecar (it has no slot_chunk or slot_copy), and the
+page-loss table calls v1's gen.page_placement, page_step, design_slots and
+CHUNKS_PER_PAGE, which v2's gen.py no longer has.  What replaces it: the
+count rule and the halves (any N blocks close, each top or bottom half of a
+page closes alone, either page alone closes), checked by r2/verify_grid.py
+(seeded subsets of N and of N - 1, each half alone) and r2/test_gen_v1.py;
+the offset map is r2/draw_copies.py.  The functions below are the record and
+stay importable (format-round/gen/gen_variant.py, a record of its own
+generator, imports stats); run as a script it prints this note and exits 2.
+
+R2 placement statistics (qualification instrument): how far apart the
 copies of each chunk sit, from a gen.py page sidecar (slot_block,
 slot_chunk, slot_copy; copies 0..2 = the placed copies, 3 = a fourth copy).
 Geometry in modules: block (bi, bj) has its 16 x 16-module interior centred
@@ -326,5 +340,11 @@ def main(argv=None):
     return 0
 
 
+def retired() -> int:
+    """The note at the top of this file, on stderr; exit status 2."""
+    print(__doc__.split("\n\n")[0], file=sys.stderr)
+    return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(retired())

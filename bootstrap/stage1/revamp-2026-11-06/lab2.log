@@ -1,0 +1,20 @@
+masks on today's b.py (upper), bytes back per position: [[2], [], [2, 4], [1], [1, 2], [1, 2, 3], [1, 3, 4, 5]]
+as literals M  : 65280,0,4278255360,255,65535,2**24-1,0xffffff00ff
+as literals M+1: 65281,1,4278255361,256,65536,2**24,0xffffff0100
+
+V0 today                                             d() 400 chars 14 lines | a.py 786 | glyphs 1880 on 32 | TOTAL 2794 (+0) | rt True
+V1 today + masks (literal signature)                 d() 414 chars 13 lines | a.py 800 | glyphs 1855 on 31 | TOTAL 2779 (-15) | rt True
+V2 Astra nested, orders, & key                       d() 369 chars 12 lines | a.py 755 | glyphs 1884 on 32 | TOTAL 2767 (-27) | rt True
+V3 Astra nested + masks as M+1, (s&(q<<x)-1,x)       d() 401 chars 12 lines | a.py 787 | glyphs 1859 on 31 | TOTAL 2770 (-24) | rt True
+V4 Astra nested + masks as M+1, (s%(q<<x),x)         d() 399 chars 12 lines | a.py 785 | glyphs 1927 on 33 | TOTAL 2844 (+50) | rt True
+V5 Astra nested, orders, % key                       d() 367 chars 12 lines | a.py 753 | glyphs 1884 on 32 | TOTAL 2765 (-29) | rt True
+V6 Astra flat walrus, orders, & key                  d() 359 chars 10 lines | a.py 745 | glyphs 1894 on 32 | TOTAL 2767 (-27) | rt True
+V7 Astra flat walrus, orders, % key                  d() 357 chars 10 lines | a.py 743 | glyphs 1893 on 32 | TOTAL 2764 (-30) | rt True
+V8 Astra nested, orders, ~ indexing                  d() 365 chars 12 lines | a.py 751 | glyphs 1885 on 32 | TOTAL 2764 (-30) | rt True
+V9 Astra nested, orders, no parameter                d() 364 chars 12 lines | a.py 750 | glyphs 1885 on 32 | TOTAL 2763 (-31) | rt True
+V10 nested, orders: % + ~ + no parameter             d() 358 chars 12 lines | a.py 744 | glyphs 1888 on 32 | TOTAL 2760 (-34) | rt True
+V11 flat walrus, orders: % + ~ + no parameter        d() 348 chars 10 lines | a.py 734 | glyphs 1897 on 32 | TOTAL 2759 (-35) | rt True
+V12 nested + masks M+1 (%): ~ + no parameter         d() 390 chars 12 lines | a.py 776 | glyphs 1925 on 33 | TOTAL 2833 (+39) | rt True
+V13 flat walrus + masks M+1 (%): ~ + no parameter    d() 380 chars 10 lines | a.py 766 | glyphs 1937 on 33 | TOTAL 2835 (+41) | rt True
+
+R2 payload decode: % key 16.6 s, today's d() 1.9 s, same output True

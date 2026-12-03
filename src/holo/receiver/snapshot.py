@@ -17,9 +17,13 @@ family already here (RefineOutcome adopts as a Placement; AttemptFact
 is a memo over evidence this file deliberately does not hold).
 
 The container is one DEFLATE-compressed npz: a JSON spine of tagged
-nodes plus one flat byte blob for every array.  There is no version
-stamp, no format guard and no integrity check — a snapshot is an
-operator's own run product, and the operator is trusted with it.
+nodes plus one flat byte blob for every array.  `read` checks two
+things: every node's fields are this tree's fields of its family, so a
+family written by an earlier tree with other columns is refused by name,
+with the snapshot's path, before any of its values is read; and a
+retired wire field is empty.  There is no
+version stamp and no checksum — a snapshot is an operator's own run
+product, and the operator is trusted with it.
 Compression is a write-side choice only: `np.load` reads a stored and a
 deflated npz the same way, so plain snapshots written before 2026-08-30
 still resume.  Array WIDTH is the same kind of choice: the spine records
@@ -53,6 +57,7 @@ NAME = "facts.npz"
 #: ahead of its evidence orphans its retry row (lean-resume ruling,
 #: 2026-08-31; pinned).
 FAMILIES: tuple[type, ...] = (
+    data.CaptureSteps,
     data.CaptureSurvey,
     data.Window,
     data.LatticeSeed,
@@ -66,7 +71,7 @@ FAMILIES: tuple[type, ...] = (
 
 _CLASSES: dict[str, type] = {
     cls.__name__: cls
-    for cls in FAMILIES + (data.Region, data.RegionCtx)}
+    for cls in FAMILIES + (data.Region, data.RegionCtx, data.StepAxis)}
 
 #: Fields a family no longer carries but the WIRE still does, at their
 #: old positions and always empty: `CtxOutcome` lost its window rows
@@ -81,7 +86,9 @@ _WIRE_EMPTY_FIELDS: dict[str, tuple[tuple[int, str], ...]] = {
 def collect(store: object) -> tuple[object, ...]:
     """The durable facts of a finished run, in fold order.
 
-    Order is a dependency order, not a preference: surveys mint the
+    Order is a dependency order, not a preference: the captures' step
+    profiles first, before any window, as a run folds a `--sawtooth`
+    file's at its start (`engine._Engine._fold_sawtooth`); surveys mint the
     frames and the window plan the placements need, windows carry the
     subdivided children the survey plan never re-mints, and
     certificates come last so the rows born by a certificate
@@ -95,6 +102,10 @@ def collect(store: object) -> tuple[object, ...]:
     `EvidenceRevision` per capture-page (design §2.7).
     """
     facts: list[object] = []
+    for capture_id in store.captures():
+        steps = store.capture_steps(capture_id)
+        if steps is not None:
+            facts.append(steps)
     for capture_id in store.captures():
         survey = store.survey(capture_id)
         if survey is not None:
@@ -170,6 +181,35 @@ def _encode(value: object, arrays: list[np.ndarray]) -> object:
     raise TypeError(f"snapshot cannot encode {name}")
 
 
+#: Per class of `_CLASSES`, the field names it holds and those of them it
+#: requires (no default), read once at import: every node of a snapshot
+#: is checked against them (`_require_fields`).
+_FIELDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    name: (frozenset(field.name for field in dataclasses.fields(cls)),
+           frozenset(field.name for field in dataclasses.fields(cls)
+                     if field.default is dataclasses.MISSING
+                     and field.default_factory is dataclasses.MISSING))
+    for name, cls in _CLASSES.items()}
+
+
+def _require_fields(name: str, given: set[str]) -> None:
+    """A node of class `name` carries this tree's fields of it: none it
+    does not hold, and every one it requires.  A family written by an
+    earlier tree with other columns is refused here, naming it, before any
+    of its values is read, so it is never mis-read; a field this tree
+    added with a default reads back at the default (`data.Placement`'s
+    slices on a snapshot older than them)."""
+    held, required = _FIELDS[name]
+    unknown = given - held
+    missing = required - given
+    if unknown or missing:
+        raise ValueError(
+            f"its {name} carries {sorted(unknown)}, which this tree's "
+            f"{name} does not hold, and lacks {sorted(missing)}: it was "
+            f"written by an earlier tree and does not load; decode afresh, "
+            f"or resume it with the tree that wrote it")
+
+
 def _decode(node: object, arrays: list[np.ndarray]) -> object:
     if not isinstance(node, list):
         return node
@@ -181,14 +221,15 @@ def _decode(node: object, arrays: list[np.ndarray]) -> object:
         return tuple(_decode(item, arrays) for item in node[1])
     wire_only = {wire_name for _position, wire_name
                  in _WIRE_EMPTY_FIELDS.get(node[1], ())}
+    _require_fields(node[1], {name for name, _item in node[2]} - wire_only)
     held: dict[str, object] = {}
     for name, item in node[2]:
         value = _decode(item, arrays)
         if name in wire_only:
             if value != ():
                 raise ValueError(
-                    f"snapshot: {node[1]}.{name} is a retired wire field "
-                    f"and must be empty")
+                    f"{node[1]}.{name} is a retired wire field and must be "
+                    f"empty")
             continue
         held[name] = value
     return _CLASSES[node[1]](**held)
@@ -223,7 +264,13 @@ def write(path: Path, facts: tuple[object, ...]) -> None:
 
 
 def read(path: Path) -> tuple[object, ...]:
+    """The facts of the snapshot at `path`; a node it refuses (a family of
+    an earlier tree, a retired wire field holding a value) raises
+    `ValueError` naming the snapshot."""
     with np.load(path) as handle:
         spine = json.loads(bytes(handle["meta"]).decode())
         arrays = _unpack(spine["arrays"], handle["blob"])
-    return tuple(_decode(node, arrays) for node in spine["facts"])
+    try:
+        return tuple(_decode(node, arrays) for node in spine["facts"])
+    except ValueError as exc:
+        raise ValueError(f"snapshot {path}: {exc}") from exc

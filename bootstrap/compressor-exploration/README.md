@@ -59,6 +59,7 @@ report was written against RECORD ruling 31.
 | `literature/order.py` | the literature worker's file-order proxy script; its findings are in `workflows/agent-results/03-lab-v2/04-lit_gap-fill.json` |
 | `refuters/` | the refuters' and the editor's own re-runs: `v2-code-measurement/` (a second harness `h.py`, `s2full.py` = strong2 on the whole T1 of this checkout), `v3-logic-record-literature/`, `v4-editor/`, and session 1's `session1-code/`, `session1-logic/` (the PAQ1-rule probes), `session1-crinkler-probes/` |
 | `workflows/` | the three workflow scripts as run (prompts, model per agent, phases) and `agent-results/`: every worker's structured return, verbatim, with its model and phase (`02-…STOPPED` was abandoned when the branch was force-updated; no results) |
+| `strong2-contexts/` | lab (2026-10-31/11-01, run on branch strong2-contexts at b3077a34, landed here 2026-11-09 when that branch was dropped): source-code contexts in strong2, ruling 31(c); ten arms of up to four variants (`dec_*.py`, `dict_arm.py`), their union `dec_combo.py` (py1M -6.36 %, py4M -8.30 %, md1M -1.21 %, T1_1MB -0.89 %; +2,260 decoder chars, about 2.1x time), the runner `arms.py`, `samples.py`, `results.jsonl`; `RESULTS.md` |
 | `MANIFEST.sha256` | SHA-256 of every file here |
 
 ## How it was done

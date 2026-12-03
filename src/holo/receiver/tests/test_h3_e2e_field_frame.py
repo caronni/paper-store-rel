@@ -37,16 +37,16 @@ asked for the un-cut page's field on its own below.  Whether scraps
 satisfy §6 B1's "rot 0, 1, 2 and 3 placements" is the design's wording
 and the lead's to rule.
 
-THE LANE IS THE WIDENED MATRIX, not the sim lane: 161 s of decode where
-the ordinary slow lane has about 30 s of headroom under the 140 s wall
-CLAUDE.md documents (107.8 s measured 2026-09-05, and W2's two new rows
-have run on every colour page since, so that figure is stale and low).
-The widened matrix buys no lane of its own — a sweeps run sets the slow
-flag too — so this decode time is the slow lane's however it is started.
-(The session tripwire that once turned that overrun into a red run was
-retired 2026-09-20.)  What the flag buys is a lane nobody runs by
-accident.  Splitting the four would put a frame proof in
-one lane and its own control in another, which is worse.
+THE LANE is the oracle sweeps, `HOLO3_RUN_ORACLE_SWEEPS=1`
+(`_h3_support.skip_unless_oracle_sweeps`, which names it the widened
+matrix), not the slow lane: the four decode fixtures in
+`_h3_fixtures_field` are gated there, whole, because 161 s of decode
+(measured 2026-09-08) is more than the slow lane's whole wall and the
+slow lane is run at most once after a merge.  What the flag buys is a
+lane nobody runs by accident.  Splitting the four would put a frame
+proof in one lane and its own control in another, which is worse.
+(REWORDED 2026-11-24: this paragraph argued against a 140 s session
+wall, retired with its tripwire on 2026-09-20.)
 
 WHAT THIS STIMULUS DOES NOT MEASURE is yield.  At r0550, with no noise,
 a two-dot displacement costs nothing at all — the same page decodes
@@ -69,12 +69,14 @@ from holo.receiver.lib import plane_field
 from holo.receiver.plugins import color_sites, field_tiers, fields, plane_k
 from holo.receiver.tests import _h3_sims, _h3_sims_field
 from holo.receiver.tests import _h3_support
-from holo.receiver.tests import test_h3_e2e_sims as sims_pins
+from holo.receiver.tests import _h3_e2e_audit as audit
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
 # `_assert_reaches_the_whole_page`.
+# 2026-11-27: WHOLE_DOMAIN reads COLOR_TILE_DOMAIN and COLOR_PLANES from
+# `_h3_e2e_audit`, their home.
 
 
 # Counts JobDone EVENTS, and not `report["scheduler"]["plugins"]`, which
@@ -92,7 +94,7 @@ def job_counts(record: object) -> dict[str, int]:
 #: Every tile-stream of the page.  The displaced page reaches it, so the
 #: frame arms below are compared against a CEILING and a lost
 #: certificate anywhere is visible as a number that is not this one.
-WHOLE_DOMAIN = sims_pins.COLOR_TILE_DOMAIN * sims_pins.COLOR_PLANES
+WHOLE_DOMAIN = audit.COLOR_TILE_DOMAIN * audit.COLOR_PLANES
 
 #: Design §6 B1's agreement bar, RULED 2026-09-08 at the design's own
 #: field-noise scale — the ruling block above `_assert_frame_is_right`.
@@ -620,8 +622,8 @@ def test_every_capture_sits_under_its_own_residual_expectation(
 #
 # Every constant the four decodes above stand on lives behind the sweeps
 # gate with them, which would leave a reseeded deal or a re-aimed
-# amplitude unopposed until someone runs a 3.5-hour lane.  These three
-# ask the pure functions instead, in milliseconds.
+# amplitude unopposed until someone runs the oracle lane.  These three
+# ask the pure functions instead, in milliseconds, in every lane.
 
 def test_the_injected_displacement_is_whole_dots_and_mean_zero():
     shift = _h3_sims.plane_x_shift_dots(
@@ -658,14 +660,14 @@ def test_the_confetti_cuts_run_on_tile_boundaries_at_the_dealt_turns():
 def test_this_stimulus_sits_inside_the_blind_search_that_undoes_it():
     """Why the held-out arm loses nothing, pinned as a relation.
 
-    The sibling yield module pins the opposite for its own stimulus —
-    three dots CLEARS `tiles.planek`'s blind x search, so the field is
-    the only thing that can undo it.  Here the relation is inverted and
-    cannot be otherwise: the displacement has to be whole dots, and the
-    largest whole dot inside the anchor tier's own reach (2.5 − 0.26 =
-    2.24) is two, which is exactly planek's search bound.  So every
-    amplitude this page can carry is a page the rescue rows can undo
-    unaided, and the field-rows-dropped arm is a control on WORK and
+    The yield module retired 2026-09-20 pinned the opposite for its own
+    stimulus — three dots CLEARS `tiles.planek`'s blind x search, so the
+    field was the only thing that could undo it.  Here the relation is
+    inverted and cannot be otherwise: the displacement has to be whole
+    dots, and the largest whole dot inside the anchor tier's own reach
+    (2.5 − 0.26 = 2.24) is two, which is exactly planek's search bound.
+    So every amplitude this page can carry is a page the rescue rows can
+    undo unaided, and the field-rows-dropped arm is a control on WORK and
     never on yield.  The day either bound moves, this test says so
     instead of the negative control quietly meaning something else.
     """

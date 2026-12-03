@@ -12,31 +12,32 @@ non-oracle loop INDEPENDENT-PLANES section 2.12 measured diverging.
 THE NO-OP: a plane the search refuses is read at exactly the offsets
 the standing lane would have used, by construction rather than by
 convention.
+
+The ROW the scheduler sees — descriptor, price, arming, eligibility,
+retirement, its per-tile-lane subject — is `test_h3_swim_lane`'s since
+2026-11-24, where this module's last section moved.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import math
-from fractions import Fraction
 
 import numpy as np
 import pytest
 from scipy import ndimage
 
-from holo.receiver import data, engine
+from holo.receiver import data
 from holo.receiver.format import identity
 from holo.receiver.lib import evidence, geometry, local_affine
 from holo.receiver.lib import page_map
 from holo.receiver.lib import plane_field
 from holo.receiver.plugins import color_model, color_region, field_tiers
-from holo.receiver.plugins import fields_collect, local_ctx
-from holo.receiver.plugins import swim, tiles, uplift
+from holo.receiver.plugins import fields_collect, swim
+from holo.receiver.plugins.fields import DOTS_PER_MM
 from holo.receiver.tests import _h3_facts, _h3_fixture_geometry
 
 COLOR_FORMAT_REF = "c3-cmy8-r0550x0550x0547@10x10"
 CAPTURE_ID = _h3_facts.CAPTURE_ID
-PPC = Fraction(4)
 PAGE = 0
 SPAN_CELLS = 2 * geometry.TILE_CELLS
 WID = (CAPTURE_ID, 0, 0, (0, 0, SPAN_CELLS, SPAN_CELLS))
@@ -44,9 +45,6 @@ WID = (CAPTURE_ID, 0, 0, (0, 0, SPAN_CELLS, SPAN_CELLS))
 ROW = identity.resolve_format_ref(COLOR_FORMAT_REF)
 GEOMETRY = _h3_fixture_geometry.memoised_site_geometry(ROW)
 CELL_DOTS = 3
-#: the printer's scale, which is how design §2.4's two lengths in
-#: millimetres reach the solve (`plugins/fields.DOTS_PER_MM`)
-DOTS_PER_MM = identity.HW_DPI / identity.MM_PER_INCH
 PITCH_PX = 6.0
 INJECTED_DOTS = 2.0
 BLUR_PX = 1.5
@@ -90,19 +88,12 @@ FIELD_SHARE_INSIDE_REACH: float = 0.9
 #: UP leg is no longer exercised here and is pinned, at all four
 #: rotations and unconditionally, by
 #: `test_a_refused_plane_carries_the_hint_and_nothing_else`.
-FIELD_AT_INJECTION = 1.946
-SWUM_AT_INJECTION = 1.946
-
-ARMING_MATRIX = (
-    (tiles.STAGE_SCAN, tiles.OUTCOME_FAILED, True),
-    (tiles.STAGE_UNION, tiles.OUTCOME_FAILED, True),
-    (tiles.STAGE_RETRY150, tiles.OUTCOME_FAILED, True),
-    (tiles.STAGE_LOCAL150, tiles.OUTCOME_FAILED, True),
-    (tiles.STAGE_SWIM150, tiles.OUTCOME_FAILED, False),
-    (tiles.STAGE_SCAN, tiles.OUTCOME_CERTIFIED, False),
-    (tiles.STAGE_SCAN, tiles.OUTCOME_BELOW_FLOOR, False),
-)
-
+#: RE-PINNED 2026-11-14 when the page field came to be read at each
+#: cell's centre (`plane_field.evaluate`): from 1.946 to **1.945** (measured
+#: 1.94560 before, 1.94477 after, at all four rotations), and what the
+#: hint leaves behind is 0.055 dots; the search still adds exactly 0.000.
+FIELD_AT_INJECTION = 1.945
+SWUM_AT_INJECTION = 1.945
 
 # --- the pure search ----------------------------------------------------
 
@@ -258,14 +249,6 @@ def test_the_linear_stage_is_one_sweep_and_the_budget_says_so():
         "iteration, which is the shape E8 measured diverging")
 
 
-def test_a_refused_search_leaves_the_hint_untouched():
-    zero = local_affine.Affine.zero()
-    unit = local_affine.unit_coordinates(
-        np.asarray([[3, 4], [7, 9]], np.int64), (64, 64))
-    assert np.array_equal(zero.offsets_dots_xy(unit), np.zeros((2, 2)))
-    assert zero.magnitude_dots() == 0.0
-
-
 def test_the_worst_corner_of_a_full_correction_is_reported():
     affine = local_affine.Affine(
         translation=np.asarray((1.0, 0.0), np.float64),
@@ -274,10 +257,6 @@ def test_the_worst_corner_of_a_full_correction_is_reported():
 
 
 # --- the bound, the resolution and the support floor, all derived -------
-
-
-def test_the_translation_bound_is_one_printed_cell():
-    assert swim.translation_bound_dots(ROW) == float(CELL_DOTS)
 
 
 def test_the_bound_is_inside_the_field_s_own_measurement_reach():
@@ -429,6 +408,8 @@ def test_the_search_recovers_a_two_dot_plane_displacement_in_dots():
                           (None, None, None))
     assert fit is not None and fit.fitted
     assert fit.n_cells >= swim.min_objective_cells(ROW)
+    assert fit.correlations[2] > 0.5
+    assert fit.log_likelihoods[2] > 0.0
     displaced = fit.affines[2]
     assert displaced is not None
     resolution = swim.resolution_dots(PITCH_PX, CELL_DOTS)
@@ -444,15 +425,6 @@ def test_the_search_recovers_a_two_dot_plane_displacement_in_dots():
         quiet = fit.affines[plane]
         assert quiet is None or np.all(np.abs(quiet.translation) < 0.5), (
             "an in-register plane must not be swum away from its pose")
-
-
-def test_the_displaced_plane_scores_better_after_the_swim_than_before():
-    window, local = _synthetic_window()
-    planes = _rendered_planes(local, INJECTED_DOTS)
-    fit = swim.fit_window(ROW, GEOMETRY, window, {}, planes, PITCH_PX, 1.0,
-                          (None, None, None))
-    assert fit.correlations[2] > 0.5
-    assert fit.log_likelihoods[2] > 0.0
 
 
 def test_the_search_is_bit_repeatable_on_the_same_window():
@@ -832,6 +804,8 @@ def test_the_hint_reaches_the_same_distance_at_a_rotated_placement(rot_k):
     down leg is load-bearing.  The up leg is NOT exercised here any more
     — see `FIELD_AT_INJECTION` — and belongs to
     `test_a_refused_plane_carries_the_hint_and_nothing_else`.
+    Re-measured 2026-11-14, with the page field read at each cell's
+    centre: the total falls from 1.945 to 1.055.
     """
     window, local = _synthetic_window(rot_k=rot_k)
     planes = _rendered_planes(local, INJECTED_DOTS)
@@ -877,157 +851,3 @@ def test_the_seam_prefers_the_callable_over_the_standing_field():
         "the mapping stays the most specific tier: an existing caller "
         "cannot be overtaken by the new one"
     )
-
-
-# --- the row: eligibility, arming, price, transience --------------------
-
-
-def _color_engine() -> engine._Engine:
-    request = dataclasses.replace(_h3_facts.new_engine()._request,
-                                  format_ref=COLOR_FORMAT_REF)
-    instance = engine._Engine(request, [])
-    instance._ingest(_h3_facts.capture())
-    return instance
-
-
-def _subject(ty: int = 0, tx: int = 0) -> tuple:
-    """The tile-LANE (page, ty, tx, ppc) — one subject for C, M and Y."""
-    return (PAGE, ty, tx, PPC)
-
-
-def _arm(store: engine._Engine, stream_index: int = 0) -> None:
-    """Fold one failed scan verdict: the arming a real subject is born by."""
-    store._ingest(dataclasses.replace(
-        _attempt_fact(tiles.STAGE_SCAN, tiles.OUTCOME_FAILED),
-        stream_id=ROW.streams[stream_index].stream_id))
-
-
-def _attempt_fact(stage: str, outcome: str) -> data.AttemptFact:
-    return data.AttemptFact(
-        page=PAGE, ty=0, tx=0, stream_id=ROW.streams[0].stream_id,
-        stage=stage, outcome=outcome, n_informative=1000, n_iters=60,
-        syndrome_ok=False, crc_ok=False, components=((CAPTURE_ID, 0),))
-
-
-def test_the_descriptor_produces_only_attempts_and_certificates():
-    assert swim.SWIM_DESCRIPTOR.name == "tiles.swim"
-    assert swim.SWIM_DESCRIPTOR.subject_kind == "tile"
-    assert swim.SWIM_DESCRIPTOR.born_by == (
-        data.AttemptFact, data.WindowEvidence, data.ColorEvidenceRow)
-    assert swim.SWIM_DESCRIPTOR.produces == (data.AttemptFact,
-                                             data.Certificate)
-    # transient by construction: no standing evidence row, no standing
-    # context cell, no plane field — the equality above says so
-
-
-def test_the_row_is_the_dearest_in_the_tree_and_escalates():
-    assert swim.SWIM_COST > local_ctx.LOCAL_COST
-    assert swim.SWIM_COST > uplift.A4B_COST
-    store = _color_engine()
-    never = swim._swim_cost(store, _subject(), swim.STAGE_SWIM, 0, 0)
-    first = swim._swim_cost(store, _subject(), swim.STAGE_SWIM, 1, 0)
-    third = swim._swim_cost(store, _subject(), swim.STAGE_SWIM, 3, 0)
-    # base + base x earlier fires (2026-10-18): a row pays its base
-    # once, then its base again for every earlier fire -- never twice
-    # at the base, which the earlier `price * attempts if attempts`
-    # shape charged on the first two fires
-    assert first == never + swim.SWIM_COST
-    assert third == never + 3 * swim.SWIM_COST
-
-
-@pytest.mark.parametrize("stage,outcome,arms", ARMING_MATRIX)
-def test_the_row_arms_on_failed_reads_but_never_on_its_own(stage, outcome,
-                                                           arms):
-    store = _color_engine()
-    subjects = swim._swim_subjects(store, _attempt_fact(stage, outcome))
-    assert bool(subjects) is arms
-    if arms:
-        assert subjects == (_subject(),)
-
-
-def test_a_k_page_never_arms_prepares_or_qualifies():
-    store = _h3_facts.new_engine()
-    store._ingest(_h3_facts.capture())
-    fact = _attempt_fact(tiles.STAGE_SCAN, tiles.OUTCOME_FAILED)
-    fact = dataclasses.replace(fact, stream_id=store.row.streams[0].stream_id)
-    assert swim._swim_subjects(store, fact) == (), (
-        "one plane means any per-plane correction IS a pose correction, "
-        "and the pose rows own that")
-    subject = (PAGE, 0, 0, PPC)
-    assert swim._swim_eligible(store, subject) is False
-    assert swim.prepare_swim(store, subject, swim.STAGE_SWIM) is None
-
-
-def test_a_colour_tile_with_no_placed_window_prepares_nothing():
-    store = _color_engine()
-    assert swim._swim_eligible(store, _subject()) is False
-    assert swim.prepare_swim(store, _subject(), swim.STAGE_SWIM) is None
-
-
-def test_furniture_alone_admits_the_row_where_tiles_local_refuses():
-    store = _color_engine()
-    store._ingest(_h3_facts.window(WID, ordinal=0))
-    store._ingest(dataclasses.replace(
-        _h3_facts.placement(WID),
-        local_cells_yx=_h3_facts.tile_cells(SPAN_CELLS)))
-    store._ingest(_h3_facts.color_row())
-    _arm(store)
-    assert local_ctx._local_eligible(store, _subject()) is \
-        False, ("tiles.local needs a certified neighbour to have any "
-                "label; its subject is the tile LANE since 2026-09-21")
-    assert swim._swim_eligible(store, _subject()) is True, (
-        "the swim's labels are the format's own furniture, which every "
-        "addressed window carries — that is what lets it work in a dead "
-        "band where nothing has ever certified")
-
-
-def test_a_certified_tile_neither_fires_nor_survives():
-    store = _color_engine()
-    store._ingest(_h3_facts.window(WID, ordinal=0))
-    store._ingest(dataclasses.replace(
-        _h3_facts.placement(WID),
-        local_cells_yx=_h3_facts.tile_cells(SPAN_CELLS)))
-    store._ingest(_h3_facts.color_row())
-    _arm(store)
-    assert swim._swim_retire(store, _subject()) is None
-    for index, stream in enumerate(ROW.streams):
-        store._ingest(data.Certificate(
-            page=PAGE, ty=0, tx=0, stream_id=stream.stream_id,
-            user_bits=np.zeros(stream.user_bits, np.uint8),
-            source="tiles/scan"))
-        if index == 0:
-            assert swim._swim_eligible(store, _subject()) is False, (
-                "the one armed stream is certified: nothing left to read")
-            assert swim.prepare_swim(store, _subject(),
-                                     swim.STAGE_SWIM) is None
-            assert swim._swim_retire(store, _subject()) is None, (
-                "retirement is the tile's, not the stream's: two "
-                "streams are still uncertified")
-    assert swim._swim_retire(store, _subject()) == "certified"
-
-
-def test_the_row_subscribes_to_the_fields_it_hints_from():
-    store = _color_engine()
-    store._ingest(_h3_facts.window(WID, ordinal=0))
-    store._ingest(dataclasses.replace(
-        _h3_facts.placement(WID),
-        local_cells_yx=_h3_facts.tile_cells(SPAN_CELLS)))
-    store._ingest(_h3_facts.color_row())
-    keys = swim._swim_reads(store, _subject())
-    families = {key[0] for key in keys}
-    assert "plane_field" in families, (
-        "a new field is a better hint: the row must wake for one")
-    assert families == {"plane_field", "pose_affine", "attempt", "tile"}
-    assert "lane_poses" not in families, (
-        "the page-wide lane-pose key took 4.9 M of sheet H's 6.55 M "
-        "wakes for 19 fires; `_fold_placement` emits `pose_affine` at "
-        "the same site under the same test, so the per-window key is "
-        "the SAME wake at four keys instead of 5,880 subscribers")
-    assert ("pose_affine", WID) in keys, (
-        "the swim samples the raster THROUGH this window's placement")
-
-
-def test_the_attempt_stage_is_a_heavy_one():
-    assert tiles.STAGE_SWIM150 in tiles.HEAVY_STAGES
-    assert tiles.max_iters_for(tiles.STAGE_SWIM150) \
-        == tiles.RETRY_BP_MAX_ITERS

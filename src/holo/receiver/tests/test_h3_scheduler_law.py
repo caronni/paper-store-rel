@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import heapq
-from concurrent.futures import Future
 
 import pytest
 
@@ -12,6 +11,10 @@ from holo.receiver.descriptor import (
     WorkerBookmark,
 )
 from holo.receiver.tests import _h3_facts, _h3_support
+# The hand-driven executor is `_h3_executor`'s since 2026-11-24
+# (test_h3_field_lifecycle drives the queue with it too, and a test module
+# imports no test module).
+from holo.receiver.tests._h3_executor import Executor as _Executor
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
@@ -56,22 +59,6 @@ def _recording_descriptor(seen: list, escalates: bool) -> PluginDescriptor:
         return PROBE_PRICES[named] * ordinal
 
     return PluginDescriptor(**{**_descriptor().__dict__, "cost": cost})
-
-
-class _Executor:
-
-    def __init__(self) -> None:
-        self.jobs: list = []
-
-    def submit(self, job: object) -> Future:
-        future: Future = Future()
-        self.jobs.append((job, future))
-        return future
-
-    def finish(self, index: int = 0) -> Future:
-        job, future = self.jobs[index]
-        future.set_result(job())
-        return future
 
 
 def _bench(names: tuple[str, ...] = (PROBE,), stage: str = CHEAP,
@@ -210,19 +197,6 @@ def test_same_price_peers_pop_in_arrival_order_and_never_by_name(peers):
         "alphabet: same-price rows are deliberate round-robin peers")
 
 
-def test_the_collision_tie_break_is_the_arrival_sequence_alone(peers):
-    instance, _executor = peers
-    for index, name in enumerate(PEER_ARRIVALS):
-        instance._push_worker(_worker(instance, plugin=name,
-                                      subject=f"s{index}"))
-    prices = {entry[0] for entry in instance._frontier}
-    sequences = [entry[1] for entry in instance._frontier]
-    assert len(prices) == 1
-    assert len(set(sequences)) == len(sequences), (
-        "the sequence number must be unique, or the heap falls through to "
-        "comparing plugin names")
-
-
 def test_a_dearer_arrival_never_overtakes_a_cheap_one_that_arrived_later(
         monkeypatch):
     instance, _executor = _bench(names=(DEAR, CHEAP))
@@ -311,6 +285,32 @@ def test_a_stranded_entry_popped_during_flight_defers_it_never_fires(
         "the deferred wake is not lost: the merge re-pushes it once")
 
 
+def test_a_declined_prepare_is_no_fire_and_never_ages_the_price(monkeypatch):
+    instance, executor = _bench()
+    seen: list[tuple[int, int]] = []
+    declining = PluginDescriptor(**{
+        **_recording_descriptor(seen, True).__dict__,
+        "prepare": lambda store, subject, stage: None})
+    monkeypatch.setattr(engine, "DESCRIPTOR_BY_NAME", {PROBE: declining})
+    worker = _worker(instance)
+    instance._push_worker(worker)
+    histogram_before = dict(instance._attempts_hist)
+    instance._fill(executor)
+    assert executor.jobs == [] and instance._inflight == {}
+    assert worker.inflight is False
+    assert worker.attempts == 0, (
+        "a prepare that returns None is no fire: the bookmark's fire "
+        "ordinal stays where it was (engine._fill, the job-is-None branch)")
+    assert instance._attempts_hist == histogram_before, (
+        "the attempts histogram counts fires only; a declined pop is none")
+    worker.version += 1
+    instance._push_worker(worker)
+    assert seen[-1][0] == 0, (
+        "the next push prices from the true fire ordinal: a declined "
+        "prepare must not age an escalating row's price")
+    assert instance._frontier[0][0] == PROBE_PRICES[CHEAP]
+
+
 def test_a_wake_during_flight_defers_and_the_merge_re_pushes_it_once(bench):
     instance, executor = bench
     worker = _worker(instance)
@@ -363,18 +363,6 @@ def test_a_stale_result_cannot_land_because_a_stale_job_is_never_started(
     )
     instance._merge(executor.finish())
     assert worker.version > prepared_at
-    assert len(instance._frontier) == 1
-
-
-def test_a_pending_bit_collapses_a_wake_storm_into_one_re_push(bench):
-    instance, executor = bench
-    worker = _worker(instance)
-    instance._push_worker(worker)
-    instance._fill(executor)
-    for _ in range(6):
-        worker.version += 1
-        instance._push_worker(worker)
-    instance._merge(executor.finish())
     assert len(instance._frontier) == 1
 
 

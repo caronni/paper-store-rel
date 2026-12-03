@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 
 import numpy as np
+import pytest
 
 import holo.characterize.fields as fields_module
 import holo.characterize.probes as probes_module
@@ -16,7 +17,6 @@ from holo.characterize.patterns import field_states
 from holo.characterize.summarize import (
     summarize_candidates,
     summarize_dpi_and_cells,
-    summarize_grid_rulers,
     summarize_probes,
 )
 from holo.characterize.summarize_physical import (
@@ -186,6 +186,13 @@ def test_profile_tone_retains_params_and_declared_axis_trace() -> None:
     assert len(profile["authored_coverage_bins"]) == width
     assert np.all(np.diff(profile["axis_position_page_mm"]) > 0)
     assert profile["linear_slope_density_per_mm"] > 0
+    # The ramp's spread and its residual about the linear fit, measured
+    # 2026-11-24 on this stimulus (the only reads of the two rms keys in
+    # any lane; they came from the sweeps reader of test_characterize_reports).
+    assert profile["density_rms"] == pytest.approx(0.08137935028780174, rel=1e-9)
+    assert profile["detrended_rms_density"] == pytest.approx(
+        0.019663144616704594, rel=1e-9
+    )
 
 
 def _measure_phase_rail(
@@ -517,33 +524,6 @@ def test_scanner_adequacy_has_explicit_mode_class_verdicts() -> None:
     synthetic = summarize_scanner_adequacy(rows)
     assert synthetic["mode_classes"]["solid_class"]["verdict"] == "adequate"
     assert synthetic["mode_classes"]["c2_class"]["verdict"] == "indeterminate"
-
-
-def test_grid_summary_retains_six_diagnostics_and_finest_resolution() -> None:
-    rows = []
-    for diagnostic in (
-        "g1-v", "g1-h", "g2-v", "g2-h", "dots", "line-pair"
-    ):
-        rows.append({
-            "probe_id": f"grid/600x600/K/{diagnostic}",
-            "group": "grid-discovery",
-            "status": "ok",
-            "params": {"diagnostic": diagnostic},
-            "pattern": {
-                "scorable": True,
-                "correlation": 0.9,
-                "dot_error_rate": 0.01,
-                "density_separation": 0.8,
-            },
-        })
-
-    result = summarize_grid_rulers(rows)["600x600"]["planes"]["K"]
-
-    assert result["complete"] is True
-    assert set(result["diagnostics"]) == {
-        "g1-v", "g1-h", "g2-v", "g2-h", "dots", "line-pair"
-    }
-    assert result["finest_resolved_pattern"] == "1-on/1-off"
 
 
 def test_soft_score_gmi_uses_information_beyond_hard_confusion() -> None:

@@ -6,16 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from holo.receiver import cli, data, engine
+from holo.receiver import cli, data, engine, schedule
 from holo.receiver.format import identity
-from holo.receiver.tests import _h3_support
 
 PAYLOAD = b"holo3-cli-payload"
 PAYLOAD_SHA = hashlib.sha256(PAYLOAD).hexdigest()
 
 FOSSIL_REF = "L:c2-r0700@3392x2368"
-#: The schedule verb prints a header line off the row alone: a small
-#: declared identity carries it, no fossil needed.
+#: The schedule verb resolves --format to a row alone: a small declared
+#: identity carries it, no fossil needed.
 SMALL_REF = "c3-k-r0550@10x10"
 CODING_ID = "c2-r0700"
 PRINTER_ID = "hp-m281-ink"
@@ -23,9 +22,6 @@ PRINTER_ID = "hp-m281-ink"
 EXIT_VERIFIED = 0
 EXIT_ERROR = 1
 EXIT_NOT_RECOVERED = 2
-
-DESCRIPTOR_NAMES = tuple(
-    descriptor.name for descriptor in engine.DESCRIPTORS)
 
 
 class _Recorder:
@@ -391,20 +387,27 @@ def test_a_publish_failure_turns_a_verified_run_into_an_error_exit(
     assert "could not write recovered payload" in capsys.readouterr().err
 
 
-def test_the_schedule_verb_exits_zero_and_names_every_descriptor(capsys):
+def test_the_schedule_verb_prints_render_of_the_live_rows_and_resolved_row(
+        monkeypatch, capsys):
+    """The verb's own law is the routing (2026-11-24, the whole-lane
+    review): it hands `schedule.render` the engine's live descriptor rows
+    and the row --format resolves to, prints what render returns line by
+    line, and exits 0.  The table itself is test_h3_schedule.py's."""
+    calls: list[tuple[object, object]] = []
+
+    def stub(descriptors: object, row: object) -> tuple[str, ...]:
+        calls.append((descriptors, row))
+        return ("first stub line", "second stub line")
+
+    monkeypatch.setattr(schedule, "render", stub)
     assert cli.main(["schedule"]) == EXIT_VERIFIED
-    printed = capsys.readouterr().out
-    checks = _h3_support.Checks("schedule verb coverage")
-    for name in DESCRIPTOR_NAMES:
-        checks.check(f"schedule lists {name}", name in printed)
-    checks.assert_clean()
-
-
-def test_the_schedule_verb_names_a_declared_format_and_its_family(capsys):
     assert cli.main(["schedule", "--format", SMALL_REF]) == EXIT_VERIFIED
-    printed = capsys.readouterr().out
-    assert f"format {SMALL_REF}" in printed
-    assert "family K" in printed
+    assert capsys.readouterr().out.splitlines() == [
+        "first stub line", "second stub line"] * 2
+    assert [descriptors is engine.DESCRIPTORS for descriptors, _row
+            in calls] == [True, True]
+    assert [row for _descriptors, row in calls] == [
+        None, identity.resolve_format_ref(SMALL_REF)]
 
 
 def test_the_schedule_verb_refuses_an_unknown_format(capsys):

@@ -1,0 +1,4 @@
+placement 100: event 14631, cum cpu 672 s (0.273 of run)
+placement 200: event 27365, cum cpu 1036 s (0.421 of run)
+placement 300: event 42777, cum cpu 1558 s (0.633 of run)
+placement 453: event 67248, cum cpu 2436 s (0.990 of run)

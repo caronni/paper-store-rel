@@ -140,21 +140,15 @@ def _assert_matches(identity, device: DeviceSelfReport,
     assert ps_bytes.hex() == expected.hex()
 
 
-def test_full_device_calibration(tmp_path):
-    # Non-null /ImagingBBox: the pre-fix PUTQUADAT wrote it at shifted
-    # offsets and the record was refused or silently wrong.
-    _assert_matches(CAL_IDENTITY, _device(), tmp_path)
-
-
-def test_full_device_discovery(tmp_path):
-    _assert_matches(DISC_IDENTITY, _device(), tmp_path)
-
-
 @pytest.mark.parametrize("identity", (CAL_IDENTITY, DISC_IDENTITY))
 def test_report_has_no_nonstandard_minmax_dependency(identity, tmp_path):
     # Ghostscript exposes non-standard `min`/`max` extensions that real
     # printer RIPs need not implement.  Shadow them with hard failures before
     # the report procedures are parsed so the differential stays portable.
+    # This is also the full-device differential for both stages (the two
+    # unshadowed full-device ids it entails left 2026-11-24): a non-null
+    # /ImagingBBox, which the pre-fix PUTQUADAT wrote at shifted offsets so
+    # the record was refused or silently wrong.
     pre, mid = _stub_lines()
     pre = [
         "/min { (NONSTANDARD-MIN-CALLED) = stop } bind def",

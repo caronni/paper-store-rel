@@ -27,8 +27,37 @@ from holo.receiver.tests import _h3_facts, _h3_support
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
-# `test_every_fact_type_writes_exactly_the_cells_it_is_pinned_to`,
-# `test_no_cell_is_written_by_a_fact_no_descriptor_and_no_fold_produces`.
+# `test_every_fact_type_writes_exactly_the_cells_it_is_pinned_to`.
+# 2026-11-24 (test diet): the "store cells no fold writes" pin retired,
+# redundant to the write-map pin above; values unchanged.
+# 2026-11-21 (STEP-TERMS-PLAN F1): `CaptureSteps` writes `_capture_steps`
+# alone (no profile is expected at F1, so it mints no window).
+# 2026-11-21 (F5): the map is measured in a decode's store (the capture's
+# planes declared, `_h3_facts.declare_planes`), where the `steps` row
+# writes the profile after the survey: the survey's fold writes the frames
+# and the plan total and mints nothing, the profile's fold mints the
+# windows, and the delegation `CaptureSurvey -> Window` became
+# `CaptureSteps -> Window`.
+# 2026-11-24 (whole-lane review, R5 B1): STORE_CELLS gains the four
+# fold-written cells it lacked (`_pose_stamp`, `_lane_page_wids`,
+# `_window_reach`, `_evidence_reach`); re-measured: Placement gains
+# `_pose_stamp`, `_lane_page_wids`, `_window_reach`, WindowEvidence
+# `_evidence_reach`, RefineOutcome `_pose_stamp` (its reach rewritten with
+# an equal value); the delegations and single-writer laws unmoved.
+# 2026-11-26 (SAWTOOTH-SPLIT step 2a): the `steps` row left the engine and
+# the windows are the survey's fold's again, with a fact or without one:
+# `CaptureSurvey` writes the frames, the plan total and the windows as it
+# did before F5, `CaptureSteps` writes `_capture_steps` alone (F1's), and
+# the delegation `CaptureSteps -> Window` is `CaptureSurvey -> Window`
+# again; the map is measured on the benches as before F5 (no planes
+# declared, which no fold reads any more).
+# 2026-11-27 (MAIN-THREAD 4.3, the done check per window): the done grid is
+# kept by the certificate fold, so `Certificate` gains `_done_grids` (its
+# fixture's certificate completes tile (0, 0) of page 1, the K coding's one
+# stream); `_pose_stamp` became `_region_placed`, written at a window's
+# first placement only, so `Placement` writes `_region_placed` and
+# `RefineOutcome`, a revision of a standing pose, no longer writes it; the
+# delegations and single-writer laws unmoved.
 
 CAPTURE_ID = _h3_facts.CAPTURE_ID
 WID = _h3_facts.WINDOW_ID
@@ -44,6 +73,8 @@ NEW_REACH = ((2, 2), (2, 3), (3, 2), (3, 3))
 
 FOLD_WRITE_MAP = {
     "Capture": ("_captures", "_levels"),
+    # the profile is written once and mints nothing
+    "CaptureSteps": ("_capture_steps",),
     "CaptureSurvey": ("_surveys", "_frames", "_plan_total", "_windows",
                       "_ordinal_wid", "_place_stages"),
     "Window": ("_windows", "_ordinal_wid", "_place_stages"),
@@ -53,11 +84,13 @@ FOLD_WRITE_MAP = {
     # (halo, aperture) pair the window reads take from the pitch
     "Placement": ("_place_stages", "_placements", "_page_cells", "_pose_gen",
                   "_live_pages", "_lanes_on_page",
-                  "_region_pitch", "_region_sampling", "_evidence_revision"),
+                  "_region_pitch", "_region_sampling", "_evidence_revision",
+                  "_region_placed", "_lane_page_wids", "_window_reach"),
     "PlaceOutcome": ("_place_stages",),
     "LatticeSeed": ("_lattice_seeds",),
     "WindowEvidence": ("_evidence", "_tile_cover_k", "_window_cover",
-                       "_tile_lane_generation", "_union_generation"),
+                       "_tile_lane_generation", "_union_generation",
+                       "_evidence_reach"),
     # the decision, then the catch-up over the region's STANDING rows
     # (2026-10-03): a correction moves the read half only, so the cover
     # cells a fresh fit writes are no longer this fold's
@@ -68,11 +101,11 @@ FOLD_WRITE_MAP = {
                          "_color_row_cover", "_tile_lane_generation",
                          "_union_generation"),
     "ColorLaneFit": ("_color_lane_assembled", "_color_lane_head",
-                     "_color_lane_head_fits"),
+                     "_color_lane_head_fits", "_color_lane_fit_windows"),
     "ColorCtxPopulation": ("_color_pops", "_pop_lanes"),
     "PooledColorCtx": ("_pooled_ctx",),
     "Certificate": ("_certificates", "_equations",
-                    "_evidence_revision"),
+                    "_evidence_revision", "_done_grids"),
     "AttemptFact": ("_attempt_outcomes", "_attempt_latest",
                     "_attempt_ever_failed_footing"),
     "PlaneField": ("_plane_fields",),
@@ -113,28 +146,8 @@ def _collapsed(names: tuple[str, ...]) -> tuple[str, ...]:
                          for name in names}))
 
 
-class _Wakes:
-
-    def __init__(self, engine: object) -> None:
-        self.engine = engine
-        self.pushed: list = []
-        engine._push_worker = self.pushed.append
-
-    def subscribe(self, *keys: tuple) -> WorkerBookmark:
-        subject = ("probe", len(self.engine._bookmarks))
-        worker = WorkerBookmark(plugin="probe", subject=subject, reads=keys)
-        self.engine._bookmarks[("probe", subject)] = worker
-        self.engine._register_reads(worker, keys)
-        return worker
-
-
-def _wakes(fact_name: str) -> tuple[object, _Wakes]:
-    engine = _h3_facts.seeded_engine(fact_name)
-    return engine, _Wakes(engine)
-
-
 def test_a_real_change_bumps_the_version_of_every_subscriber_of_its_key():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     fit = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     read = wakes.subscribe((KEY_EVIDENCE_READ, WID))
     changed, _kind = engine._ingest(_h3_facts.evidence())
@@ -144,7 +157,7 @@ def test_a_real_change_bumps_the_version_of_every_subscriber_of_its_key():
 
 
 def test_an_identical_rewrite_of_the_same_cell_wakes_nobody():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     fit = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     read = wakes.subscribe((KEY_EVIDENCE_READ, WID))
     engine._ingest(_h3_facts.evidence())
@@ -164,7 +177,7 @@ def test_an_unchanged_fold_touches_no_key_at_all():
 
 
 def test_a_fit_side_change_wakes_the_fit_half_and_leaves_the_read_half():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     fit = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     read = wakes.subscribe((KEY_EVIDENCE_READ, WID))
     engine._ingest(_h3_facts.evidence())
@@ -173,7 +186,7 @@ def test_a_fit_side_change_wakes_the_fit_half_and_leaves_the_read_half():
 
 
 def test_a_read_side_change_wakes_the_read_half_and_leaves_the_fit_half():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     fit = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     read = wakes.subscribe((KEY_EVIDENCE_READ, WID))
     engine._ingest(_h3_facts.evidence())
@@ -182,7 +195,7 @@ def test_a_read_side_change_wakes_the_read_half_and_leaves_the_fit_half():
 
 
 def test_an_array_cell_rewritten_with_the_same_nans_is_not_a_change():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     fit = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     read = wakes.subscribe((KEY_EVIDENCE_READ, WID))
     assert engine._ingest(_h3_facts.evidence(score=NAN, printed=NAN))[0]
@@ -196,7 +209,7 @@ def test_an_array_cell_rewritten_with_the_same_nans_is_not_a_change():
 
 
 def test_a_route_only_write_wakes_the_route_key_and_not_the_affine_key():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     route = wakes.subscribe((KEY_POSE_ROUTE, WID))
     engine._ingest(_h3_facts.placement(route="word", quality=1.0))
@@ -205,7 +218,7 @@ def test_a_route_only_write_wakes_the_route_key_and_not_the_affine_key():
 
 
 def test_an_affine_only_write_wakes_the_affine_key_and_not_the_route_key():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     affine = wakes.subscribe((KEY_POSE_AFFINE, WID))
     route = wakes.subscribe((KEY_POSE_ROUTE, WID))
     engine._ingest(_h3_facts.placement(quality=1.0))
@@ -222,7 +235,7 @@ def test_a_window_moved_to_another_page_wakes_both_lane_pages():
     measured through exactly that window — kept a table it could no
     longer justify until some unrelated fact on that page woke it.
     """
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     engine._ingest(_h3_facts.placement())
     page = engine.placement(WID).page
     left = wakes.subscribe((KEY_LANE_POSES, WID[0], WID[1], page))
@@ -235,7 +248,7 @@ def test_a_window_moved_to_another_page_wakes_both_lane_pages():
 
 
 def test_the_lane_page_key_these_tests_probe_is_the_collections_own_read():
-    engine, _probe = _wakes("Placement")
+    engine, _probe = _h3_facts.wakes("Placement")
     engine._ingest(_h3_facts.placement())
     page = engine.placement(WID).page
     reads = fields_collect._collect_reads(engine, (CAPTURE_ID, page))
@@ -252,7 +265,7 @@ def test_a_page_origin_change_under_the_same_affine_wakes_the_collection():
     patch ordinal or local cells advanced the page's evidence revision
     while the collection that measures through that window slept.
     """
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     engine._ingest(_h3_facts.placement(quality=1.0))
     page = engine.placement(WID).page
     collect = wakes.subscribe((KEY_LANE_POSES, WID[0], WID[1], page))
@@ -275,7 +288,7 @@ def test_a_window_returning_to_a_page_wakes_that_collection_a_second_time():
     back on it.  The versions here are the collector's: 0, 1 on the
     departure, 2 on the return.
     """
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     engine._ingest(_h3_facts.placement(quality=1.0))
     home = engine.placement(WID).page
     collect = wakes.subscribe((KEY_LANE_POSES, WID[0], WID[1], home))
@@ -295,7 +308,7 @@ def test_a_quality_only_adoption_moves_the_revision_and_no_geometry_key():
     revision — PAGE-FIELD-DESIGN §2.7 — because the collection's ordinal
     counts events, not geometry.
     """
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     engine._ingest(_h3_facts.placement(quality=1.0))
     page = engine.placement(WID).page
     collect = wakes.subscribe((KEY_LANE_POSES, WID[0], WID[1], page))
@@ -308,7 +321,7 @@ def test_a_quality_only_adoption_moves_the_revision_and_no_geometry_key():
 
 
 def test_a_set_cell_wakes_on_key_presence_and_never_on_a_repeat_member():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     live = wakes.subscribe((KEY_LIVE_PAGES,))
     assert engine.live_pages() == frozenset({0})
     engine._ingest(_h3_facts.placement())
@@ -328,7 +341,7 @@ def test_a_set_cell_wakes_on_key_presence_and_never_on_a_repeat_member():
 
 
 def test_a_monotone_merge_cell_refuses_the_weaker_write_without_a_wake():
-    engine, wakes = _wakes("LatticeSeed")
+    engine, wakes = _h3_facts.wakes("LatticeSeed")
     seed = wakes.subscribe((KEY_LATTICE_SEED,) + REGION)
     assert engine._ingest(_h3_facts.lattice_seed(support_cells=20))[0]
     assert seed.version == 1
@@ -337,7 +350,7 @@ def test_a_monotone_merge_cell_refuses_the_weaker_write_without_a_wake():
 
 
 def test_a_duplicate_certificate_is_a_no_op_that_wakes_nobody():
-    engine, wakes = _wakes("Certificate")
+    engine, wakes = _h3_facts.wakes("Certificate")
     tile = wakes.subscribe((KEY_TILE, 0, 0, 0, "main"))
     page = wakes.subscribe((KEY_PAGE_CERTS, 0))
     engine._ingest(_h3_facts.certificate())
@@ -347,7 +360,7 @@ def test_a_duplicate_certificate_is_a_no_op_that_wakes_nobody():
 
 
 def test_a_certificate_wakes_its_own_address_and_not_a_sibling_tile():
-    engine, wakes = _wakes("Certificate")
+    engine, wakes = _h3_facts.wakes("Certificate")
     here = wakes.subscribe((KEY_TILE, 0, 0, 0, "main"))
     sibling = wakes.subscribe((KEY_TILE, 0, 1, 0, "main"))
     engine._ingest(_h3_facts.certificate(ty=0, tx=0))
@@ -355,7 +368,7 @@ def test_a_certificate_wakes_its_own_address_and_not_a_sibling_tile():
 
 
 def test_a_ctx_outcome_that_changes_nothing_still_wakes_no_ctx_subscriber():
-    engine, wakes = _wakes("CtxOutcome")
+    engine, wakes = _h3_facts.wakes("CtxOutcome")
     ctx = wakes.subscribe((KEY_REGION_CTX,) + REGION)
     engine._ingest(_h3_facts.ctx_outcome(validation_logloss=0.5))
     assert ctx.version == 1
@@ -370,7 +383,7 @@ def test_a_ctx_outcome_that_changes_nothing_still_wakes_no_ctx_subscriber():
 
 
 def test_an_unsubscribed_key_never_wakes_however_much_the_store_moves():
-    engine, wakes = _wakes("Placement")
+    engine, wakes = _h3_facts.wakes("Placement")
     deaf = wakes.subscribe((KEY_LANE_POSES, CAPTURE_ID, 9, 0))
     engine._ingest(_h3_facts.placement())
     engine._ingest(_h3_facts.evidence())
@@ -379,7 +392,7 @@ def test_an_unsubscribed_key_never_wakes_however_much_the_store_moves():
 
 
 def test_a_retired_subscriber_leaves_the_index_and_stops_being_woken():
-    engine, wakes = _wakes("WindowEvidence")
+    engine, wakes = _h3_facts.wakes("WindowEvidence")
     worker = wakes.subscribe((KEY_EVIDENCE_FIT, WID))
     engine._ingest(_h3_facts.evidence())
     assert worker.version == 1
@@ -902,10 +915,3 @@ def test_a_declared_delegation_really_folds_through_its_delegate(
     assert theirs <= mine or mine <= theirs or not own & others, (
         f"{delegator} and {delegate} write crossing cell sets: a delegation "
         f"nests, two independent writers cross")
-
-
-def test_no_cell_is_written_by_a_fact_no_descriptor_and_no_fold_produces(
-        write_map):
-    written = {cell for cells in write_map.values() for cell in cells}
-    unwritten = tuple(sorted(set(_h3_facts.STORE_CELLS) - written))
-    _h3_support.assert_measured("store cells no fold writes", unwritten, ())

@@ -4,7 +4,7 @@ import sys
 
 from .. import data
 from ..data import WindowId
-from ..lib import geometry
+from ..lib import geometry, page_map
 from . import place
 
 #: Two placements disagree when their page-cell mappings differ by a
@@ -55,18 +55,11 @@ def overlap_cells(one: Extent, other: Extent) -> Extent | None:
 
 def probe_native_yx(frame: place.RegionFrame,
                     overlap: Extent) -> tuple[float, float]:
-    pitch = frame.pitch_native_px
-    return (frame.origin_native_yx[0] + pitch * 0.5 * (overlap[0]
-                                                       + overlap[2]),
-            frame.origin_native_yx[1] + pitch * 0.5 * (overlap[1]
-                                                       + overlap[3]))
-
-
-def page_cell_at(inverse: tuple[float, ...], native_y: float,
-                 native_x: float) -> tuple[float, float]:
-    a, b, c, d, e, f = inverse
-    return (a * native_y + b * native_x + c,
-            d * native_y + e * native_x + f)
+    """The centre of `overlap`, a region-cell extent of `frame`, in native
+    pixels by centre, the point both native affines are read at."""
+    return page_map.region_to_native(
+        frame.origin_native_yx, frame.pitch_native_px,
+        0.5 * (overlap[0] + overlap[2]), 0.5 * (overlap[1] + overlap[3]))
 
 
 def _tile_of(cell_yx: tuple[float, float]) -> tuple[int, int]:
@@ -88,7 +81,6 @@ def find(store: object,
     frame = store.frame(wid[:3])
     if frame is None:
         return ()
-    inverse = geometry.invert_affine(tuple(placement.native_affine))
     rows: list[data.Contradiction] = []
     for other_wid in neighbour_windows(store, wid):
         standing = store.placement(other_wid)
@@ -98,10 +90,10 @@ def find(store: object,
         if overlap is None:
             continue
         native_y, native_x = probe_native_yx(frame, overlap)
-        mine = page_cell_at(inverse, native_y, native_x)
-        theirs = page_cell_at(
-            geometry.invert_affine(tuple(standing.native_affine)),
-            native_y, native_x)
+        mine = page_map.to_page_cells(tuple(placement.native_affine),
+                                      native_y, native_x)
+        theirs = page_map.to_page_cells(tuple(standing.native_affine),
+                                        native_y, native_x)
         delta = (mine[0] - theirs[0], mine[1] - theirs[1])
         if (placement.page == standing.page
                 and max(abs(delta[0]), abs(delta[1])) < DISAGREEMENT_CELLS):

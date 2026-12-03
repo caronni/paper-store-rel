@@ -38,10 +38,12 @@ import io
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -52,7 +54,9 @@ sys.path.insert(0, os.path.join(BOOT, "r2"))
 from camera import gauss_blur, homography  # noqa: E402
 
 OUT_DEFAULT = os.path.join(BOOT, "build", "ocr")
-TESSERACT = "/opt/homebrew/bin/tesseract"
+TESSERACT = shutil.which("tesseract") or "tesseract"
+_ROOT: Path = Path(__file__).resolve().parents[2]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
 
 FONTS: dict[str, tuple[str, int]] = {
     "Menlo": ("/System/Library/Fonts/Menlo.ttc", 0),
@@ -63,7 +67,7 @@ FONTS: dict[str, tuple[str, int]] = {
     "OCRB": (os.path.join(OUT_DEFAULT, "fonts", "ocrb-2015-10-27", "OCR-B-Regular.otf"), 0),
     # the standard's own glyphs: Matthew Skala's Tsukurimashou OCR-B from Norbert Schwarz's
     # METAFONT (Debian fonts-ocr-b 0.3.1, public domain / permissive); outside git by path
-    "OCRBstd": ("scratch/fonts/fonts-ocr-b-0.3.1/OCRB.otf", 0),
+    "OCRBstd": (str(MAIN / "scratch/fonts/fonts-ocr-b-0.3.1/OCRB.otf"), 0),
 }
 A32 = "0123456789abcdefghjkmnpqrstvwxyz"
 B36 = "0123456789abcdefghijklmnopqrstuvwxyz"

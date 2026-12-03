@@ -27,11 +27,11 @@ from ..format.identity import Family, FormatRow, SiteGeometry
 from . import calibrate
 from ..lib.geometry import (
     TILE_CELLS,
-    compose_from_native,
-    compose_to_native,
     site_parity,
     tile_of_cell,
 )
+from ..lib import aperture, page_map
+from ..lib.page_map import CellFrame, Pose, to_native
 from ..lib.pava import calibration_llr
 from .tiles import printed_cells_for
 
@@ -90,22 +90,6 @@ STAGE_REFINE: str = "refine"
 #: conversion_docs/00-contract.md:316-318.
 REFINE_COST: int = 200
 PRICES: tuple[tuple[str, int], ...] = ((STAGE_REFINE, REFINE_COST),)
-
-
-@dataclass(frozen=True)
-class LocalPose:
-    origin_yx: tuple[float, float]
-    jacobian_yx: tuple[tuple[float, float], tuple[float, float]]
-    phase_yx: tuple[float, float]
-    pitch_px: float
-    angle_deg: float
-
-    def matrix(self) -> np.ndarray:
-        return np.asarray(self.jacobian_yx, np.float64)
-
-    def points(self, cells_yx: np.ndarray) -> np.ndarray:
-        cells = np.asarray(cells_yx, np.float64)
-        return cells @ self.matrix().T + np.asarray(self.origin_yx, np.float64)
 
 
 @dataclass(frozen=True)
@@ -280,28 +264,6 @@ def select_pose_sites(labels: SegmentLabels, validation: bool) -> np.ndarray:
         np.int64, copy=False)
 
 
-#: Rotation about the pose's OWN origin.  The pivot is load-bearing:
-#: local_segment re-origins at the window's corner first, because
-#: pivoting a page-frame affine turns 0.15 deg into many cells of
-#: translation -- bound kept in the term, broken in the geometry.
-def pose_candidate(base: LocalPose, dtheta_deg: float, du_cells: float,
-                   dv_cells: float) -> LocalPose:
-    angle = np.deg2rad(float(dtheta_deg))
-    rotation = np.asarray(((np.cos(angle), np.sin(angle)),
-                           (-np.sin(angle), np.cos(angle))), np.float64)
-    jacobian0 = base.matrix()
-    jacobian = rotation @ jacobian0
-    origin = (np.asarray(base.origin_yx, np.float64)
-              + jacobian0 @ np.asarray((du_cells, dv_cells), np.float64))
-    pitch_y = float(np.hypot(*jacobian[:, 0]))
-    pitch_x = float(np.hypot(*jacobian[:, 1]))
-    angle_deg = float(np.degrees(np.arctan2(jacobian[0, 1], jacobian[1, 1])))
-    return LocalPose(
-        (float(origin[0]), float(origin[1])),
-        tuple(tuple(float(value) for value in row) for row in jacobian),
-        base.phase_yx, 0.5 * (pitch_y + pitch_x), angle_deg)
-
-
 def pose_objective(means: np.ndarray, values: np.ndarray,
                    weights: np.ndarray) -> float:
     raw = np.asarray(means, np.float64)
@@ -418,23 +380,17 @@ def select_best(candidates: Mapping[tuple[float, float, float],
 #: CENTRES, so a candidate must be scored on those same pixels.  The
 #: v1 and holo2 spellings of this arithmetic carry no +0.5 -- their
 #: cell frame differs -- and dropping it offsets every candidate.
-def local_segment(native_affine: tuple[float, ...],
-                  source_per_output: Fraction, page_cells_yx: np.ndarray,
-                  ) -> tuple[LocalPose, np.ndarray]:
-    terms = compose_from_native(tuple(native_affine), source_per_output)
-    matrix = np.asarray(terms, np.float64).reshape(2, 3)
-    linear = matrix[:, :2]
+#: The pose is the placement's own through the mapping's one
+#: constructor (`page_map.pose_for`), so it carries the placement's
+#: terms, and every candidate `Pose.moved` makes of it keeps them.
+def placement_segment(placement: Placement, source_per_output: Fraction,
+                      page_cells_yx: np.ndarray,
+                      ) -> tuple[Pose, np.ndarray]:
     cells = np.asarray(page_cells_yx, np.int64)
     corner = cells.min(axis=0).astype(np.int64)
-    origin = linear @ (corner.astype(np.float64) + 0.5) + matrix[:, 2]
+    pose = page_map.pose_for(placement, CellFrame.page_cells(corner),
+                             source_per_output)
     local = (cells - corner).astype(np.int64)
-    pitch_px = 0.5 * (float(np.hypot(*linear[:, 0]))
-                      + float(np.hypot(*linear[:, 1])))
-    pose = LocalPose(
-        (float(origin[0]), float(origin[1])),
-        tuple(tuple(float(value) for value in row) for row in linear),
-        (0.0, 0.0), pitch_px,
-        float(np.degrees(np.arctan2(linear[0, 1], linear[1, 1]))))
     return pose, local
 
 
@@ -451,23 +407,25 @@ def stood_poses(placement: Placement) -> frozenset[tuple[float, ...]]:
                      + (pose_key(placement.native_affine),))
 
 
-def native_terms(pose: LocalPose, page_cells_yx: np.ndarray,
+def native_terms(pose: Pose, page_cells_yx: np.ndarray,
                  source_per_output: Fraction) -> tuple[float, ...]:
-    linear = pose.matrix()
-    corner = np.asarray(page_cells_yx, np.int64).min(axis=0).astype(np.float64)
-    offset = np.asarray(pose.origin_yx, np.float64) - linear @ (corner + 0.5)
-    return compose_to_native(
-        (float(linear[0, 0]), float(linear[0, 1]), float(offset[0]),
-         float(linear[1, 0]), float(linear[1, 1]), float(offset[1])),
-        source_per_output)
+    corner = np.asarray(page_cells_yx, np.int64).min(axis=0)
+    return to_native(pose, source_per_output, CellFrame.page_cells(corner))
 
 
 def sample_at(filtered_luma: np.ndarray, crop_yx_px: tuple[int, int],
-              backing_luma: float, pose: LocalPose, local_cells_yx: np.ndarray,
-              offsets_px: np.ndarray | None = None) -> np.ndarray:
-    points = pose.points(np.asarray(local_cells_yx, np.float64))
-    if offsets_px is not None:
-        points = points + np.asarray(offsets_px, np.float64)
+              backing_luma: float, pose: Pose, local_cells_yx: np.ndarray,
+              offsets_px: np.ndarray | None = None, *,
+              aperture_px: int) -> np.ndarray:
+    """K's means at a pose's sample points, read through the crop.
+
+    `aperture_px` is the width the crop was filtered at; the sample points
+    become the crop's lookup coordinates through `aperture.lookup_yx`
+    before the crop's origin is taken off (`lib/aperture`).
+    """
+    points = aperture.lookup_yx(page_map.to_pixels(
+        pose, np.asarray(local_cells_yx, np.float64), shift_px=offsets_px),
+        aperture_px)
     local = points - np.asarray(crop_yx_px, np.float64)
     return np.asarray(ndimage.map_coordinates(filtered_luma, local.T, order=1,
                                               cval=backing_luma), np.float64)
@@ -478,7 +436,8 @@ def refine_window(placement: Placement, evidence: WindowEvidence,
                   backing_luma: float, source_per_output: Fraction,
                   printed: Mapping[tuple[int, int, int], np.ndarray],
                   offsets_px: np.ndarray | None = None,
-                  ctx_offsets: np.ndarray | None = None) -> Revision:
+                  ctx_offsets: np.ndarray | None = None, *,
+                  aperture_px: int) -> Revision:
     cells = np.asarray(evidence.page_cells_yx, np.int64)
     labels = collect_labels(placement.page, cells, evidence.reference_values,
                             printed)
@@ -493,10 +452,10 @@ def refine_window(placement: Placement, evidence: WindowEvidence,
             or valid_pilots.size < MIN_POSE_PILOTS):
         return Revision(False, "insufficient_pose_pilot_validation")
 
-    base_pose, local = local_segment(placement.native_affine,
-                                     source_per_output, cells)
+    base_pose, local = placement_segment(placement, source_per_output,
+                                         cells)
     baseline = sample_at(filtered_luma, crop_yx_px, backing_luma, base_pose,
-                         local, offsets_px)
+                         local, offsets_px, aperture_px=aperture_px)
     midpoint, spread = score_reference(baseline)
     knots = np.asarray(evidence.knots, np.float64)
     probs = np.asarray(evidence.probs, np.float64)
@@ -548,9 +507,10 @@ def refine_window(placement: Placement, evidence: WindowEvidence,
                round(float(dv_cells), DEDUP_DECIMALS))
         if key in candidates:
             return
-        pose = pose_candidate(base_pose, *key)
+        pose = base_pose.moved(*key)
         means = sample_at(filtered_luma, crop_yx_px, backing_luma, pose,
-                          train_local, train_offsets)
+                          train_local, train_offsets,
+                          aperture_px=aperture_px)
         contrast = pose_objective(means, train_values, train_weights)
         loss = weighted_logloss(logits_of(means), train_values, train_weights)
         candidates[key] = contrast, loss
@@ -562,13 +522,13 @@ def refine_window(placement: Placement, evidence: WindowEvidence,
         score(*row)
     best = select_best(candidates, tuple(candidates))
 
-    pose = pose_candidate(base_pose, *best)
+    pose = base_pose.moved(*best)
     if pose == base_pose:
         return Revision(False, "active_pose_selected",
                         baseline_logloss=base_loss,
                         candidates=len(candidates))
     means = sample_at(filtered_luma, crop_yx_px, backing_luma, pose, local,
-                      offsets_px)
+                      offsets_px, aperture_px=aperture_px)
     logits = gate_logits(means)
     loss = weighted_logloss(logits[valid_rows], valid_values, valid_weights)
     pilot_mismatch = float(np.mean(
@@ -596,7 +556,13 @@ def refine_window(placement: Placement, evidence: WindowEvidence,
 
 
 def revised_placement(placement: Placement, revision: Revision) -> Placement:
+    """The placement under an adopted revision of either refinement (the
+    store's fold of a `RefineOutcome`): the revised native affine, its
+    pitch (`page_map.native_pitch_px`, the one function that writes
+    `Placement.pitch_px`, as at birth), the refine route, the fitted
+    basis, and the geometry it stood at until now."""
     return replace(placement, native_affine=revision.affine,
+                   pitch_px=page_map.native_pitch_px(revision.affine),
                    route=ROUTE_REFINE, refine_basis=revision.basis,
                    stood_affines=placement.stood_affines
                    + (pose_key(placement.native_affine),))
@@ -703,8 +669,8 @@ def prepare_refine(store: object, subject: Subject,
     def job() -> JobResult:
         started = time.thread_time()
         planes = tuple(raster.open() for raster in plane_rasters)
-        points = calibrate.scan_points_yx(
-            placement.native_affine, scale, evidence.page_cells_yx)
+        points = calibrate.placement_points_yx(
+            placement, scale, evidence.page_cells_yx)
         raster_shape = (int(planes[0].shape[0]),
                         int(planes[0].shape[1]))
         crop = calibrate.window_crop(planes, points, raster_shape,
@@ -712,7 +678,8 @@ def prepare_refine(store: object, subject: Subject,
         printed = certified_fields(row, site_geometry, reach_certs)
         revision = refine_window(
             placement, evidence, crop.filtered, (crop.y0, crop.x0),
-            crop.fill, scale, printed, ctx_offsets=ctx_offsets)
+            crop.fill, scale, printed, ctx_offsets=ctx_offsets,
+            aperture_px=crop.aperture_px)
         return JobResult((RefineOutcome(wid, revision),), (),
                          time.thread_time() - started)
 

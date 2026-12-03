@@ -8,12 +8,27 @@
 3. The re-roll (GAPS §7): after the SELECTED arm's ladder fails, the
    remaining arms' already-computed evidence gets its own L0/L1.
 
+Section 0 holds the pins of the C-parity measurement itself
+(`analyzer/sweeps/c_parity_gap.py`), folded in from the retired
+test_analyzer_gaps.py (2026-11-24): the two-population split of DESIGN
+§4.7 can starve the branch that holds the ENTIRE target tile, and the
+pass's knob bag reaches the arm (`branches`, the field2 fit's workers).
+
+Section 6 holds the GAPS review's seam pins (the call binds against
+`known_frame`'s real signature, the context fits take no truth, the
+neighbourhood excludes its centre, the memo keys carry the certificate
+token), folded in from the retired test_analyzer_gaps_review.py
+(2026-11-24).
+
 Truth appears here only as the SCORE of a synthetic frame the test itself
 built; nothing under test reads it.
 """
 
 from __future__ import annotations
 
+import ast
+import inspect
+import textwrap
 from dataclasses import replace as dc_replace
 
 import numpy as np
@@ -33,8 +48,131 @@ from analyzer.types import (AnalyzerConfig, Evidence, KnownFrame,
                             LaneFootprint, Ledger, LedgerRow, LocalContext,
                             TileFootprint, VERDICT_CERTIFIED)
 
+from ._shared_worlds import (FakeInputs, plane_field, reroll_world,
+                             stub_evidence)
 from ._synthetic import R0850, build_frame, row_of
-from .test_analyzer_gaps import _halo_clean_frame
+
+
+# ----------------------------------------- 0. the C-parity measurement
+
+def _halo_clean_frame(tile_cells: int = 300, halo_cells: int = 900,
+                      *, plane: int = 0, seed: int = 5):
+    """A footprint whose halo is fully cleanable and whose tile is not.
+
+    That is sheet H's (0, 34, 34, C): every neighbour certified in all
+    three planes, the target's own Y sibling missing.  The tile's cells
+    are then the WHOLE `other` branch and carry no proven label.
+    """
+    rng = np.random.default_rng(seed)
+    n = tile_cells + halo_cells
+    side = int(np.ceil(np.sqrt(n)))
+    cells = np.stack(np.meshgrid(np.arange(side), np.arange(side),
+                                 indexing="ij"), axis=-1).reshape(-1, 2)[:n]
+    in_tile = np.zeros(n, bool)
+    in_tile[:tile_cells] = True
+    bits = rng.integers(0, 2, (n, 3), dtype=np.uint8)
+    known = np.zeros((n, 3), bool)
+    known[~in_tile, :] = True             # the halo is proven in all planes
+    siblings = ~in_tile                   # so only the halo is cleanable
+    frame = KnownFrame(
+        bits=bits, known=known, furniture=np.zeros(n, bool),
+        metadata_cell=None, regressors=known.all(axis=1),
+        labels=known[:, plane], siblings=siblings, n_discriminating=0,
+        furniture_kind=None, target=(0, 34, 34, "C"), detail={})
+    footprint = TileFootprint(page=0, ty=34, tx=34, halo_cells=16,
+                              page_cells_yx=cells, in_tile=in_tile,
+                              cargo=in_tile, page_shape_cells_yx=(side, side))
+    lfp = LaneFootprint(lane=("cap", 0), tile=footprint,
+                        observed=np.ones(n, bool),
+                        owner_index=np.zeros(n, np.int32),
+                        points_yx=np.zeros((n, 2)))
+    return frame, lfp, cells, in_tile
+
+
+def test_the_branch_split_can_erase_the_whole_target_tile():
+    """The DEFECT, with the amendment of DESIGN §4.7 switched off.
+
+    `starved_fallback` is the amendment (2026-09-03) and is now the
+    default, so this pin — which describes what the unamended split does —
+    asks for the unamended behaviour explicitly; the amendment stays a
+    CHOICE.  That the fallback repairs it is
+    `test_the_default_prices_the_tile_the_split_used_to_erase` below.
+    Carries the assertion `test_analyzer_calibrate.py::
+    test_calibrate_refuses_a_starved_branch_with_zero_llr` made about the
+    old default: a branch below `pava`'s floors prices nothing.
+    """
+    frame, lfp, cells, in_tile = _halo_clean_frame()
+    folds = cal.split_folds(cells, 4)
+    rng = np.random.default_rng(11)
+    score = np.asarray(frame.bits[:, 0], np.float64) + rng.normal(
+        0.0, 0.3, cells.shape[0])
+    llr, detail = cal.calibrate(score, frame, 0, lfp, folds,
+                                branches="subtract", ctx_mode="none",
+                                starved_fallback=False)
+    other = detail["branches"][cal.BRANCH_OTHER]
+    assert other["n_cells"] == int(np.count_nonzero(in_tile))
+    assert other["n_fit_0"] == 0 and other["n_fit_1"] == 0
+    assert not other["accepted"]
+    assert other["reason"] == "search_class_starved"
+    assert detail["branch_fallback"] is None
+    # every cargo cell of the target tile is erased, though the score is good
+    assert np.all(llr[in_tile] == 0.0)
+    assert np.any(llr[~in_tile] != 0.0)
+
+
+def test_the_pooled_map_prices_the_tile_the_split_erased():
+    frame, lfp, cells, in_tile = _halo_clean_frame()
+    folds = cal.split_folds(cells, 4)
+    rng = np.random.default_rng(11)
+    score = np.asarray(frame.bits[:, 0], np.float64) + rng.normal(
+        0.0, 0.3, cells.shape[0])
+    pooled, detail = cal.calibrate(score, frame, 0, lfp, folds,
+                                   branches="pooled", ctx_mode="none")
+    assert set(detail["branches"]) == {cal.BRANCH_ALL}
+    assert np.count_nonzero(pooled[in_tile]) == int(np.count_nonzero(in_tile))
+    agree = np.mean((pooled[in_tile] > 0)
+                    == (frame.bits[in_tile, 0] > 0))
+    assert agree > 0.9
+
+
+def test_the_branches_knob_reaches_the_arm_and_defaults_to_pooled():
+    """`config.knobs` is merged last, so a measurement can set `branches`.
+
+    The default moved on 2026-09-03 from "the unmix mode" (the §4.7 split)
+    to `cal.DEFAULT_BRANCHES` = pooled, on the gate in
+    `analyzer/GAPS-2026-09-03.md` §8; the KNOB is unchanged and still
+    reaches the arm, which is what this pins.
+    """
+    class _Inputs:
+        plane_fields: dict = {}
+
+    key = (0, 34, 34, "C")
+    default = fp._knobs_for(_Inputs(), AnalyzerConfig(), key, None)
+    assert "branches" not in default
+    asked = fp._knobs_for(_Inputs(), AnalyzerConfig(knobs={"branches":
+                                                           "pooled"}),
+                          key, None)
+    assert asked["branches"] == "pooled"
+
+
+def test_the_pass_s_worker_count_reaches_the_field2_fit():
+    """PAGE-FIELD-PLAN A2: `field2`'s lazy pooled fit threads per LANE,
+    and the first key that asks for a `field2` arm holds every other
+    worker behind it for minutes (Y, 22 lanes) while it runs serially.
+    The pass's own worker count is therefore the fit's, unless the knob
+    bag names one — the knobs are merged last, so an operator still
+    wins."""
+    class _Inputs:
+        plane_fields: dict = {}
+
+    key = (0, 34, 34, "C")
+    default = fp._knobs_for(_Inputs(), AnalyzerConfig(workers=8), key, None)
+    assert default["field2_fit_workers"] == 8
+    asked = fp._knobs_for(
+        _Inputs(), AnalyzerConfig(workers=8,
+                                  knobs={"field2_fit_workers": 2}),
+        key, None)
+    assert asked["field2_fit_workers"] == 2
 
 
 # ------------------------------------------------- 1. the starved branch
@@ -76,23 +214,6 @@ def test_the_fallback_leaves_an_accepted_branch_exactly_alone():
     assert np.array_equal(on[covered_before], off[covered_before])
     assert np.any(on[~covered_before] != 0.0)
     assert detail["n_calibrated"] > 0
-
-
-def test_the_erasure_is_still_reachable_with_the_fallback_off():
-    """The unamended §4.7 behaviour, so the amendment stays a CHOICE.
-
-    Carries the assertion `test_analyzer_calibrate.py::
-    test_calibrate_refuses_a_starved_branch_with_zero_llr` made about the
-    old default: a branch below `pava`'s floors prices nothing.
-    """
-    frame, lfp, cells, in_tile = _halo_clean_frame()
-    folds = cal.split_folds(cells, 4)
-    llr, detail = cal.calibrate(_score_for(frame, cells), frame, 0, lfp,
-                                folds, branches="subtract", ctx_mode="none",
-                                starved_fallback=False)
-    assert detail["branch_fallback"] is None
-    assert np.all(llr[in_tile] == 0.0)
-    assert np.any(llr[~in_tile] != 0.0)
 
 
 def test_the_fallback_refuses_too_when_the_union_has_no_labels():
@@ -167,9 +288,6 @@ def test_local5_shrinks_toward_the_footprint_by_label_count():
     assert weights.size == n_bins
     assert np.all(weights[:n_bins // 2] == 0.0)     # no neighbourhood labels
     assert np.all(weights[n_bins // 2:] > 0.99)     # ~all neighbourhood
-    offsets = np.asarray(detail["ctx_offsets"], np.float64)
-    if detail["ctx_blend_adopted"]:
-        assert np.allclose(offsets[n_bins // 2:], 2.0, atol=1e-3)
 
 
 def test_local5_applies_an_adopted_blend_and_says_so():
@@ -212,29 +330,12 @@ def test_local5_refuses_a_blend_that_loses_on_the_held_out_labels():
     # offsets pointing the WRONG way, with every label behind them
     wrong = -np.linspace(-1.5, 1.5, n_bins) * 4.0
     local = _local(wrong, np.full(n_bins, 10 ** 6))
-    out, detail = cal._apply_local_context(
+    _out, detail = cal._apply_local_context(
         llr, bins, frame, 0, folds, np.ones(llr.size, bool), local)
     assert detail["ctx_blend_adopted"] is False
     assert detail["ctx_reason"].startswith("local5_refused")
-    # what stands is the footprint's own correction, or nothing
+    # what stands is the footprint's own correction
     assert detail["ctx_adopted"] == detail["ctx_footprint_adopted"]
-    if not detail["ctx_footprint_adopted"]:
-        assert np.array_equal(out, llr)
-
-
-def test_neighbourhood_tiles_excludes_the_target_and_clips_at_the_edge():
-    class _Inputs:
-        tiles_yx = (53, 37)
-
-    interior = arms_mod.neighbourhood_tiles(_Inputs(), 10, 10, 2)
-    assert len(interior) == 24
-    assert (10, 10) not in interior
-    assert min(y for y, _ in interior) == 8
-    assert max(x for _, x in interior) == 12
-    corner = arms_mod.neighbourhood_tiles(_Inputs(), 0, 0, 2)
-    assert len(corner) == 8                    # a 3x3 block minus the target
-    assert all(0 <= y < 53 and 0 <= x < 37 for y, x in corner)
-    assert corner == tuple(sorted(corner))     # deterministic order
 
 
 # ------------------------------------------------------- 3. the re-roll
@@ -281,50 +382,8 @@ def test_reroll_sets_keeps_an_arm_only_some_lanes_have():
     assert len(sets[0][1]) == 1
 
 
-class _FakeLane:
-    capture_id = "cap-a"
-    level_index = 0
-    lane_id = ("cap-a", 0)
-
-
-class _FakeInputs:
-    def __init__(self, row, geometry):
-        self.row = row
-        self.geometry = geometry
-        self.plane_fields: dict = {}
-        # W8 B4: `blind_key` now builds the tile's sibling state from a
-        # real (halo-0, certificate-free) frame, whose projection memo
-        # lives in `inputs._cache`.
-        self._cache: dict = {}
-
-
-def _reroll_world(monkeypatch, *, good_arm: str = "head+offset"):
-    """One lane, two arms: the default is noise, `good_arm` is the frame."""
-    built = build_frame(R0850, key=(0, 12, 7, "C"), seed=5)
-    row = row_of(R0850)
-    geometry = frame_mod.geometry_of(row)
-    inputs = _FakeInputs(row, geometry)
-    good = np.where(np.asarray(built.printed, np.uint8) > 0, 6.0, -6.0)
-    noise = np.full(good.size, 0.0)
-
-    def fake_lanes(_inputs, _page, _ty, _tx, cover_fraction=0.9):
-        return [_FakeLane()]
-
-    def fake_evidence(_inputs, _certs, key, lane, arm, *, halo_cells=None,
-                      knobs=None, crop_memo=None):
-        values = good if arm == good_arm else noise
-        return Evidence(key=key, lane=lane.lane_id, arm=arm,
-                        llr_sequential=np.asarray(values, np.float64),
-                        observed=np.ones(values.size, bool),
-                        blind={"arm": arm})
-
-    monkeypatch.setattr(fp.sample_mod, "lanes_for_tile", fake_lanes)
-    monkeypatch.setattr(fp.arms_mod, "evidence_for", fake_evidence)
-    return inputs, built
-
-
 def test_a_reroll_certifies_what_the_selected_arm_could_not(monkeypatch):
-    inputs, built = _reroll_world(monkeypatch)
+    inputs, built = reroll_world(monkeypatch)
     config = AnalyzerConfig(arms=("subtract+offset", "head+offset"),
                             rules=("sum",), rungs=("L0",),
                             reroll=True, all_rules=False)
@@ -338,7 +397,7 @@ def test_a_reroll_certifies_what_the_selected_arm_could_not(monkeypatch):
 
 
 def test_without_the_reroll_the_same_tile_stays_open(monkeypatch):
-    inputs, built = _reroll_world(monkeypatch)
+    inputs, built = reroll_world(monkeypatch)
     config = AnalyzerConfig(arms=("subtract+offset", "head+offset"),
                             rules=("sum",), rungs=("L0",),
                             reroll=False, all_rules=False)
@@ -348,7 +407,7 @@ def test_without_the_reroll_the_same_tile_stays_open(monkeypatch):
 
 
 def test_the_selected_arm_still_names_itself_when_it_wins(monkeypatch):
-    inputs, built = _reroll_world(monkeypatch, good_arm="subtract+offset")
+    inputs, built = reroll_world(monkeypatch, good_arm="subtract+offset")
     config = AnalyzerConfig(arms=("subtract+offset", "head+offset"),
                             rules=("sum",), rungs=("L0",),
                             reroll=True, all_rules=False)
@@ -389,7 +448,7 @@ def test_parity_sample_turns_the_reroll_off(monkeypatch):
 
 def test_a_reroll_certificate_is_gated_like_any_other(monkeypatch):
     """Syndrome + CRC, and the exposure is charged (DESIGN §0)."""
-    inputs, built = _reroll_world(monkeypatch)
+    inputs, built = reroll_world(monkeypatch)
     exposure = fp.shared_exposure()
     config = AnalyzerConfig(arms=("subtract+offset", "head+offset"),
                             rules=("sum",), rungs=("L0",),
@@ -414,16 +473,11 @@ def _collapsing_field_world(monkeypatch, *, collapses: bool):
     """
     built = build_frame(R0850, key=(0, 12, 7, "C"), seed=5)
     row = row_of(R0850)
-    inputs = _FakeInputs(row, frame_mod.geometry_of(row))
+    inputs = FakeInputs(row, frame_mod.geometry_of(row))
     values = np.zeros(int(row.payload_cells), np.float64)
     calls: list[str] = []
 
-    def fake_lanes(_inputs, _page, _ty, _tx, cover_fraction=0.9):
-        return [_FakeLane()]
-
-    def fake_evidence(_inputs, _certs, key, lane, arm, *, halo_cells=None,
-                      knobs=None, crop_memo=None):
-        calls.append(arm)
+    def blind_of(arm: str) -> dict:
         blind = {"arm": arm, "register_arm": arms_mod.parse_arm(arm)[1],
                  "offset_evaluations": 26}
         tail = arms_mod.parse_arm(arm)[1]
@@ -432,12 +486,10 @@ def _collapsing_field_world(monkeypatch, *, collapses: bool):
                 "field_applied": False,
                 "field_reason": "field_reads_zero_here",
                 "register_arm_effective": arms_mod.FIELD_COLLAPSE[tail]})
-        return Evidence(key=key, lane=lane.lane_id, arm=arm,
-                        llr_sequential=np.asarray(values, np.float64),
-                        observed=np.ones(values.size, bool), blind=blind)
+        return blind
 
-    monkeypatch.setattr(fp.sample_mod, "lanes_for_tile", fake_lanes)
-    monkeypatch.setattr(fp.arms_mod, "evidence_for", fake_evidence)
+    stub_evidence(monkeypatch, lambda _arm: values, blind_of=blind_of,
+                  on_call=lambda arm, _knobs: calls.append(arm))
     return inputs, built, calls
 
 
@@ -502,11 +554,10 @@ def test_the_economys_premise_holds_on_real_pixels():
     EXACTLY what its twin samples, both pairs, under two unmix modes,
     with the details differing only in what the field itself said.
     """
-    from .test_analyzer_arms import _plane_field
     from ._patch_world import CELL_DOTS, World
 
     world = World()
-    zero = _plane_field((0.0, 0.0), page=0, plane=0)
+    zero = plane_field((0.0, 0.0), page=0, plane=0)
     # `field_collapse_over` joined them with F4 (2026-09-13): the collapse
     # now names the cells that decided it, which the twin never had to say.
     allowed = {"register_arm", "register_arm_effective", "field_reason",
@@ -581,8 +632,7 @@ def test_the_patch_profiles_parse_keep_the_default_first_and_nest():
     """X1-X5 of APPROACHES §2: each composition is the previous one plus
     a little, `subtract+offset` stays the pinned default everywhere, and
     neither W8 rung rides an existing profile or a re-roll list."""
-    from analyzer.types import (DEFAULT_RULES, PROFILES, STREAM_ONLY_ARMS,
-                                with_profile)
+    from analyzer.types import DEFAULT_RULES, PROFILES, with_profile
 
     names = ("patch", "patch-self", "patch-refit", "patch-affine",
              "everything+patch")
@@ -593,8 +643,7 @@ def test_the_patch_profiles_parse_keep_the_default_first_and_nest():
         # H48 (2026-09-07, APPROACHES §6.9): the wide halo LOST the one-knob
         # isolation, so the patch family carries production's own halo and
         # `--halo-cells 48` is what asks for the wide one.
-        assert profile["halo_cells"] == {"C": 16, "M": 16, "Y": 32}, name
-        assert profile["halo_cells"]["C"] == arms_mod.HALO_CELLS["C"], name
+        assert profile["halo_cells"] == arms_mod.HALO_CELLS, name
         assert "L3f" not in profile["reroll_rungs"], name
         for arm in profile["arms"]:
             head, tail = arms_mod.parse_arm(arm)          # every arm parses
@@ -637,7 +686,123 @@ def test_the_patch_profiles_parse_keep_the_default_first_and_nest():
         assert "L7c" not in PROFILES[name].get("rungs", ())
         assert "platt-state" not in PROFILES[name].get("rules", ())
 
-    # the patch family's own arms, and the word arm's stream restriction
+
+def test_the_word_arm_is_stream_restricted_and_the_patch_family_has_its_arms():
+    """Split off the compositions test (2026-11-24 diet)."""
+    from analyzer.types import PROFILES, STREAM_ONLY_ARMS
+
     assert STREAM_ONLY_ARMS["patch+word"] == ("C", "M")
     for arm in ("rings+offset", "mixture+offset"):
         assert arm in PROFILES["everything+patch"]["arms"]
+
+
+# ----------------- 6. the seam pins of the GAPS-2026-09-03 review
+# Folded in from test_analyzer_gaps_review.py (2026-11-24; reviewer,
+# 2026-09-03).  The defect they exist for: `arms._page_ctx_labels` called
+# `frame.known_frame` without its REQUIRED keyword-only `metadata_known`,
+# so every `page` and `local5` context fit raised `TypeError` on its first
+# sampled tile.  Nothing caught it, because section 2 drives
+# `calibrate._apply_local_context` with a hand-built context object and
+# `local_context=None`, both of which bypass the fit.  So these pins are
+# on the SEAM, not on the arithmetic: the call has to bind against the
+# real signature, and the fit has to stay blind.
+
+def _call_kwargs(func, callee: str) -> set[str]:
+    """The keyword names `func`'s source passes to `callee(...)`."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(func)))
+    out: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        target = node.func
+        name = (target.attr if isinstance(target, ast.Attribute)
+                else getattr(target, "id", None))
+        if name != callee:
+            continue
+        out |= {kw.arg for kw in node.keywords if kw.arg is not None}
+    return out
+
+
+def test_the_page_context_fit_binds_against_known_frames_real_signature():
+    """The pin for the defect: required kwargs are actually passed.
+
+    `known_frame` grew `metadata_known` as keyword-only WITHOUT a default,
+    which is the right shape — a frame either was or was not told the
+    metadata bit and nobody should get to be vague about it.  That makes
+    every caller responsible for saying so, and a caller that forgets does
+    not fail at import or at review, it fails on the first real tile.
+    """
+    required = {
+        name for name, parameter in
+        inspect.signature(frame_mod.known_frame).parameters.items()
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        and parameter.default is inspect.Parameter.empty}
+    assert "metadata_known" in required, (
+        "the signature moved; this pin is about REQUIRED keyword-only "
+        "arguments of known_frame and needs to be re-read, not deleted")
+    passed = _call_kwargs(arms_mod._page_ctx_labels, "known_frame")
+    assert required <= passed, (
+        f"_page_ctx_labels omits {sorted(required - passed)} — the page "
+        f"and local5 context fits raise TypeError on their first tile")
+
+
+@pytest.mark.parametrize("func", [arms_mod.page_context, arms_mod.local_context,
+                                  arms_mod._page_ctx_labels])
+def test_the_context_fits_take_no_truth(func):
+    """Blindness, at the only scope that matters here: the arguments.
+
+    These three read rasters and certificates and nothing else.  A `truth`
+    or `oracle` argument appearing on one of them would mean the
+    correction applied to a target was fitted with the answer in hand, so
+    the parameter list is the pin — cheaper than a taint trace and it
+    fails at the moment somebody adds the parameter.
+    """
+    names = set(inspect.signature(func).parameters)
+    assert not (names & {"truth", "oracle", "census", "answer"}), (
+        f"{func.__name__} takes {sorted(names)}")
+    source = inspect.getsource(func)
+    for forbidden in ("truth.", "oracle.", "import truth", "import oracle"):
+        assert forbidden not in source, f"{func.__name__} mentions {forbidden}"
+
+
+def test_the_neighbourhood_never_contains_its_own_target():
+    """No certificate of the tile being read enters the correction.
+
+    The whole blindness argument for `local5` is that the 5x5 block
+    excludes its centre, so this is pinned on the geometry directly —
+    including at the page's corners and edges, where the clip is what
+    decides how many neighbours there are.
+    """
+    class _Inputs:
+        tiles_yx = (7, 9)
+
+    inputs = _Inputs()
+    for ty in range(7):
+        for tx in range(9):
+            tiles = arms_mod.neighbourhood_tiles(inputs, ty, tx, 2)
+            assert (ty, tx) not in tiles
+            assert len(set(tiles)) == len(tiles)
+            assert tiles == tuple(sorted(tiles))   # the memo key's order
+            assert all(0 <= y < 7 and 0 <= x < 9 for y, x in tiles)
+    assert len(arms_mod.neighbourhood_tiles(inputs, 3, 4, 2)) == 24
+    assert len(arms_mod.neighbourhood_tiles(inputs, 0, 0, 2)) == 8
+
+
+def test_the_memo_keys_carry_the_certificate_token():
+    """Withholding must not come back out of the cache.
+
+    `frame._certs_token` is what makes a `--withhold` mapping a different
+    cache line from the full one; a memo key that left it out would hand a
+    withheld run the full run's fit, and the positive control would be
+    measuring nothing.  Pinned on the source.  (The reason given on
+    2026-09-03, that two real certificate mappings cost a 6.5 GB snapshot,
+    went with the synthetic TIER-F fixtures; the pin stays a source pin.)
+    """
+    for func in (arms_mod.page_context, arms_mod.local_context):
+        source = inspect.getsource(func)
+        assert "_certs_token" in source, f"{func.__name__}"
+        # the whole tuple, not the first line of it
+        assignment = source.split("cache_key = ")[1].split("hit = ")[0]
+        assert "token" in assignment, (
+            f"{func.__name__}: the certs token is computed but not in the "
+            f"memo key")

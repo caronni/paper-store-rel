@@ -25,12 +25,19 @@ from holo.receiver.data import (
     PlaneField,
     WindowEvidence,
 )
-from holo.receiver.format import identity, tile_codec
+from holo.receiver.format import identity
 from holo.receiver.lib import spectral
 from holo.receiver.lib.geometry import TILE_CELLS
-from holo.receiver.plugins import (calibrate, color_model, color_region,
-                                   field_tiers, plane_k, tiles)
+from holo.receiver.plugins import (calibrate, color_region, field_tiers,
+                                   plane_k, tiles)
 from holo.receiver.tests import _h3_fixture_geometry, _h3_support
+# The sweep page is `_h3_color_pages`' since 2026-11-24
+# (test_h3_field_consumers reads it too, and a test module imports no test
+# module).
+from holo.receiver.tests._h3_color_pages import (
+    SWEEP_FORMAT_REF, SWEEP_MARGIN_PX, SWEEP_PLANE, SWEEP_PPC,
+    SWEEP_SHIFT_DOTS, displaced_page as _displaced_page,
+    field_xy as _field_xy, sweep_page_states as _page_states)
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
@@ -242,51 +249,8 @@ def test_a_supported_field_carries_its_own_delta():
 # the sweep, on a raster whose plane really is displaced
 # --------------------------------------------------------------------
 
-SWEEP_FORMAT_REF = "c3-cmy8-r0550@2x2"
-#: 12 px per cell against a 3-dot cell puts 4 pixels on a printed dot,
-#: so the injected 1.75 dots is exactly 7 pixels and the stimulus needs
-#: no interpolation to build.
-SWEEP_PPC = 12
-SWEEP_MARGIN_PX = 24
-SWEEP_SHIFT_DOTS = 1.75
-SWEEP_PLANE = 2
-SWEEP_PAPER = 240
-SWEEP_INK = 60
-SWEEP_SEED = 20260907
-
-
-def _page_states(row, geometry):
-    height, width = row.cells_yx
-    cells = np.stack(np.meshgrid(np.arange(height), np.arange(width),
-                                 indexing="ij"), axis=-1).reshape(-1, 2)
-    states, _kinds = color_model.reference_states(row, geometry, 0, cells)
-    rng = np.random.default_rng(SWEEP_SEED)
-    full = np.where(states >= 0, states,
-                    rng.integers(0, 8, states.size)).astype(np.uint8)
-    return cells, states, full
-
-
-def _displaced_page(row, full: np.ndarray, shift_dots: float, plane: int):
-    """The page as pixels, with ONE plane's ink moved along page +x."""
-    height, width = row.cells_yx
-    bits = tile_codec.states_to_planes(full).reshape(height, width, 3)
-    block = np.kron(bits.astype(np.uint8),
-                    np.ones((SWEEP_PPC, SWEEP_PPC, 1), np.uint8))
-    side_y = height * SWEEP_PPC + 2 * SWEEP_MARGIN_PX
-    side_x = width * SWEEP_PPC + 2 * SWEEP_MARGIN_PX
-    px_per_dot = SWEEP_PPC // color_region.cell_dots_of(row)
-    planes = []
-    for channel in range(3):
-        raster = np.full((side_y, side_x), SWEEP_PAPER, np.uint8)
-        raster[SWEEP_MARGIN_PX:SWEEP_MARGIN_PX + height * SWEEP_PPC,
-               SWEEP_MARGIN_PX:SWEEP_MARGIN_PX + width * SWEEP_PPC] = (
-            np.where(block[..., channel] > 0, SWEEP_INK, SWEEP_PAPER))
-        if channel == plane:
-            raster = np.roll(raster,
-                             int(round(shift_dots * px_per_dot)), axis=1)
-        planes.append(raster)
-    return tuple(planes)
-
+# The page (`SWEEP_*`, its states, its displaced planes, a uniform field) is
+# `_h3_color_pages`'.
 
 def _furniture_window(row, cells: np.ndarray, states: np.ndarray):
     """The page's own furniture as one window, composed by production.
@@ -363,16 +327,6 @@ def test_the_sweep_is_centred_on_the_field_and_adds_what_it_missed():
     assert np.all(zero == 0.0)
     assert blind.offset_source == plane_k.SOURCE_SEARCH
     assert blind.shift_dots >= 1.0
-
-
-def _field_xy(delta_x: float, delta_y: float,
-              tiles_yx: tuple[int, int]) -> PlaneField:
-    delta = np.zeros((*tiles_yx, 2), np.float64)
-    delta[..., 0], delta[..., 1] = delta_x, delta_y
-    return PlaneField(page=0, plane=2, delta_dots_xy=delta,
-                      support=np.ones(tiles_yx),
-                      uncertainty_dots=np.zeros(tiles_yx, np.float64),
-                      n_observations=1, n_captures=1, ordinal=1)
 
 
 def test_the_pose_is_a_candidate_beside_the_field_centred_grid():
@@ -553,8 +507,10 @@ def test_the_two_offsets_land_on_the_same_points_by_two_routes():
 #: The edge stimulus, in the sweep's own units — SWEEP_PPC over a 3-dot
 #: cell puts 4 pixels on a printed dot.  The page below is cropped FLUSH
 #: with the raster, so a pose nudged 1.75 dots left takes its first
-#: column off the scan (x from -1.0) and a field standing at twice that
-#: less a hundredth carries the last column 1.96 px past the far edge.
+#: column off the scan (sample points from x = -1.5, lookup coordinates
+#: at the 8 px read aperture from -1.0) and a field standing at twice
+#: that less a hundredth carries the last column to sample point 1536.46,
+#: lookup coordinate 1536.96, past the far edge.
 #: What is left is the declared grid: -1.75 dots lands the read back on
 #: the printed cells, and of the seventeen it is the one that reaches
 #: deepest into the scan.
@@ -626,18 +582,19 @@ def _viable_shifts(page, window, delta: np.ndarray) -> list[float]:
     return [shift for _at, shift, _source in starts[2:]
             if calibrate.points_inside_raster(
                 plane_k.offset_points(window, page.cell_dots, delta, shift),
-                page.raster_shape_yx)]
+                page.raster_shape_yx, window.pitch_px)]
 
 
 def test_a_declared_shift_admits_the_window_both_first_choices_lost(
         flush_page):
     """R7 (RULED 2026-09-09): admission is the whole DECLARED set.
 
-    The review's case.  On this flush raster the pose reaches x = -1.0
-    and the field reaches 1536.96 of a 1536-wide scan, so neither
+    The review's case.  On this flush raster the pose's sample points
+    reach x = -1.5 and the field's 1536.46 of a 1536-wide scan (lookup
+    coordinates -1.0 and 1536.96 at the 8 px read aperture), so neither
     initial choice can be read — and the row refused the window in
-    front of its own sweep, whose -1.75 shift spans 5.96..1529.96 and
-    fits an accepted mix on it.  Nothing here is a new candidate: the
+    front of its own sweep, whose -1.75 shift spans sample points
+    5.46..1529.46 and fits an accepted mix on it.  Nothing here is a new candidate: the
     grid, the mixing fit and the objective are the ones the sweep was
     always going to use, and the search is now reachable.
     """
@@ -735,7 +692,7 @@ def test_the_shifts_are_ordered_by_raster_margin_and_ties_keep_the_grid(
     shifts = [shift for _at, shift, _source in starts[2:]]
     margins = [plane_k.raster_margin_px(
         plane_k.offset_points(window, flush_page.cell_dots, delta, shift),
-        flush_page.raster_shape_yx) for shift in shifts]
+        flush_page.raster_shape_yx, window.pitch_px) for shift in shifts]
     assert margins == sorted(margins, reverse=True)
     assert shifts[0] == read.shift_dots == EDGE_ADMITTED_DOTS
     assert _viable_shifts(flush_page, window, delta)[-1] == (

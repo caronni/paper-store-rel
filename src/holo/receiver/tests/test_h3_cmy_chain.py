@@ -14,7 +14,7 @@ the payload's prior; and the chain is adopted only through the three-way
 gate, whose legs it publishes.  The chain on the cmy sim pages is
 test_h3_e2e_cmy's.
 
-LEDGER 2026-10-12 (A8): `pre-A8 fit_component_pava node digest` is the
+PIN LEDGER 2026-10-12 (A8): `pre-A8 fit_component_pava node digest` is the
 sha256 of the node bytes `fit_component_pava` returned for `_pava_fits()`
 at f8df7b2e, before the weighted entry existed (scratch script, the same
 draws); the unweighted path and class-balanced weights reproduce it.

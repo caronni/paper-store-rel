@@ -8,8 +8,8 @@ and were treated alike:
     row.  The run refuses, loudly.  That refusal STAYS: it is the
     e033.2 misdeclared-dpi catch, and every certificate minted after it
     would be recorded against a geometry nobody declared.  Its test is
-    `test_h3_plugins_intake_survey.py::
-    test_survey_capture_refuses_a_declared_pitch_the_sheet_contradicts`.
+    `test_h3_survey_declared_line.py::
+    test_a_coarser_vote_refuses_without_ever_reading_the_line`.
 
   NO VOTE — a tie, or nothing that snaps.  This used to leave the
     capture with `pitch_px` None, and a survey with no pitch built no
@@ -58,7 +58,7 @@ from holo.receiver.diag import model as diag_model
 from holo.receiver.diag import report as diag_report
 from holo.receiver.plugins import intake, survey
 from holo.receiver.tests import _h3_facts, _h3_sims, _h3_support
-from holo.receiver.tests import test_h3_e2e_sims as sims_pins
+from holo.receiver.tests import _h3_e2e_audit as audit
 
 DPI = 1200.0
 DECLARED_PITCH_IN = Fraction(1, 200)
@@ -227,7 +227,7 @@ def test_a_capture_that_votes_no_pitch_is_still_read_to_a_verified_close(
     _h3_support.assert_golden("rival-pitch payload sha256",
                               record.payload_sha256,
                               _h3_sims.K_PAYLOAD_SHA256)
-    assert record.certified == sims_pins.K_SERIAL_CERTIFICATES
+    assert record.certified == audit.K_SERIAL_CERTIFICATES
 
 
 def test_the_no_vote_run_warns_once_and_records_the_declared_pitch(

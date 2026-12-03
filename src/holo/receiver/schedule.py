@@ -80,9 +80,26 @@ def fold_dispatch() -> dict[str, str]:
     return table
 
 
+def _fold_modules() -> tuple[object, ...]:
+    """The modules whose functions make up `_Folds`: `store_folds` and
+    every base it was split into at its 1000-line seam
+    (`store_folds_color`, 2026-11-22), in method-resolution order, so a
+    fold that moved out with its mixin is read where it now lives."""
+    modules: list[object] = []
+    for cls in store_folds._Folds.__mro__:
+        module = sys.modules.get(cls.__module__)
+        if cls is not object and module is not None and module not in modules:
+            modules.append(module)
+    return tuple(modules)
+
+
 def write_families(fold_method: str) -> tuple[str, ...]:
-    return (_key_constants(store_folds, fold_method)
-            if fold_method else ())
+    if not fold_method:
+        return ()
+    for module in _fold_modules():
+        if fold_method in _functions(module):
+            return _key_constants(module, fold_method)
+    return ()
 
 
 def ordinal_names(node: ast.FunctionDef) -> set[str]:

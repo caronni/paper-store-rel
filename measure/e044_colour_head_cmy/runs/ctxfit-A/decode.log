@@ -1,0 +1,21 @@
+format   c2-cmy-r0775x0700@53x37 · 53x37 tiles · 1 possible · streams hi,lo · PROVISIONAL
+capture  1 ingested · 2fd8430b3798… · regions 1 · support 8048260 cells · calibrated 3/3
+frontier queued 15379 [color 3 · fields.collect 1 · place 68 · refine.color 28 · tiles.cond 8 · tiles.local 1291 · tiles.planek 2120 · tiles.retry 10461 · tiles.swim 1399] · in flight 1 · workers 18
+work     jobs 30855 · cpu 5115.9s · certs by plugin [color:0 · fields:0 · fields.collect:0 · place:0 · refine.color:0 · survey:0 · tiles.cond:58 · tiles.local:2889 · tiles.scan:194]
+tiles    UNKNOWN 0 · ADDRESSED 0 · FLOOR 0 · ATTEMPTED 781 · CERTIFIED 3141 [hi 1452 · lo 1689]
+close    VERIFIED sha 8682fe0a85cdb83e… · K 3141/2950 · metadata rank 24/24 · equations 3141/48 · blocks 1/1
+fields   page 0 — C 0 (gauge) M 1.00±2.34 Y 1.36±2.29 dots, support 71% · rev 1242 · passes 18 · worst Y 0.79x
+planes   certified [hi:1452 · lo:1689]
+churn    color: 2.58 cpu-s/fire at price 24 · 21.7 fires/subject; fields: 5.59 cpu-s/fire at price 40 · 2.0 fires/subject; fields.collect: 19 cpu-s/fire at price 180 · 2.0 fires/subject; refine.color: 0.181 cpu-s/fire at price 200 · 8.4 fires/subject; survey: 8.27 cpu-s/fire at price 10 · 1.0 fires/subject
+plugin         jobs     cpu_s  certs  poses  words
+color            65    167.98      0      0      0
+fields            2     11.19      0      0      0
+fields.collect      2     38.05      0      0      0
+place          2040    151.28      0    922     17
+refine.color   7613   1375.07      0    907      0
+survey            1      8.27      0      0      0
+tiles.cond     1632    163.70     58      0      0
+tiles.local    2732   1877.12   2889      0      0
+tiles.scan    16768   1323.22    194      0      0
+run dir: scratch/e044/ctxfit-A/rundir.14415
+VERIFIED 1123545 bytes sha256 8682fe0a85cdb83ec39e035c27399b2c7a7533c9a304a743cba958553c9a2133

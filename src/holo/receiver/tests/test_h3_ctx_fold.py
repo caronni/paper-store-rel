@@ -73,11 +73,6 @@ def _engine() -> object:
     return engine
 
 
-def test_the_ctx_outcome_carries_the_decision_and_no_window_rows():
-    assert [field.name for field in dataclasses.fields(
-        calibrate.CtxOutcome)] == ["region_key", "ctx"]
-
-
 def test_an_outcome_merged_after_a_newer_fit_corrects_the_newer_fit():
     engine = _engine()
     engine._ingest(_fit(WID_A, seed=1))

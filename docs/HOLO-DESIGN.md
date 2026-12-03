@@ -74,7 +74,7 @@ choice the record left open, the rationale is stated inline.
   module or extracted from renders — never retyped draws (012.3 incident
   rule).
 - **G5 — measurement discipline carried.** Simulation before toner; one
-  variable per hardware run; numbers carry footing labels (supervised vs
+  variable per hardware run; numbers carry basis labels (supervised vs
   blind, genie vs legal geometry); rate/profile decisions on multi-sheet
   minima; pre-registered envelopes for qualification. Confidence from the
   2026 experiment record carries — v1 freezes on it and re-qualifies with
@@ -142,7 +142,7 @@ class; the tiles_x page-width acquisition hole (closed by F10).
 
 ### 4.1 Page geometry
 
-For a format row (printer/media class, cell size c ∈ {c2, c3}):
+For a format row (printer/media class, pitch c ∈ {c2, c3}):
 
 - printable rectangle = media size minus the registry's measured per-edge
   **payload-safe margins** (maximize; provenance required — canary-measured
@@ -168,7 +168,7 @@ Example rows (A4, 6.0 mm policy — illustrative until Phase C):
 
 ### 4.2 Pilot sites
 
-- Exactly **100 sites per 64×64 tile** (floor density 100/4096 = 2.44%),
+- Exactly **100 word sites per 64×64 tile** (floor density 100/4096 = 2.44%),
   positions drawn once per format family from the default public seed via a
   quota construction (10×10 virtual sub-cells with seeded jitter; exact
   rejection rules spelled out in the keystream spec, §5.4). The same
@@ -180,16 +180,16 @@ Example rows (A4, 6.0 mm policy — illustrative until Phase C):
   particular exact-100 pattern (addendum 7 item 6; the v1 pilot-stripe bug
   is the precedent).
 - Site positions are geometry-independent (tile-local) and shared across
-  all geometry rows of one cell size: one lattice acquisition serves every
+  all geometry rows of one pitch: one lattice acquisition serves every
   row; rows differ in value scrambles only.
 - **Filler sites** (dust-precedent known-value label sites, same
   construction, own label) raise density above the floor per profile:
   density = (100+F)/4096. Each filler site shortens the tile code like a
-  pilot site. Requirements on any site set: exact count (uniform S),
+  word site. Requirements on any site set: exact count (uniform S),
   quota-class spatial uniformity (warp observability, calibration
   coverage), seeded non-repeating values. (v0.2 build: fillers are
   collision-free uniform 16-bit-rejection draws; quota-izing them is open
-  until a density rung above the floor is actually qualified; registry
+  until a site count p above the floor is actually qualified; registry
   rows launch at F = 0.)
 - Provisional color rows use a separate site family per `p`: the same
   100-position BCH word role plus `n_dust = p − 100` collision-free
@@ -205,7 +205,7 @@ Example rows (A4, 6.0 mm policy — illustrative until Phase C):
   dust law). The binary E021/E022 reference projects word
   `W/CM` to `0/1` and projects dust to one iff at least two ink components
   are present. Only word sites enter BCH decoding. Exact multistate word and
-  dust labels become color registration/detector furniture after promotion.
+  dust labels become color registration/detector pilots after promotion.
 - Per-tile user capacity at rate r with F filler sites:
   `S = k_bits(r) − 32 − 100 − F − 1` (the −1 is the metadata bit, §6).
   At r0550/F=0: **S = 2107** bits/tile, identical for every tile — no
@@ -252,7 +252,7 @@ yield, §11).
 No version/geometry fields anywhere in the printed bits. A receiver
 hypothesis is a complete registry row; the row's value-scramble labels
 (which include the page geometry, §5.3) either yield decodable words or
-coin flips. Wrong cell size fails pitch/lattice ID; wrong row fails the
+coin flips. Wrong pitch fails pitch/lattice ID; wrong row fails the
 word gate (2⁻⁵ pads + BCH); wrong payload interpretation fails CRC. The
 value-layer pairwise distance floor (d≥27 class) is a format invariant —
 any future value-layer change must preserve it.
@@ -329,15 +329,15 @@ standards.
 | 1 payload scramble | row seed (carries **page geometry**), plane, page, cell y/x | no — absolute cell address |
 | 2 pilot word values | row seed (carries **page geometry**), plane, site index | yes — periodic per tile position (site-local scrambling) |
 | 3 filler values | row seed, plane, page, cell y/x | no — absolute cell address |
-| 4 pilot site construction | family seed — **geometry-free**, shared across cell sizes (v0.2: family = density rung only, e.g. `p100`) | n/a (one pattern per family, repeated every tile) |
-| 5 filler site construction | family seed | n/a |
+| 4 pilot site construction | site seed — **geometry-free**, shared across pitches (v0.2: family = site count p only, e.g. `p100`) | n/a (one pattern per family, repeated every tile) |
+| 5 filler site construction | site seed | n/a |
 | 6 slot-perm params | row seed, tile counter | per tile |
 | 7 fountain rows | row seed, block, row, column | no |
 | 8 fountain block assignment | row seed, page, page-local symbol index (u = local_tile·n_streams + stream_idx; = the local tile index for single-stream rows); bytes 0..7 as one 64-bit BE sort key | no |
 | 9 color dust order | row seed, tile counter | per tile |
 | 10 CMY7 interleave | row seed, tile counter | per tile |
 | 11 CMY7 dither | row seed, tile counter, transmitted-bit ordinal | per tile |
-| 12 color payload-cell order | row seed, tile counter | per tile |
+| 12 color data-cell order | row seed, tile counter | per tile |
 | 13 CMY8 dither | row seed, stream auxiliary, tile counter, cell ordinal | per tile/stream |
 | 14 color fountain rows | row seed, stream auxiliary, block, row, column | no |
 | 15 color block assignment | row seed, stream auxiliary, page, local tile index | no |
@@ -517,16 +517,16 @@ overbuild the spine"):
   capability records, seeded from the 2026 record and extended by
   characterization runs. Printer: engine facts (native dpi, emission
   paths, media sizes), per-edge payload-safe margins **with provenance and
-  footing labels**, viable cell sizes with BER class, color status, MIC
-  status, day-variance notes. Scanner: dpi modes, px/cell footing ladder,
+  basis labels**, viable pitches with BER class, color status, MIC
+  status, day-variance notes. Scanner: dpi modes, px/cell ladder,
   mode constraints (never-mix modes, JPEG warnings), platen size. Every
-  number carries its footing (supervised-metrology vs blind-receiver).
+  number carries its basis (supervised-metrology vs blind-receiver).
   The registry ships the LOCKED conservative `default` printer (600 dpi,
   6 mm margins, A4, b/w only) plus structured per-printer `usable_dpi` /
   margins-with-footing / `bw` / `color` capability fields (§13 item 8a).
 - **Payload profiles** (`holo/devices/profiles.py`): the user taxonomy —
   **rocksolid / resilient / high-volume / max** — keyed per
-  (printer, scanner-class), each resolving to (cell size, LDPC rung,
+  (printer, scanner-class), each resolving to (pitch, LDPC rung,
   fountain K/N, pilot density F, grain promise). Profiles are name-keyed
   (coding + source fraction + evidence + priced-on context) and resolve
   against any printer's geometry at plan time. B/W values get made up
@@ -537,13 +537,13 @@ overbuild the spine"):
   qualifies (§13 item 10).
 - **Format registry** (`holo/format/descriptor.py` + `registry.py`): two
   axes, never conflated (§13 item 8a) — **Coding** rows (`c3-r0550`,
-  `c2-r0550`, `c2-r0700`: cell size, rung, pilot density; printer-
+  `c2-r0550`, `c2-r0700`: pitch, rung, pilot density; printer-
   independent per-tile facts; the `-fN` filler suffix returns only when a
-  density rung above the 2.44% floor is qualified) × printer-derived
+  site count p above the 2.44% floor is qualified) × printer-derived
   **geometry** (margins from the device registry) = FormatSpec, with row
   seed `holo/v1/<coding>/<cells_y>x<cells_x>` (geometry stays in the
   seed — the wrong-geometry word-gate mechanism, §5.3 — now derived).
-  A format row carries (row id, cell size, page geometry, density rung,
+  A format row carries (row id, pitch, page geometry, site count p,
   plane set, rate, default public seed, keystream labels); color adds the
   four provisional `-p120-v0` catalog rows (F14). Rows are append-only; a
   printed sheet's row is immutable forever.
@@ -576,7 +576,9 @@ src/holo/
                       as TRANSPARENT integer arrays; structural
                       validation at load; format pinned by external
                       goldens in the test file; regenerate/verify via
-                      util/regen_holo_ldpc_data.py — no RNG, no Philox
+                      util/regen_holo_ldpc_data.py (numpy) or
+                      src/paperholo/ldpc_pure.py (without numpy or
+                      hashlib; outside holo) — no RNG, no Philox
                       anywhere in holo)
       decode.py       min-sum + sum-product retry, erasures
       tile.py         64-grid shorten masks, per-tile framing, CRC-32
@@ -827,7 +829,7 @@ machinery.
 which owns discovery emission, calibration emission, blind scan analysis,
 and conservative multi-copy aggregation. The default output is a separate
 one-page B/W/color pair with no resolution request.
-Optional requested resolutions are distinct evidence footings. Candidate
+Optional requested resolutions are distinct evidence bases. Candidate
 identity retains the B/W-or-color page path, authored x/y DPI, x/y cell size,
 alphabet/planes, symbol shape, emission path, and request.
 
@@ -875,7 +877,7 @@ Its full contract is `CHARACTERIZE-DESIGN.md`.
 ## 12. Deferred / out of scope (recorded so they stay decisions)
 
 - Color default promotion (F14): CMY7/CMY8 software rows are present, but
-  exact modulation/cell-size/device/print-path/scanner footings, p120
+  exact modulation/cell-size/device/print-path/scanner configurations, p120
   placement/null behavior, coded paper yield, and aggregate discovery cost
   must qualify before any row enters default discovery. Alternative color
   features, context models, partial CMY7 packs, and richer registration
@@ -996,7 +998,12 @@ verified-continuation reading of `--complete` → item 31.
     and REJECTED: nothing published exists at n=4096 with our ladder;
     5G NR lifting imports base graphs + rate matching; the whole
     measured record lives on THESE codes — a swap = format fork + full
-    requalification for zero measured gain.
+    requalification for zero measured gain. 2026-11-02: a restatement
+    of the draw without numpy or hashlib, src/paperholo/ldpc_pure.py
+    (construction path imports nothing), rewrites the six data files
+    byte-identically under bare `python3 -I -S`; pinned by
+    tests/test_ldpc_pure.py (paperholo lane); reference only, ldpc.py
+    stays normative, no golden moved.
 
 12. **§13.12 Endianness harmonization + envelope shrink** (v0.2,
     2026-07-19, user review "8-byte length field — silly"; final forms
@@ -1797,7 +1804,7 @@ current dependency or qualification claims.
     (rows and rank of the scarcest-by-deficit open group, short, groups
     open, min_rows = the count gate); the close rows, diag, JSON status
     and CLI carry rank / short / groups open / n_groups. F14 unchanged: nothing printed.
-37. **§13.37 The furniture density axis is emittable and readable**
+37. **§13.37 The pilot density axis is emittable and readable**
     (v0.26, 2026-09-16 — built on branch `p-axis`; amendment
     FORMAT-SPACE §18; design record docs/P-AXIS-DESIGN.md). `p` is an
     axis of every identity the v2 grammar mints and `capacity` always
@@ -1849,7 +1856,7 @@ current dependency or qualification claims.
     p300 is verified writer-side only, no such volume has been decoded,
     and an EMIT_GOLDENS row per (triplet, p) is owed with it. NOT PROMOTED: no `p` row is in FORMAT_ROWS, a
     profile or the fossil catalogue, no `p` but 120 has ever been
-    printed or qualified on paper, and the receiver's gate constants
+    printed or qualified on paper [2026-10-30: the first p300 row on paper, K, c2-k-r0547-p300@20x20, one hand-cut sheet closed from two views, and the first p200 row, cmy, c2-cmy-r0547-p200@20x20, one hand-cut sheet of strips and one-tile chips closed from three views — experiments/048-fine-k-cuts-p300.md; both still unqualified, not promoted], and the receiver's gate constants
     were derived for p120 furniture and have not been re-derived. F14
     unchanged: nothing printed.
 38. **§13.38 The cmy family: two label-bit streams over the four-state

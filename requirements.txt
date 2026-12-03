@@ -1,9 +1,11 @@
-# The ONE virtualenv for this repo: `env/`, built on the FREE-THREADED
-# CPython 3.14 (`python3.14t`, homebrew `python-freethreading`). holo3's
+# The ONE virtualenv for this repo: `env/`, built on a FREE-THREADED
+# CPython, homebrew `python-freethreading`. Today 3.15.2 (`python3.15t`):
+# env/ was built on it on 2026-11-04, per its pyvenv.cfg. This header named
+# 3.14 (`python3.14t`) until 2026-11-09. holo3's
 # worker pool is the reason — jobs are pure functions over immutable
 # inputs, so the GIL is the ceiling, not the design (src/holo/receiver/docs/API.md).
 #
-#   rm -rf env && python3.14t -m venv env && env/bin/pip install -r requirements.txt
+#   rm -rf env && <free-threaded python3.Nt> -m venv env && env/bin/pip install -r requirements.txt
 #
 # Verify the build is the free-threaded one:
 #   env/bin/python -c "import sys; print(sys._is_gil_enabled())"   # -> False
@@ -37,6 +39,20 @@ pyflakes>=3
 # Strict-typing gate — holo2/tests/test_typing.py, deleted 2026-09-05 at
 # a805888 with holo2; no consumer in the tree today (kept pending a ruling)
 mypy>=2.3
+
+# Bootstrap chain: stage3/make_c.py generates c.py from c_readable.py through
+# bootstrap/r3/measure.py's minify (python_minifier). Missing from this file
+# until the venv rebuild of 2026-11-04 showed it; the old venv had 3.4.0.
+python-minifier>=3.4
+# The bootstrap's QR codes (bootstrap/stage1/qr/make_qr.py; the owner, 2026-11-08
+# evening, "ok, add to requirements"): segno encodes (pure Python, no dependency,
+# BSD-3; version, mask and matrix exposed), zxing-cpp reads back (an independent
+# decoder, Apache-2.0; PyPI has no wheel for the free-threaded 3.15, so pip builds
+# one from the sdist once, cmake and a C++ compiler needed, and caches it).
+# Installed into env/ by the owner on 2026-11-08 evening; until then both lived
+# in a session scratch folder reached through QRLIBS.
+segno>=1.6.6
+zxing-cpp>=3.1.1
 
 # Note: ghostscript (brew install ghostscript) is a system dependency used only to
 # pre-flight-render generated PostScript for pixel-exact verification before printing.

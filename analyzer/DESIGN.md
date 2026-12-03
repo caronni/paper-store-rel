@@ -56,14 +56,16 @@ a driver carries: it is absent from the process that decides anything.
 Structurally: `--gt-dir` and `--payload` exist on ONE subcommand, `score`,
 and the parser REJECTS them on `census`, `read`, `ladder`, `controls`,
 `close` and `export-facts`.  `analyzer.score` is the only importer of
-`analyzer.truth` in the package, and `cli` reaches `score` only inside
-`cmd_score` / `truth_error`, at call time, so truth is not on any run
-command's import graph.  This is enforced by a test that walks the package's
+`analyzer.truth` in the package, and `commands/score.py` is the only
+command module that reaches `score` and `truth`, inside its `run()` and
+`truth_error()`, at call time, so truth is not on any run command's import
+graph, although the dispatcher imports every present command module.
+This is enforced by a test that walks the package's
 import CLOSURE from every module under `analyzer/` — dotted names,
 relative imports resolved against each importer's own package, so a hop
 through a subpackage is visible — and asserts `truth`, `oracle` and `score`
 are unreachable from it.  `truth`, `oracle`, `score` and `sweeps` are THE
-offline lanes; the test also asserts the reachable set contains the real
+offline modules; the test also asserts the reachable set contains the real
 run side, so a shrunken root list cannot make it pass by reaching nothing.
 
 Scoring against a payload is an OFFLINE, post-fact tool, and it works
@@ -164,7 +166,7 @@ Certificate correctness rests on four legs, all of them inside the run:
 ## 1. What the record says, and the corrected assumptions
 
 Sheet H (`L:c2-cmy8-r0850-p120-x1@3392x2368`, AltaLink, seven Canon
-captures, machine 4 endrun as of 2026-09-02): 4,883 of 5,883 tile-streams
+captures, the machine 4 endrun as of 2026-09-02): 4,883 of 5,883 tile-streams
 certified, K = 5,277, so 394 more of the 1,000 residue were needed.
 Residue by stream: Y 782 (three full-height dead bands ≈ 555, scattered
 ≈ 227), C 208 (a full-height band at columns 30–31 plus a half band at
@@ -199,7 +201,7 @@ Measured facts this design builds on (`measure/yask/README.md`):
   not a valid converse (BSC capacity at 8.4% is 0.58, yet those columns
   certify at 0.855).  The decision statistic of this instrument is the SOFT
   INFORMATION RATE (§7): per tile-stream and arm, Î = 1 − mean over
-  observed cargo cells of log2(1 + exp(−LLR·(2b−1))) with LLR positive
+  observed data cells of log2(1 + exp(−LLR·(2b−1))) with LLR positive
   meaning bit 1, R = Î·n_observed / active_bits (3400 at r0850).  R < 1
   with a bootstrap upper confidence bound below 1 is a genuine converse;
   the empirical waterfall P(certify | R) over all attempted tile-streams of
@@ -223,7 +225,7 @@ Format facts (verified):
   `[active−32, active)`.  A synthetic r0850 frame
   certifies at 3% hard cell error, not 6% (rate 0.855 against bi-AWGN
   capacity ≈ 0.80 at 6%).
-- Payload cells: `row.payload_cells` = 4096 − p, 3,976 at the printed
+- Data cells: `row.payload_cells` = 4096 − p, 3,976 at the printed
   p120, per tile, permuted by
   `keystream.color_cell_permutation(seed, counter, payload_cells)` and
   dithered by `cmy8_dither_bits(seed, stream, counter, payload_cells)`.
@@ -280,7 +282,7 @@ declared maximum; J's argv declares 100 pages, two exist).
 `report.json capture_facts[].placements` is diag bookkeeping; live pages
 come from snapshot placements.
 
-**The union base** (`analyzer union-base`) is the incremental footing: a
+**The union base** (`analyzer union-base`) is the incremental basis: a
 run dir whose raster directories and `events.jsonl` are SYMLINKS to a base
 run's, whose `report.json` and `argv` are copies, and whose `facts.npz` is
 an exported snapshot carrying earlier passes' certificates.  It verifies
@@ -288,6 +290,33 @@ that every capture id the facts name is one `report.json` declares and
 that every declared capture has rasters, because a snapshot holds POSES and
 a pose against another capture's pixels yields evidence that looks fine and
 means nothing.  Both checks refuse before writing.
+
+**Other runs' certificates** (`analyzer merge-facts`, 2026-11-13) are the
+second certificate door: base snapshot + other snapshots of the same volume
+-> a new snapshot.  The base is the run to be resumed and is kept fact for
+fact and in order; from every other snapshot ONLY `Certificate` facts are
+taken, because a certificate carries no geometry and every other family but
+`PlaneField` and `PooledColorCtx` is bound to one scan file by its capture
+id (the pooled colour ctx, keyed by page and ppc, is fitted on the source
+run's own lanes and stays behind too).  New certificates
+are appended after every base fact, sorted by key, certificate sources unchanged.
+Refused with nothing written: different bits for one key; a certificate
+outside the volume or not fitting the resolved format row (page bound,
+grid, stream, bit count, dtype); a base that does not fit the row; a source snapshot
+sharing no key with what came before it, unless `--allow-no-overlap`
+(pages split across runs by design); a union that fails the consistency
+check.  Volume identity is the operator's: nothing catches another payload
+of the same format and size below K.  With `--fields` a page's
+`PlaneField`s are carried only where the base has none for that page, all
+planes from one source snapshot, each at ordinal 1 (`merge_facts.
+CARRIED_FIELD_ORDINAL`): 0 is the store's "no field" and adoption needs a
+strictly higher ordinal, so the carried field is used from the start and
+yields to the resumed run's first own solve that publishes (a solve
+publishes only when `fields.moved` says the page moved; otherwise the
+carried field stands).  A page whose planes do not all pass
+`--fields-min-support` in one source snapshot passes to the next source snapshot holding
+it.  Operator's manual:
+`README.md` §2.7a.
 
 ## 3. Stage 0 — census and targeting (no pixels)
 
@@ -305,7 +334,7 @@ Per (page, ty, tx, stream) a ledger row with:
   (C, M and Y fail in the same columns on H).
 - `neighbours_certified` (8-neighbourhood, this stream),
   `siblings_certified`, `known_cells_in_halo`, `n_discriminating_labels`
-  (from furniture geometry and certified siblings, before pixels).
+  (from pilot geometry and certified siblings, before pixels).
 - `production_attempts` from events when present.
 - `metadata_known`; `rank_report` and `rank_recomputed`.
 
@@ -358,7 +387,7 @@ per-lane `LaneFootprint` (owned cells, owner placement per cell, pixel
 points).  Ownership is frozen ONCE per lane from the reference arm
 (`subtract+committed`) by `Placement.quality` then extent, and reused by
 every arm and rule, so `n_observed` is identical across arms (asserted).
-Support = `local_cells_yx` mapped through `window_page_cells` with `rot_k`
+Placement support = `local_cells_yx` mapped through `window_page_cells` with `rot_k`
 and `page_origin_yx`.
 
 A wider halo (48/48/32) is the highest-yield single change measured on
@@ -413,12 +442,12 @@ lives in the suite offline over a synthetic `PlaneField`.
 
 ### 4.5 Known-bit frame
 For every footprint cell: three plane bits and a known mask from word/dust
-furniture of every tile intersected, certified projections of every
+pilots of every tile intersected, certified projections of every
 certified (tile, stream) intersected EXCEPT the target key itself, and the
 target stream's metadata cell when trusted.  Run-abort assertion: for the
 target tile, `known[in_tile & cargo, target_plane].sum() == 0`, evaluated
 AFTER the certified projections and BEFORE the metadata-cell injection (the
-metadata cell is itself an in-tile cargo cell of the target plane); the
+metadata cell is itself an in-tile data cell of the target plane); the
 projection memo is keyed by the certificate MAPPING's identity as well as
 the tile (a memo keyed by tile only carried a withheld certificate across
 controls — caught and fixed in W1b review).  Splits: `regressors` (all
@@ -523,7 +552,7 @@ Registration (per footprint, per lane):
   per-lane certificate-anchored variant, RETIRED 2026-09-12 at A2).
 
 Sampling has one knob of its own since W8: `aperture_cells` (production's
-0.7-cell box, or 0.5 / 1.0) and `aperture_kind` (`box`, `gaussian`) on
+0.7-cell box aperture, or 0.5 / 1.0) and `aperture_kind` (`box`, `gaussian`) on
 the crop filter, with the crop halo grown for both.  The defaults are
 byte-identical to production's, and the patch discriminant is the
 general case of the same idea — a learned aperture, and a linear
@@ -572,7 +601,7 @@ identity audit found; its numbers above stand as the record.
 `field2`'s rules are ITS OWN and say so (A2): it bounds its surface at
 `field2.BOUND_DOTS` because a polynomial plus a kernel residual has no
 prior and no fade, so past the bound it is extrapolating beyond its lane
-coverage (reported when it bites); it refuses outside its own furniture
+coverage (reported when it bites); it refuses outside its own pilot
 coverage (`field2_reason: no_support`) because nothing pulls it to the pose where
 the production field says "pose" by construction; and it reports no
 "publishable" against production's retired quarter-dot floor.  The
@@ -620,8 +649,8 @@ gate; the known-neighbour variant is a separate named arm `ctx-known`;
 pooling is NOT the lever: one 9-bin fit per (lane, page) over 130 tiles,
 leave-one-tile-out, gives held-out select log loss 0.08171 against the
 per-footprint fit's 0.08044 — the per-footprint fit is 1.6% BETTER.  The
-two differ materially per cell (mean |ΔLLR| 0.251 nats over cargo, 0.71% of
-cargo cells change sign) and swapping in the page-scope offsets certifies 3
+two differ materially per cell (mean |ΔLLR| 0.251 nats over data cells, 0.71% of
+data cells change sign) and swapping in the page-scope offsets certifies 3
 of 11 missed keys byte-exact — which is the same yield as any comparable
 perturbation, i.e. a re-roll at the waterfall edge, not a better
 calibration.  Removing context entirely is catastrophic (mean R −0.06 to
@@ -646,7 +675,7 @@ its own PAVA map (`s0`–`s3`, plus `other` where the siblings are not
 proven), refusing and falling back to the pooled map by exactly the rule
 above.  Its TRAIN sets exclude word sites (a word site renders states 0
 and 3 only, so within one sibling state it carries a single target class
-and would skew the map), keep dust, and report word/dust/cargo counts per
+and would skew the map), keep dust, and report word/dust/data counts per
 state.  `ctx_state=True` adds the context axis per state: production's
 own 9-bin solver, floors and adoption gate, fitted per state after the
 pooled fit and applied only where a state adopts, with the pooled offsets
@@ -661,8 +690,8 @@ table rides beside it as `ctx_offsets_by_state`.
 calibration with no map in it: `llr = sign(score − threshold) ·
 log((1−e)/e)`, one `e` per (lane, plane, sibling state).  `e` is the
 TILE'S OWN — the error of that hard decision under an equal-prior
-two-Gaussian fit on the detector's scores over the tile's own cargo
-cells of the state (the keystream fixes the cargo's prior at 1/2; the
+two-Gaussian fit on the detector's scores over the tile's own data
+cells of the state (the keystream fixes the data cells' prior at 1/2; the
 fit is percentile-initialised, run a fixed number of EM steps, and reads
 no label and no fold) — floored by the halo's held-out error, measured
 on the SAME two cross-fit halves the filter is fitted on (half A's
@@ -715,7 +744,7 @@ So the patch family CROSS-FITS inside the fit fold — the fit-fold
 labelled rows split into halves A/B by `fold_hash` under a salted seed,
 filter A scores B and filter B scores A, so every training row carries an
 OUT-OF-FOLD score, and the full (A ∪ B) filter scores everything else
-(cargo, search, select).  PAVA, the context fit and every search
+(data cells, search, select).  PAVA, the context fit and every search
 objective see only those scores.  Both numbers are published
 (`patch_fit_error_insample`, `patch_fit_error_crossfit`), and their gap
 is what the tier admission of §14.4 reads.  Pseudo labels (self-training,
@@ -802,7 +831,7 @@ user; 3976 / 3400 / 3368 at the printed p120 and r0850).
 | L1 `prod150` | production heavy, 150 | built | — |
 | L2 `bp` | the analyzer's BP variants: sum-product-only N iterations; damped min-sum (λ) and damped+offset (λ, β); layered schedule; since W8 a variant may also carry a `temperature` t that scales the combined LLR before `to_mother` (T1: multi-lane sums on a print-frozen channel are over-confident), and the rung name says so (`L2:damped@300@t0.8`) | built; second workhorse (damped 151 + layered 65 of 508); T1 BUILT, its default variants unchanged and byte-identical | N, λ, β, schedule, temperature |
 | L4 `flip` | entry = the fewest-unsat L2 state; blind gate `unsat_at_exit ≤ 12`; then hypotheses at ±LLR_KNOWN on the least reliable variables incident to unsatisfied checks — singles over 24, then pairs over 8 — each followed by a short BP, every candidate gated syndrome→CRC and charged per distinct codeword | BUILT (W4) and mints, thinly: 11/59 on a synthetic near-codeword battery where L0–L2 got 0/59, and 2 on sheet H; 0 on sheet J's 2,874 rows | m, m′ |
-| L3 `ctx-iterate` | APPLY-mode (RULED 2026-09-03): it does NOT refit.  A refit inside the tile has no labels by construction (the target key's cargo is excluded), so L3 as first built refused on every real target.  It applies the footprint's production-context offsets — fitted on halo labels whose neighbours are known — to in-tile cells whose neighbour bins come from the decoder's EXTRINSIC: the bins move, the offsets do not.  The fed-back prior is clipped exactly as `tile_codec.cmy7_iterated_decode` does; ≤ 3 rounds; abort when mean \|LLR\| grows without reducing unsatisfied checks.  W8: the rung is EXACT only for a POOLED correction, so a row whose combination leaned on a lane that adopted a per-state context (§4.7) is refused `state_context_adopted` rather than shifted by offsets that are no longer the ones the cells were priced with | built; runs (73 keys on sheet I's Q2, 327/340 sum rows carry pooled offsets) and has certified nothing yet | rounds |
+| L3 `ctx-iterate` | APPLY-mode (RULED 2026-09-03): it does NOT refit.  A refit inside the tile has no labels by construction (the target key's data cells are excluded), so L3 as first built refused on every real target.  It applies the footprint's production-context offsets — fitted on halo labels whose neighbours are known — to in-tile cells whose neighbour bins come from the decoder's EXTRINSIC: the bins move, the offsets do not.  The fed-back prior is clipped exactly as `tile_codec.cmy7_iterated_decode` does; ≤ 3 rounds; abort when mean \|LLR\| grows without reducing unsatisfied checks.  W8: the rung is EXACT only for a POOLED correction, so a row whose combination leaned on a lane that adopted a per-state context (§4.7) is refused `state_context_adopted` rather than shifted by offsets that are no longer the ones the cells were priced with | built; runs (73 keys on sheet I's Q2, 327/340 sum rows carry pooled offsets) and has certified nothing yet | rounds |
 | L7 `erase` | L7a: down-weight lanes' disagreeing cells (factor a knob), cap erasures at n−k−margin taking least-agreeing first, from the per-cell lane-sign agreement vector on `Combined`; L7b: blind contiguous-run erasure; the below-floor refusal reproduced as an explicit outcome; `n_erased`, `n_disagreeing`, `bank_active_bits` recorded | built; needs ≥ 2 lanes (refuses under `best`) and first certified on sheet J, 2026-09-10: L7a 1, L7b 1 of that pass's 156 | threshold, margin |
 | L7c `erase-state` | W8's state-keyed twin of L7a: erase the cells of one SIBLING STATE (3 = both siblings inked) whose \|L\| is under a threshold, least confident first, under L7a's own cap and below-floor rule.  Its producer is the frame's sequential sibling-state vector, not the decoder — it targets the measured over-confidence on M+Y directly | BUILT (W8); its own rung name, NOT under the `L7` alias, so no existing profile changes | `erase_state`, `erase_tau`, `erase_factor`, margin |
 | L3f `feedback` | W8's decoder-feedback refit: after a BP exit that did not certify, the confident extrinsic bits (\|extrinsic\| ≥ `refit_confidence_llr`, sequential index 0 excluded because the injected metadata bit dominates any ranking) become a typed `PseudoLabels(source="decoder")` at their page cells; the chosen lanes' EVIDENCE is recomputed with them in the fit set only (the patch filter and the maps refit), the lanes are recombined under the ROUND-0 label view so the rule's coefficients cannot move, and BP runs again.  Bounded by `refit_rounds` AND a per-key evidence budget; every candidate gated syndrome→CRC and charged | BUILT (W8); a direct rung; not in any default rung list and not in `reroll_rungs` (its cost is a re-run of every chosen lane's evidence); +3 in composition on sheet H (W8 §3.2), then 13 more on sheet J (L3f.r0 11, L3f.r1 2), its first on a confetti sheet | `refit_rounds`, `refit_confidence_llr`, `refit_max_evidence`, `refit_calibration` |
@@ -1076,7 +1105,7 @@ What it produces:
 - With `--run-dir`: R with its bootstrap bound and the empirical waterfall
   P(certify | R) per stream and rung (R50, R05); cell error at the
   calibrated MAP decision and at the median threshold; d′ =
-  (μ₁−μ₀)/√(½(σ₀²+σ₁²)) with ROC AUC beside it, on cargo cells only;
+  (μ₁−μ₀)/√(½(σ₀²+σ₁²)) with ROC AUC beside it, on data cells only;
   splits by TRUE sibling state (emitted field) and by context bin; capture
   agreement on wrong cells; the bits-wrong map per plane.  The evidence is
   recomputed BLIND through the same `arms.evidence_for` the run called,
@@ -1103,7 +1132,7 @@ identical between the two runs.
 ## 8. Controls and parity
 
 - **Null arm** `N0`: evidence of the neighbour ≥ 8 tiles away (beyond the
-  registration period) at this tile's address; climbs the FULL ladder at
+  registration period) at this tile's address; climbs the FULL decoder ladder at
   the same knobs; any certificate is a failure.  Its consults and predicted
   false count are reported beside the live totals with the power
   denominator (trials on tiles that certify truthfully).
@@ -1117,7 +1146,7 @@ identical between the two runs.
   Under withholding the frame and PooledColorCtx are rebuilt without the
   withheld set (or refused → `committed`, no pooled head), and the
   production `field` arms are REFUSED outright: every page field is
-  fitted from certified templates plus furniture (design §2.5; the blind
+  fitted from certified templates plus pilots (design §2.5; the blind
   tier is retired), so a production field always carries the withheld
   certificates and cannot be rebuilt without them here.  `FIELD_ARMS` is
   every register arm whose field reads certificates, pinned by a test
@@ -1316,7 +1345,7 @@ becomes a default.
 |---|---|---|---|---|
 | **Re-roll** | after the selected arm fails, decode the other arms' evidence too; every candidate gated and charged | per tile | certificates on the parity misses; exposure | BUILT, default ON; minted ~240 of sheet H's 508 (§6.2) |
 | **Pooled-branch fallback** | never zero a tile whose calibration branch has no labels | per tile | the 0.9% C/M and 6/7 Y tiles with R = 0 | BUILT and ADOPTED as default (§4.7); no regression on I or H |
-| **Page field (`field2`)** | a low-order surface plus a support-normalised smoothed residual from blind per-tile offsets; pooled per (page, plane) over every lane from FURNITURE anchors only, so it is certificate-free and generation-invariant — the analyzer's blind cross-check of the receiver's production page field (§15); `field2c`, the certificate-anchored per-lane variant, RETIRED 2026-09-12 | page surface + 5×5 residual | R and cell error against `subtract+offset`; certificates; production vs `field2` per (page, plane) through `measure/page_field/compare.py` | BUILT (§4.6, `FIELD2-2026-09-03.md`); real oracle gain; on sheet J's complete residue 27 of 156 first-success, 13 only-this-arm; in the `everything` profiles, not in `DEFAULT_ARMS` (ruling owed after M3) |
+| **Page field (`field2`)** | a low-order surface plus a support-normalised smoothed residual from blind per-tile offsets; pooled per (page, plane) over every lane from PILOT anchors only, so it is certificate-free and generation-invariant — the analyzer's blind cross-check of the receiver's production page field (§15); `field2c`, the certificate-anchored per-lane variant, RETIRED 2026-09-12 | page surface + 5×5 residual | R and cell error against `subtract+offset`; certificates; production vs `field2` per (page, plane) through `measure/page_field/compare.py` | BUILT (§4.6, `FIELD2-2026-09-03.md`); real oracle gain; on sheet J's complete residue 27 of 156 first-success, 13 only-this-arm; in the `everything` profiles, not in `DEFAULT_ARMS` (ruling owed after M3) |
 | **Local5 context** | the 9-bin fit over the 5×5 neighbourhood with shrinkage to the footprint's own fit — for label-starved bands only | 5×5 tiles | held-out loss where the footprint refuses | BUILT as `ctx_mode="local5"`, not default, no CLI flag |
 | **Whole-page plane view** | run holo3's own placement/refine/swim/region-ctx/union/cascade on an emitted unmixed C plane (K-shaped page, cmy8 stream codec) | holo3's own scopes | parity vs production C; the col 30–31 band | BUILT and RUN — a measured negative: 1,632 C certified from scratch, **zero plane-view-only certificates**, 122 production C tiles missed, cols 30–31 0/0.  The whole receiver on the isolated C plane reaches a strict SUBSET of production ∪ analyzer |
 | **Seeded plane views** | seed a plane view with every known certificate of that stream so holo3's K cascade works the residue only; `--holo3-option --max-pages 1` | holo3's own | seeded vs unseeded C view: residue take, wall time | owed; both levers supported by the harness, and the unseeded run's cold-placement endgame (787 `cold_rest` windows, 12–15 h projected) is the reason.  Deferred again in W8: worth its 12–15 h only after the patch family has shown what the band's C looks like to a filter that reads it |
@@ -1379,7 +1408,7 @@ the offline scorer found 0 wrong.  Those rows had survived every prior
 production and analyzer pass.
 
 Three things make it honest rather than lucky: the labels are the frame's
-(the target tile's own cargo is excluded by construction, §4.5); the fit
+(the target tile's own data cells are excluded by construction, §4.5); the fit
 is CROSS-FIT inside the fit fold so the calibration never sees the
 filter's own training rows (§4.8); and the whole arm is arbitrated
 against the pinned default on the select fold like any other (§4.8), with
@@ -1474,20 +1503,20 @@ restores the pre-change walk's RULES, which a null-proof test pins with
 the ridge NAMED.
 
 * **W1, the criterion.** The walk scores held-out loss on the HALO's
-  labels — the furniture of the tiles the footprint touches plus the
-  projected cargo of the neighbours THAT CERTIFIED, a sample selected on
+  labels — the pilots of the tiles the footprint touches plus the
+  projected data cells of the neighbours THAT CERTIFIED, a sample selected on
   exactly the quantity being measured.  Their own cross-fit error is
   0.0356 (halo 16) / 0.0202 (halo 48) on the three-ink state against the
-  dead band's three-ink cargo at 0.152–0.171: the objective is priced on
-  a population 4.3–4.8× easier than the cargo it will price, and two
-  filters that differ by 4.4 points of cargo cell error and 19
+  dead band's three-ink data cells at 0.152–0.171: the objective is priced on
+  a population 4.3–4.8× easier than the data cells it will price, and two
+  filters that differ by 4.4 points of data-cell error and 19
   certificates differ by 0.009 nats there.  This is §14.5's F2 defect
   one level up — "the halo's number is a floor, not an estimate" — so
   the treatment is the same: under `walk_weighting=cargo` the per-label
-  losses are importance-weighted onto the target tile's own cargo over
+  losses are importance-weighted onto the target tile's own data cells over
   two BLIND covariates (the sibling state, and a difficulty bin from the
-  incumbent box-mean score).  Blind because the target tile's cargo
-  carries no target-plane bit by construction (§4.5's run-abort
+  incumbent box-mean score).  Blind because the target tile's data cells
+  carry no target-plane bit by construction (§4.5's run-abort
   assertion), so the profile consumes no fold and no label; the weights
   multiply losses, restrict no hypothesis and enter no certificate.  The
   tile-wide APERTURE walk is not weighted: it runs before the fallback
@@ -1570,13 +1599,13 @@ the stack between a detector and BP is worth.
 **F2 (2026-09-06): the tile prices itself.**  The first trial
 (APPROACHES §6.5) priced eight dead-band tiles at the halo's held-out
 error, ~3 %, on cells the sheet measures at ~15 %: a certified
-neighbour's cells are easier than a dead-band tile's cargo, so the
+neighbour's cells are easier than a dead-band tile's data cells, so the
 halo's number is a floor, not an estimate — and the cells whose sibling
 state was unknown, most of an open-Y footprint, were priced by the
 pooled halo with no label behind them.  The user's rulings: unknown
 sibling state is an erasure, uncounted; and "why do we need refit??" —
 the price comes from the tile.  So per state the discriminant's scores
-on the tile's own cargo are read as two equal-prior populations
+on the tile's own data cells are read as two equal-prior populations
 (`pure.self_fit`, `pure.error_at`), the error of the hard decision at
 the threshold on exactly the cells being decoded is the self price, the
 halo's cross-fit error is its floor, and the blind detail says which
@@ -1591,12 +1620,12 @@ further than the decode: an unknown-state row is uncounted where it
 would PRICE somebody else too, so the pooled halo — the population every
 starved state's threshold and floor come from — holds known-state rows
 only.  Two smaller consequences, both of the same principle (the halo is
-a floor, never an estimate): a state with too few cargo cells to fit its
+a floor, never an estimate): a state with too few data cells to fit its
 own populations takes the TILE-POOLED self fit at its own threshold
 (pooling smears the components by the per-state offsets, so it reads the
 overlap pessimistically and can only raise the price), and where even
 the tile cannot be fitted the floor is all there is and the ledger says
-how many cargo cells that covered (`pure_floor_only_cargo_cells`).
+how many data cells that covered (`pure_floor_only_cargo_cells`).
 Under `pure-refit` the decoder's pseudo rows are subtracted from the
 self population: a filter measured on the cells that trained it reads
 its own error low, which is the optimism `arms` already refuses for the
@@ -1664,10 +1693,12 @@ per-window translation the solve estimates is private solver state that
 the analyzer never sees, never re-fits and never publishes.
 
 The analyzer READS that fact.  It does not produce one.  Its own pooled
-fit from furniture alone, `field2`, is the blind cross-check: independent
+fit from pilots alone, `field2`, is the blind cross-check: independent
 evidence, fitted without certificates, reported beside the production
 field and never handed to the receiver as a field.  The door back to the
-receiver stays a certificate door (`export-facts`), and an export
+receiver stays a certificate door (`export-facts`, and `merge-facts`
+for another run's snapshot, whose `--fields` carries the RECEIVER's fields
+of another run, never an analyzer field), and an export
 preserves every fact family of its base, fields and revisions included —
 the sheet-J campaign measured what dropping them costs (`README.md`
 §2.1a: the resumed receiver re-solved from nothing and its revisions came

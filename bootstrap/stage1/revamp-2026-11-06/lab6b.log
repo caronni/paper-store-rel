@@ -1,0 +1,5 @@
+B + C (no walrus assert): a.py 751 chars 24 lines | glyphs 1887 on 32 | TOTAL 2766 (-28)
+E typed for real: 32 data lines plus 2 wrong ones; exit 0 | stderr: nversion of the underlying int.
+  for c in z:c[h]+=1;c[~h]=min(c[~h]//4+2,c[~h])
+  the self-dump has 24 lines before the prompts; prompt tail: [42][43][44][45][46][47][48][49][50][51][52][53][54][55][56]
+  b.py written: True | b.py == d text + newline + reader: True | the whole-file entry: 24 WJQM

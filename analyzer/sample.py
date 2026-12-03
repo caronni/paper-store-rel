@@ -44,13 +44,15 @@ be named, and is unreachable while the bounds check stands.
 
 from __future__ import annotations
 
+import dataclasses
 import math
+from fractions import Fraction
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 from scipy import ndimage
 
-from holo.receiver.lib import geometry as lib_geometry, page_map
+from holo.receiver.lib import aperture, geometry as lib_geometry, page_map
 from holo.receiver.plugins import calibrate
 from holo.receiver.plugins import color_region_anchor as anchor
 
@@ -166,17 +168,18 @@ def _level_terms(lane: Lane, placement: Any) -> tuple[float, ...]:
     a NATIVE pixel); `compose_from_native` rescales it to the level.
 
     The POINTS this yields are identical to production's colour lane for
-    every `rot_k`: `color_region.region_window` builds a LOCAL-cell affine
-    as ``level_terms · (rotation · local + translation + page_origin +
-    0.5)``, and ``rotated_points`` makes the bracket the page cell, so the
-    two compositions agree cell for cell (verified against
-    `region_window`, src/holo/receiver/plugins/color_region.py:602-637).
+    every `rot_k`: `color_region.region_window` builds a LOCAL-cell pose
+    (`page_map.from_level`) whose points are ``level_terms · (rotation ·
+    local + translation + page_origin + 0.5)``, and ``rotated_points``
+    makes the bracket the page cell, so the two compositions agree cell
+    for cell (verified against `region_window`,
+    src/holo/receiver/plugins/color_region.py:656-679).
 
     Its LINEAR PART is the same matrix production moves by:
     `anchor.pose_linear` of these terms is the PAGE-cell 2x2, and
     production's `RegionWindow.page_linear` IS ``level_terms[:, :2]``
-    (`color_region.py:677`), byte for byte this function's linear part.
-    What is WINDOW-LOCAL is ``pose_linear(window.affine)`` =
+    (`color_region.py:679`), byte for byte this function's linear part.
+    What is WINDOW-LOCAL is ``window.pose.matrix()`` =
     ``level_terms[:, :2] @ rotation``, and no published delta is spoken
     in it: `PlaneField.delta_dots_xy` and `plane_k.choose_offset`'s sweep
     both reach the raster through `lib/page_map`, whose `raster_points`
@@ -264,9 +267,8 @@ def lane_footprint(lane: Lane, fp: TileFootprint, *,
     points = np.full((n, 2), np.nan, np.float64)
     for index in np.unique(owner[observed]).tolist():
         rows = np.flatnonzero(owner == index)
-        points[rows] = calibrate.scan_points_yx(
-            lane.placements[int(index)].native_affine, lane.frame,
-            cells[rows])
+        points[rows] = calibrate.placement_points_yx(
+            lane.placements[int(index)], lane.frame, cells[rows])
     for array in (owner, observed, points):
         array.setflags(write=False)
     return LaneFootprint(lane=lane.lane_id, tile=fp, observed=observed,
@@ -333,7 +335,7 @@ def _filtered_rgb(raw: np.ndarray, pitch_px: float, divisor: float,
     filtered = np.empty(raw.shape, np.float32)
     for channel in range(3):
         if aperture_kind == "box":
-            size = max(1, int(round(float(aperture_cells) * float(pitch_px))))
+            size = aperture.width_px(pitch_px, aperture_cells)
             ndimage.uniform_filter(raw[..., channel], size=size,
                                    output=filtered[..., channel],
                                    mode="nearest")
@@ -346,6 +348,32 @@ def _filtered_rgb(raw: np.ndarray, pitch_px: float, divisor: float,
     if divisor != 1.0:
         filtered /= np.float32(divisor)
     return filtered
+
+
+def lookup_yx(points_yx: np.ndarray, pitch_px: float, aperture_cells: float,
+              aperture_kind: str) -> np.ndarray:
+    """Sample points to the lookup coordinates of a crop filtered through
+    one aperture.
+
+    A box is the receiver's (`lib/aperture.lookup_yx` at the box's width,
+    `aperture.width_px(pitch, aperture_cells)`); a gaussian is centred on
+    its pixel, so there the lookup coordinates are the sample points.
+    Every read of a filtered crop below takes its points through here
+    before it tests them against the crop or samples them, and the points
+    a `Read` carries stay sample points.
+    """
+    if aperture_kind not in APERTURE_KINDS:
+        raise SampleError(f"aperture kind {aperture_kind!r} is not one of "
+                          f"{APERTURE_KINDS}")
+    if aperture_kind == "box":
+        return aperture.lookup_yx(
+            points_yx, aperture.width_px(pitch_px, aperture_cells))
+    return np.asarray(points_yx, np.float64)
+
+
+def _crop_lookup_yx(crops: Crops, points_yx: np.ndarray) -> np.ndarray:
+    return lookup_yx(points_yx, crops.pitch_px_level, crops.aperture_cells,
+                     crops.aperture_kind)
 
 
 def crop_memo_key(lfp: LaneFootprint, *, bound_dots: float, cell_dots: int,
@@ -473,7 +501,9 @@ def open_crops(lane: Lane, lfp: LaneFootprint, *, bound_dots: float,
     halo = int(bound_px) + (int(anchor.points_halo(pitch)) if default_aperture
                             else aperture_halo_px(pitch, aperture_cells,
                                                   aperture_kind))
-    y0, x0, raw = anchor.native_crop(lane.rasters, points, halo)
+    y0, x0, raw = anchor.native_crop(
+        lane.rasters,
+        lookup_yx(points, pitch, aperture_cells, aperture_kind), halo)
     if raw.size == 0:
         raise SampleError(
             f"crop of {lfp.lane} at tile ({lfp.tile.ty}, {lfp.tile.tx}) "
@@ -528,7 +558,9 @@ def read_rgb(crops: Crops, lfp: LaneFootprint, *,
     -> 6 terms.
 
     A point outside the crop REFUSES the read (`Read.refusal` set, values
-    NaN).  Never a silent fill.
+    NaN).  Never a silent fill.  The test and the read take the points'
+    lookup coordinates in the crop (:func:`lookup_yx`); `Read.points_yx`
+    holds the sample points themselves.
     """
     if lfp.lane != crops.lane.lane_id:
         raise SampleError(f"crops are {crops.lane.lane_id}, footprint "
@@ -558,14 +590,30 @@ def read_rgb(crops: Crops, lfp: LaneFootprint, *,
         if affine_override is None:
             points = np.asarray(lfp.points_yx, np.float64)[rows]
         else:
-            points = calibrate.scan_points_yx(terms, 1, cells[rows])
+            # The override affine with the placement's own terms
+            # (STEP-TERMS-PLAN F4).  A placement with a slice takes the
+            # override composed up to native px as its affine, read at the
+            # lane's level, to which `pose_for` takes its scan joints
+            # (native px) as well; one with no slice takes the override as
+            # it is, the lane's level read as scale 1, which is
+            # `scan_points_yx(terms, 1, cells)` to the bit.
+            placement = crops.lane.placements[int(index)]
+            if page_map.slices_empty(placement):
+                override, scale = terms, Fraction(1)
+            else:
+                override = lib_geometry.compose_to_native(terms,
+                                                          crops.lane.frame)
+                scale = crops.lane.frame
+            points = calibrate.placement_points_yx(
+                dataclasses.replace(placement, native_affine=override),
+                scale, cells[rows])
         if delta_dots_xy.any():
             points = page_map.raster_points(points, linear, delta_dots_xy,
                                             crops.cell_dots)
         moved[rows] = points
 
-    local = moved[lfp.observed] - np.asarray(
-        (crops.y0, crops.x0), np.float64)
+    lookup = _crop_lookup_yx(crops, moved[lfp.observed])
+    local = lookup - np.asarray((crops.y0, crops.x0), np.float64)
     height, width = crops.shape_yx
     outside = int(np.count_nonzero(
         (local[:, 0] < 0.0) | (local[:, 1] < 0.0)
@@ -577,7 +625,7 @@ def read_rgb(crops: Crops, lfp: LaneFootprint, *,
                     affine_terms=terms_seen, scope="footprint",
                     refusal=f"outside_crop:{outside}")
     values[lfp.observed] = anchor.sample_rgb(
-        crops.filtered_rgb, crops.y0, crops.x0, moved[lfp.observed])
+        crops.filtered_rgb, crops.y0, crops.x0, lookup)
     values.setflags(write=False)
     moved.setflags(write=False)
     return Read(lane=lfp.lane, arm=arm, values_rgb=values,
@@ -603,7 +651,8 @@ def read_headroom_px(crops: Crops, lfp: LaneFootprint,
     points = np.asarray(read.points_yx, np.float64)[observed]
     if not points.shape[0]:
         return None
-    local = points - np.asarray((crops.y0, crops.x0), np.float64)
+    local = _crop_lookup_yx(crops, points) - np.asarray(
+        (crops.y0, crops.x0), np.float64)
     height, width = crops.shape_yx
     return float(min(local[:, 0].min(), local[:, 1].min(),
                      float(height - 1) - local[:, 0].max(),
@@ -648,8 +697,10 @@ def refiltered_values(crops: Crops, lfp: LaneFootprint, read: Read, *,
     observed = np.asarray(lfp.observed, bool)
     points = np.asarray(read.points_yx, np.float64)[observed]
     values = np.full((int(observed.size), 3), np.nan, np.float64)
-    values[observed] = anchor.sample_rgb(filtered, crops.y0, crops.x0,
-                                         points)
+    values[observed] = anchor.sample_rgb(
+        filtered, crops.y0, crops.x0,
+        lookup_yx(points, float(crops.pitch_px_level), float(aperture_cells),
+                  str(aperture_kind)))
     values.setflags(write=False)
     return values
 

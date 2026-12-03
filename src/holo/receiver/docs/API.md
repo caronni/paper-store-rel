@@ -25,6 +25,10 @@ companions: `conversion_docs/00-plan.md` (charter) and `conversion_docs/00-contr
 ```
 src/holo/receiver/
   data.py        frozen dataclasses only: cross-plugin facts + the diag events
+  data_steps.py  the step facts, split out of data.py at its 1000-line seam and
+                 re-exported by it: CaptureSteps (a --sawtooth file's lines and
+                 joints, native px by centre, and its cell sizes), StepAxis, and
+                 the StepsMeasured event pane A draws from
   snapshot.py    the fact snapshot — written on the --snapshot-every
                  cadence (default 30 min), on SIGUSR1 and at finish,
                  atomically with the predecessor kept as facts.npz.bak;
@@ -34,13 +38,19 @@ src/holo/receiver/
     ldpc.py      six e-IRA QC-LDPC rungs, BP decode (min-sum then sum-product), encode
     ldpc_data/   byte-identical copies of src/holo/core/ldpc/data (r0547..r0850)
     pava.py      stack-PAVA calibration, ordered context offsets, loglosses, sigmoid
-    geometry.py  affines (cell-edge convention), window starts, the 131/17 parity hash
+    geometry.py  affines (cell-edge convention), window starts, the 131/17 parity hash, the quarter turn (rotation_affine, rotated_points)
     decimate.py  integer-box u8 area decimation, ppc ladder, luma laws (E018 order)
     owners.py    freeze_page_owners — one owner window per page cell, total order
     local_affine.py  per-plane local affine corrections + the bounded search (swim, tiles.local)
     plane_field.py   per-plane registration-delta fields in tile space (the fields row's model)
     field_gauge.py   the field's gauge from the pose's ink, the row's word its proxy: (field column, coefficient) per plane
-    page_map.py      THE mapping: page cell -> field -> pose -> pixel, and the two frame conversions
+    page_map.py      THE mapping, in one module: the pose (Pose), how its cells sit on the page (CellFrame), the conversions with the native affine, page cell to pixel (to_pixels, cell_shift), and the page field's functions (raster_points, the two frame conversions); §4
+    page_terms.py    the print's and the scanner's terms of one pose (Terms) and their arithmetic, beside page_map; TermsRefused, what a file's lines or joints cannot do in a window
+    page_steps.py    a capture's lines and joints read into one window (steps_in_window: the stepped cells through to_cells, the joints kept in native px), which placement's fit and the sawtooth command's read-back (readback.py) call
+    sawtooth_file.py the --sawtooth file, format holo-sawtooth-1: defines, reads and writes it, holds it to a declared scan (check_capture), gives the fact (to_fact) and the event (to_event); mean_cell_px, the format's one cell-size formula
+    aperture.py      the aperture in one home: APERTURE_CELLS, width_px, and lookup_yx, where a box-filtered raster's samples lie
+    pitch_line.py    the declared-pitch line test (is the declared lattice, two perpendicular lines of it, on this crop?), which lets a survey vote finer than the declared row proceed; C_SNAP_TOLERANCE, the survey's snap shell
+    evidence.py      the page field's evidence table (Rows): one raw measurement of one plane on one tile from one capture a row, with a measured flag per axis; immutable and concatenable, no policy
     spectral.py  plane isolation: one printing plane read as a black-and-white page (planek)
   format/
     keystream.py AES-128-ECB counter keystream; domains 1-15; draws, perms, dithers
@@ -68,7 +78,7 @@ src/holo/receiver/
                  splits; head = fitting a region's detector and reading
                  with it), color_chain (cmy's hi-first calibration chain,
                  worn in the head slot, R11), color_pooled (the pooled
-                 context arm), color_refine (the colour refinement lane)
+                 context arm), color_refine (the `refine.color` row)
     the supplemental arms (§8): color_arms (the A3/A4b ladder,
                  override-only), color_photometry (A3 per-window
                  photometric gain/offset), color_conditioning (A4b
@@ -87,7 +97,11 @@ src/holo/receiver/
   diag/          event-fed only: model (accumulators), readout (status rows,
                  advisories, the status dict the server polls), report (the
                  event journal + report.json), panes (A-D), fields_pane
-                 (the FIELD band), server
+                 (the FIELD band), panes_sawtooth (pane A's sawtooth
+                 marks and text, split out of panes at its 1000-line
+                 seam, 2026-11-27), server; since 2026-11-21 the server
+                 also carries the operator's row switch and serves
+                 `POST /switch`
   store.py       the accessor store's READ half: every mutable cell is a
                  private dict behind a keyed accessor, plus the done
                  geometry derived from the certificate frontier
@@ -95,16 +109,31 @@ src/holo/receiver/
                  dispatch and the typed folds, the only writers, each
                  returning the FactKeys a fact really changed and the
                  accounting family it belongs to
+  store_folds_steps.py the fold of CaptureSteps (written once, an
+                 identical second fold accepted, a different one refused;
+                 it mints nothing), steps_regions_agree, the file's
+                 regions held to the survey's, and resume_agrees, a
+                 --sawtooth file held to the --resume snapshot's line
+                 list and placements of its capture; a base of `_Folds` split
+                 out at its 1000-line seam (2026-11-21)
+  store_folds_color.py the colour LANE's folds (ColorLaneFit: the
+                 assembled set, the re-fit ordinal, the standing head,
+                 the fit basis; ColorCtxPopulation), a base of
+                 `_Folds` split out at its 1000-line seam (2026-11-22)
   engine.py      orchestrator core: DESCRIPTORS tuple, generic births/wakes
-                 via the inverted FactKey subscription index, frontier heap,
-                 one-in-flight bookmarks, single-writer merge, accounting,
-                 close consult; owns no pricing at all
+                 via the inverted FactKey subscription index, frontier heap
+                 and, since 2026-11-21, the parked seats of rows the
+                 operator switched off, one-in-flight bookmarks,
+                 single-writer merge, accounting, close consult; owns no
+                 pricing at all
   operator.py    the operator's doors (the 1000-line split, 2026-09-17):
                  OPERATOR_SIGNALS and OperatorDoors (arm/disarm, the
                  handler, the loop-top service with the safety-snapshot
                  cadence), and the run's products — the atomic fact
                  snapshot, the diag run-dir dump, the live viewer and the
-                 status rows.  Takes part in no scheduling decision
+                 status rows.  Takes part in no scheduling decision; since
+                 2026-11-21 it also HOLDS one, the operator's row switch
+                 (`PluginSwitch`), which the engine reads at its loop top
   sched_trace.py the scheduler instrument, DEFAULT OFF (`HOLO3_SCHED_TRACE=1`
                  arms it at `_start`): the wake fan-out, the push and pop
                  funnels, engine-thread wall by category, per-fire input
@@ -116,6 +145,17 @@ src/holo/receiver/
                  records of the two loss-carrying evidence cells
                  (`ColorEvidenceRow`, `WindowEvidence`), adopted or
                  refused, armed with the trace
+  sched_trace_clock.py  its second sibling (2026-11-27): the engine
+                 thread's time -- the exclusive category clock with the
+                 tracer's own bucket, the inclusive tables (fold seconds
+                 by fact type, the store's named work: the done check's
+                 kept answers' holds, probes, judgings and next grids
+                 since 2026-11-27) read
+                 without the tracer's work, and the engine
+                 thread's CPU (`thread_time`, read on that thread)
+  sched_trace_census.py  its third sibling (2026-11-27): the bookmark
+                 census and the most-fired subjects of `summary.json`,
+                 pure reductions over the trace's ledger at each dump
   descriptor.py  the plugin/scheduler contract: the closed 13-family
                  FactKey vocabulary, PluginDescriptor, WorkerBookmark
                  (every price lives in the plugins; the engine only pops)
@@ -138,7 +178,7 @@ cell coordinates, `_yx` (row, col), `_in` inches, `ppc` pixels per cell,
 
 Capture side:
 
-- `Level` — one rung of a capture's decimation ladder: `index` (0 = coarsest,
+- `Level` — one resolution level of a capture's decimation ladder: `index` (0 = coarsest,
   2 ppc; last = native), `ppc: Fraction`, `scale: Fraction` (native px per
   level px, exact rational), `shape_px`, `label` (e.g. `l00-2ppc-600dpi`).
 - `Capture` — one ingested scan: `capture_id` (from the file sha256; duplicate
@@ -155,6 +195,7 @@ Capture side:
   and framed at the DECLARED pitch anyway, with a stderr warning and a
   `SurveyPitchFallback` event (D5, 2026-09-04).  A vote that CONTRADICTS
   the declared row still refuses the run.
+- `CaptureSteps` (`data_steps.py`; since 2026-11-21, its form since 2026-11-26, SAWTOOTH-SPLIT-2026-11-26 section 5) is one capture's `--sawtooth` file as the mapping reads it: `k`, the file's regions (survey index, native origin and extent), per region and analysis axis the cell size the window fit looks for (NaN where the file gives none), and per analysis axis a `StepAxis` of the print's dropped or repeated dot lines (float32 polylines in native px by centre, as the file gives them; region, dots, sign +1 dropped or -1 repeated) and the scanner's joints (position and signed size, native px). It is folded at the start of a run, written once (an identical second fold accepted, a different one an integrity error), and mints nothing: the survey's fold mints the windows with a fact or without one. Whichever of it and `CaptureSurvey` folds second checks that the file's regions are the survey's (`store_folds_steps.steps_regions_agree`). `Placement.print_steps` (per local axis the stepped cells, dots and signs, then k) and `scan_joints` (per scan axis the joints, native px by centre) carry the terms a pose was fitted with; both are empty by default and neither is in `affine_changed`.
 
 Placement side:
 
@@ -165,7 +206,11 @@ Placement side:
 - `LatticeSeed` — R5 best-supported lattice-seed reduction rows per region.
 - `Placement` — a committed pose: `page`, `rot_k` (quarter turns),
   `page_origin_yx` (cells), `native_affine` (6-tuple cell→native-px, cell-edge
-  convention), `pitch_px`, `route` (producing route tag), `local_cells_yx`
+  convention: page cells by edge to the native pixel, by centre, where the
+  cell is, at every aperture width since 2026-11-14), `pitch_px` (native
+  px per cell: `page_map.native_pitch_px` of `native_affine`, to the bit,
+  written at birth and at every revision by `refine.revised_placement`,
+  since 2026-11-14), `route` (producing route tag), `local_cells_yx`
   (N,2) i16 — window-LOCAL cells, non-negative and bounded by the window
   extent, minted only by `place.local_cells_of`, which refuses a
   coordinate int16 cannot hold. The width is storage, not format law:
@@ -258,7 +303,7 @@ about a tile's printed cells is `color_sites.certified_projection(row,
 geometry, page, ty, tx, certificates) -> (bits, known)`, (64, 64, 3)
 u8/bool in C, M, Y order, or None where no stream of the tile is
 certified. Word and dust sites are known on all three planes from the
-format. A payload cell's knowledge is ONE consistency rule for cmy8 and
+format. A data cell's knowledge is ONE consistency rule for cmy8 and
 cmy: its allowed states are the alphabet's (`row.state_ids`) whose bit
 on every certified stream (`tile_codec.stream_bits(row)`: a toner
 stream's plane bit, a label stream's label bit) is that stream's
@@ -297,7 +342,7 @@ Outcome side:
   `n_informative`, `n_iters`, `syndrome_ok`, `crc_ok`, `components`
   (the sorted (capture_id, level_index) signature the attempt ran over —
   the producer publishes what it knows, so the retry row births from the
-  fact alone) and `generation` (the tile-lane or footing counter the job
+  fact alone) and `generation` (the tile-lane or ppc counter the job
   READ, reported back by the plugin and stamped per attempt set; the
   STORE owns the counters). Not snapshotted, defaulted to 0.
   Two derived ledgers fold it: `attempt_verdict` — the newest
@@ -316,11 +361,15 @@ Outcome side:
   Neither ledger is snapshotted; both start empty on a resume, with the
   fact they fold. The two
   generation counters, `tile_lane_generation` and `union_generation`,
-  are both maintained cells bumped by `_advance_tile_lanes`; the footing
+  are both maintained cells bumped by `_advance_tile_lanes`; the ppc
   one is NOT a sum over the current cover, because a lane leaving one
   takes its term with it and an `==` test may never see an old value
   return.
-- `JobResult(facts, events, cpu_s)` — every plugin entry returns this.
+- `JobResult(facts, events, cpu_s, input_digests=None)` — every plugin
+  entry returns this. `input_digests` is the scheduler trace's alone
+  (2026-11-27): while the trace is armed, the jobs of tiles.scan,
+  tiles.union, tiles.retry and tiles.cond carry their cut's
+  `(kind, digest, bare digest)` to the merge; no fold reads it.
 - `PluginRow` — accounting row, frozen: jobs, cpu_seconds, certificates,
   poses, words. The engine tallies in plain dicts and mints frozen rows for
   RunResult/diag.
@@ -333,7 +382,7 @@ Outcome side:
 
 ## 3. Events and panes
 
-`Event` is a union of frozen types (19; the table abridges to the ones that
+`Event` is a union of frozen types (21; the table abridges to the ones that
 carry pane content — `test_h3_descriptor.py` holds the full golden);
 engine/merge appends them to an append-only list, diag folds
 `events[cursor:]` with no locks (C-11). Diag can never change payload,
@@ -345,6 +394,7 @@ status, or exit code.
 | `CaptureOpen` | capture, dpi, shape_yx, channels, duplicate, levels_ppc | pane A, row 2 |
 | `SurveyDone` | capture, regions (RegionMark…), pitch_class, preview underlay | pane A, row 2 |
 | `SurveyPitchFallback` | capture, declared_pitch_in, pitch_px, n_regions | report `capture_facts[].pitch_fallback` |
+| `StepsMeasured` | capture, measured, reason, k, rows / cols (`StepsAxisMark`: axis, measured, reason, regions as (index, measured, reason, verdict, device_px, cell_px), lines_yx as (y, x) native px by centre, line_sign, line_region, joints as (position px, signed size px)); appended by the engine as it folds a `--sawtooth` file, beside the file's `CaptureSteps` (2026-11-22; built from the file since 2026-11-26, DIAG-DESIGN §4) | pane A's step ticks and text line, report `capture_facts[].steps` (counts and per region the file's sizes, never an array) |
 | `PoseCommitted` | capture, level, region, extent_cells, page, route, mismatch, accepted | panes A+B (addressed reach) |
 | `WindowSettled` | capture, level, region, extent_cells, state | pane A window rectangles |
 | `CalibrateAdopted` | capture, pool_id, adopted, reason | status detail |
@@ -364,7 +414,7 @@ three planes, whatever the tile matrix). Every plane is published, including
 one no observation reached: that one reads zero everywhere with no support,
 which is the honest answer and the one the readers sample at (I6). There is no
 publish floor and no refusal (I8). `residual_by_capture_plane` is the
-`(capture_id, plane, energy, expected, count)` diagnostic that names a footing
+`(capture_id, plane, energy, expected, count)` diagnostic that names a capture
 disagreeing with the page rather than with itself, and names the PLANE it
 disagrees on: summed across planes first, two healthy word planes hid a Y
 plane out by a factor of 8 (W8 R-F). `revision` is the evidence revision the
@@ -378,6 +428,11 @@ UNKNOWN/ADDRESSED/ATTEMPTED/CERTIFIED, per-stream segments), C ENGINE
 K used/total, metadata rank m/24, per-block bars). The HTTP viewer (stdlib,
 loopback-only, no-store) binds only with `--diag PORT`; `report.json`, final
 frames, `events.jsonl`, and one argv line always land in the run dir.
+Since 2026-11-21 the viewer's scheduler pane carries one control: a
+checkbox per row that parks the row's seats (the operator's switch,
+`operator.PluginSwitch`; SCHEDULE.md). Every row flips on when nothing
+is in flight and only live parked seats are left, each change is a
+`PluginSwitched` event, and a run nobody clicks on is unchanged.
 
 ## 4. lib/ public surfaces
 
@@ -413,16 +468,26 @@ plugins/calibrate.apply_context_offsets), CAL/CTX support floors.
 `lib/geometry` — `TILE_CELLS=64, WINDOW_CELLS=200, WINDOW_STEP_CELLS=160`.
 Affine helpers on 6-tuples (cell-edge convention repo-wide): `affine_matrix/
 affine_terms/invert_affine/apply_affine/shift_affine`, `rescale_pixels`
-(Fraction-exact), `compose_to_native/compose_from_native`, `window_starts`
-(flush-shifted), `rotated_points`, `tile_of_cell`. The parity/hash family
-lives HERE and only here: `site_hash(y,x) = 131*y + 17*x`, `site_parity =
-&1` (`&2` head sub-split, `&4/&8` reveal codes) — never re-derive (C-4).
+(Fraction-exact), `compose_to_native/compose_from_native`, the level rule
+of `rescale_pixels` in whole numbers, exact at every rational scale
+(`level_pixel_containing` for the region frame's level origin,
+`native_pixel_at_level_centre` for `place_pass.support_pixels`), `window_starts`
+(flush-shifted), `tile_of_cell`. The quarter turn's two coded views sit
+side by side: `rotation_affine(rot_k, shape)` (R and t, rotated = R @ p +
+t) and `rotated_points` (the index where `np.rot90` sends a cell). The
+parity/hash family lives HERE and only here: `site_hash(y,x) = 131*y +
+17*x`, `site_parity = &1` (`&2` head sub-split, `&4/&8` reveal codes) —
+never re-derive (C-4).
 
 `lib/decimate` — intake is u8 + integer factors only (C-10).
-`AreaPixelTransform(source_per_output: Fraction)` with point/affine transforms
-both directions; `area_decimate{,_into,_rgb}` (integer box; non-integer factor
-raises); `auto_ppc_levels(dpi, pitch_in)` builds the 2-ppc-up ladder;
-`luma_f32`, `plane_mean_luma_f32`. K sub-native luma rungs go through the 3-D
+`AreaPixelTransform(source_per_output: Fraction)` gives a level's shape
+(`output_length`, `output_shape`) and its kind (`is_identity`,
+`is_integer_box`); it maps no points: the level rule for points and
+affines is `geometry.rescale_pixels` (exact, through `compose_to_native`
+and `compose_from_native`). `area_decimate{,_into,_rgb}` (integer box;
+non-integer factor raises); `auto_ppc_levels(dpi, pitch_in)` builds the
+2-ppc-up ladder;
+`luma_f32`, `plane_mean_luma_f32`. K sub-native luma levels go through the 3-D
 `area_decimate` path (f64 RGB mean, then f32 box — the frozen E018 order),
 never luma-then-decimate.
 
@@ -430,16 +495,143 @@ never luma-then-decimate.
 one owner window per page cell, first writer wins after sorting by the TOTAL
 key `(heldout_logloss, window-extent-tuple, plane)` (C-12).
 
-`lib/page_map` — THE mapping between page space and the raster (I7).
-`plane_delta_dots(field, page_cells_yx)` evaluates one standing
-`PlaneField` per cell, bilinear on the tile grid, in PAGE-axis dots;
+`lib/page_map` — THE mapping between page space and the raster (I7),
+in one module: the pose (`Pose` with `points` and `moved`, `rotation`,
+`cell_points`), how a pose's cells sit on the page (`CellFrame`), the
+conversions with the native affine (`level_affine`, `from_native` and
+`to_native` take the level's `scale`; `from_level` takes the terms
+already composed to the level), cell to pixel (`to_pixels`,
+`cell_shift`), pixel to page cell with no field (`to_page_cells`) and the
+page field's functions below.
+`pitch_of(jacobian)` is the one pitch of a fitted geometry: the mean of
+the lengths of a 2 x 2's two columns.  A pose's pitch (`Pose.pitch_px`,
+level px per cell) is a property that reads it off the pose's 2 x 2 and
+is not stored; a placement's (`Placement.pitch_px`, native px per cell)
+is `native_pitch_px(native_affine)`, `pitch_of` the native 2 x 2, the
+only number placement (`place_pass.run_window_pass`, also into
+`PoseCommitted.pitch_px`) and `refine.revised_placement` write there.
+`to_native` is the one way from a pose to the native affine: placement
+writes every native affine a window is born with through it, at the
+level's exact scale (`place_pass.run_window_pass`), and K's refinement
+(`refine.native_terms`) and the colour refinement
+(`color_refine.revised_native_affine`) write theirs.
+`to_pixels(pose, cells_yx, shift_cells=None, shift_px=None)` is cell to
+pixel in the model's form (MAPPING-PLAN section 0, step 3):
+`pose.points(cells_yx + shift_cells) + shift_px`, each shift optional;
+placement's readers (`pose.sample_segment`, the baseline of
+`pose.refine_patch_pose`), K's refinement (`refine.sample_at`), K's
+sample points (`calibrate.scan_points_yx`, on the pose `from_native`
+gives for page cells, since MAPPING-PLAN step 6) and the colour
+refinement read their points through it, as does the colour
+window (`RegionWindow.pose`, the Pose `color_region.map_window` gets from
+`page_map.pose_for`: its scan points in `map_window`, the
+corners of its crop in `color_region_anchor.window_points(shape_yx_cells,
+pose)`), and no
+other module names the pose's point function (pinned in
+`test_h3_page_map`, no module excused). Placement's
+batched candidate scan still applies its pose with arithmetic of its
+own, which that pin does not see. The `offsets_px` of `sample_segment`,
+`scan_points_yx` and `sample_at` is its `shift_px`, in the pixels of the
+raster the pose reads.
+`lib/aperture`: the aperture every reader of a level raster reads a
+cell through: a box of `width_px(pitch)` = `max(1, round(0.7 * pitch))`
+level px (`APERTURE_CELLS`, the only declaration; `pose`, `calibrate` and
+`color_region_anchor` import the name), made with
+`scipy.ndimage.uniform_filter(size=width, mode="nearest")`. At an odd width
+filtered sample `i` lies on pixel `i`; at an even width it lies at
+`i - 1/2`. `lookup_yx(points, width)` turns sample points into the
+coordinates the filtered raster is read at: the points at an odd width,
+the points plus 1/2 at an even one. A pose is the mapping and the half
+pixel is the read's: every read makes its lookup coordinates once from
+its final sample points (after any field or offset), before its crop
+bounds, crop tests, lattice and `map_coordinates`, and no reader spells
+the half pixel. K's primitives (`calibrate.window_crop`,
+`sampled_window_means`, `sample_points`, whose `WindowCrop` carries its
+`aperture_px`) take sample points and look up themselves; the colour
+primitives (`color_region_anchor.native_crop`, `crop_maximum`,
+`sample_rgb`, `sample_plane`, `crop_features`) take lookup coordinates
+from their callers; `features_at`, `refine.sample_at`,
+`color_refine.sample_planes`, the swim's and the collector's samplers
+(their crop carries its width, `fields_collect.FilteredCrop`) and the
+analyzer (`analyzer/sample.lookup_yx`; its gaussian kind is centred) make
+their own. A test against the raster
+(`calibrate.points_inside_raster`, which takes sample points and the
+pitch, `features_at`'s refusal, plane-as-K's admission and its margin
+`plane_k.raster_margin_px`) is made on the lookup coordinates, against
+`[0, n - 1]`: a lookup coordinate past that lies beyond the filtered
+raster's last sample, so at an even width the sample points' domain is
+`[-1/2, n - 3/2]`. Placement fits, addresses, audits and
+refines in the filtered crop's own index space, and
+`place_pass._level_origin_yx` takes the fitted origin to the level pose
+once, less the lookup's translation `lookup_yx(0, width)` at the pose
+aperture's width (2026-11-14, MAPPING-PLAN section 4).
+`cell_shift(delta_dots_xy, turn, cell_dots)` turns an `(N, 2)` PAGE-axis
+delta in printed dots, x then y, into the pose's own cells, y then x:
+`local_axes(delta, turn)[:, ::-1] / cell_dots`, with `turn` the quarter
+turn's R (`CellFrame.turn_matrix()`, `RegionWindow.rotation`) and None
+for page cells. `plane_delta_dots(field, page_cells_yx)` evaluates one standing
+`PlaneField` per cell, bilinear on the tile grid, in PAGE-axis dots; it
+takes cell indices and reads each cell at its centre, grid coordinate
+`(n + 1/2)/64 - 1/2` per axis (`plane_field.evaluate`, 2026-11-14);
 `raster_points(points, page_linear, delta_dots_xy, cell_dots)` and
 `raster_point_grid(points, page_linear, offsets_dots_xy, cell_dots)`
-displace sample points by a per-cell delta and by S uniform offsets;
+displace finished sample points by a per-cell delta and by S uniform
+offsets through `page_linear`, the field's second form, equal to
+`to_pixels` with a `shift_cells` to about 1e-13 px but not to the bit;
 `page_axes(delta, rotation)` / `local_axes(delta, rotation)` convert
 between the page axes and one window's own. `RegionWindow` carries the
-two matrices (`page_linear`, `rotation`). Time-free, numpy only; the
-inverse is one Newton step and has no caller yet.
+two matrices (`page_linear`, `rotation`) beside its `pose`. Time-free,
+numpy only. Pixel to page cell (the mapping's forward direction) with no
+page field and no scanner term is `to_page_cells(native_affine, native_y,
+native_x)`: the native affine inverted and applied to native pixels
+(`geometry.invert_affine`, `geometry.apply_affine`), giving page cells by
+edge as floats, a cell's centre at its index plus 0.5; scalars give
+floats and arrays arrays of their shape (MAPPING-PLAN step 4). The
+regional seed (`place.regional_seed`), the done gate
+(`tiles.probe_done_tiles`, since 2026-11-27; `tiles.project_done` before)
+and the contradiction alarm (`contradiction.find`)
+read through it, on the plain affine, and no other module calls
+`invert_affine` (pinned in `test_h3_page_map`). (From 2026-11-21 to
+2026-11-26 they read through a `page_cells_at` that carried a window's
+terms; it left with SAWTOOTH-SPLIT-2026-11-26 section 3.) Their points are a
+region frame's, which counts
+native pixels by edge (region cell c from `origin + pitch * c` up to
+`origin + pitch * (c + 1)`, as the survey, the support sample and the
+window crop count it); `region_to_native(origin_native_yx,
+pitch_native_px, region_y, region_x)` gives the same point in native
+pixels by centre, `origin + pitch * region - 1/2`, and each of the three
+passes its region-frame points through it before `to_page_cells` (a
+region cell's centre at its index plus 0.5; for the alarm, the overlap's
+centre). Until 2026-11-14 they passed the point counted by edge, half
+a native pixel late on both native axes. The full direction,
+one Newton step with the page field subtracted at the estimate, is not
+built.
+THE READERS' ONE CONSTRUCTOR is `pose_for(placement, frame, scale)`
+(since 2026-11-21, STEP-TERMS-PLAN F0b; its form since 2026-11-26,
+SAWTOOTH-SPLIT-2026-11-26 section 4): the pose of `frame`'s cells at the
+level of scale `scale` from the placement's native affine and its two
+slices, `Placement.print_steps` (per local axis of the window the stepped
+cells, dots and signs, then k) and `Placement.scan_joints` (per scan axis
+the joints' position and signed size in native px by centre, the file's
+own numbers). It re-expresses the stepped cells in `frame`'s cells,
+brings the joints into the reader's raster by the level rule
+`native_to_level` (`y = (x + 1/2)/s - 1/2`, its one spelling, which
+`crop_frame` reads too), and gauges both over the window's planned
+cells, so a reader at any level reads the window's terms and no level
+scale is handed around; with both slices empty it is `from_level` on
+`level_affine`, each reader's pose before it to the bit (pinned,
+`test_h3_page_map_doors`). The colour window
+(`color_region.map_window`, which `region_window` calls), K's sample points
+(`calibrate.placement_points_yx`, which the analyzer's override arm
+calls too) and K's refinement (`refine.placement_segment`) build their
+pose there. `to_pixels` applies a pose's terms (`Pose.terms`,
+`lib/page_terms`); `to_cells` is its inverse for a pose that carries
+joints and no print line; its one reader is
+`lib/page_steps.steps_in_window`, which reads a file's lines into a
+window's stepped cells for placement's fit.
+A window whose lines or joints cannot be applied there
+(`page_terms.TermsRefused`) settles `terms_refused`, which the ladder
+treats as `pose_refused`.
 
 `lib/local_affine` — the bounded per-plane local-affine search
 (`plugins/swim.py` is its only caller). `Affine(translation, linear)` in
@@ -497,7 +689,10 @@ cycle for cmy7/cmy8, the per-tile balance law for cmy; A1, 2026-10-12);
   (string door) and `mint_format(*, pitch, family, rungs, sites, gen,
   tiles_yx) -> FormatRow` (parameter door). v2 resolve parses, then calls
   mint. Fossils are byte-matched and never minted. The seed is
-  `FormatRow.seed`; there is no `str -> bytes` seeder.
+  `FormatRow.seed`; there is no `str -> bytes` seeder. The string door
+  lower-cases a non-fossil reference before parsing (2026-11-02: a printed
+  margin may spell the id in capitals, `C3-K-R0547@35x24`); a fossil
+  reference stays byte-exact.
 - Two id spaces on the string door: the v2 grammar
   `pitch-family[-rungs][-pN][-vN]@TYxTX` and the `L:` fossil catalogue —
   fourteen seed-byte-frozen v1 identities plus the one v2-namespace row
@@ -660,20 +855,28 @@ ratified by contract amendment (driver ruling 13):
 - `place` — window plan/subdivision/ring neighbours, seed algebra
   (`consult_seeds`, `seed_supersedes`), the unified per-window job ladder
   (`run_window_pass`), gate constants (`min_support_for`, tier pricing),
-  `done_covers` (the in-job done-gate consult over the projection the engine
-  hands in via `WindowPass.done_cells` — the ONE projection lives in tiles).
+  `done_covers` (the done gate's cover law over one window's extent: no
+  supported cell is dead, not done; `store.window_extent_done` applies it,
+  amended 2026-11-27 — the pass carries no done input).
 - `cold` — `correlate_patch(...)`: the bit-exact FFT correlation sweep.
 - `pose` — `fit_window_pose` (spectral lattice + phase, per-window crop),
   `sample_segment`, `refine_patch_pose` (E022 batched refine, always on),
-  `audit_segment`, `ScoreMemo`.
-- `calibrate` — K sampling in the v1 scores convention, per-window PAVA
+  `audit_segment`, `ScoreMemo`. On a scan axis where the capture's
+  `--sawtooth` file gives the window's region a cell size, the fit looks
+  for that size over the level's scale and accepts within 3 %
+  (`place_pass.lattice_prior`, `pose.PROFILE_PITCH_TOLERANCE`); on an
+  axis without one it looks for the declared size within 6 %
+  (`pose.PITCH_TOLERANCE`), and with no file the fit's arithmetic is the
+  one before phase 1 (since 2026-11-26).
+- `calibrate` — K sampling in the v1 scores convention at sample points
+  read through `page_map.to_pixels` (`scan_points_yx`), per-window PAVA
   (`calibrate_window`/`resample_window` -> `WindowEvidence`), region ctx
   detector (`apply_region_context`, 9 bins, ±12 clamp). `freeze_owners` is
   kept as the oracle-parity spelling only — production cell ownership is
   decided at tile-attempt fire time, in tiles (driver ruling 8; ownership
   revisable until certification, D6 Wave 2).
 - `color_sites` — format-truth site geometry, no store and no state:
-  cargo site/cell masks, `suppressed_tile_codes` (a tile is suppressed
+  data-cell site/cell masks, `suppressed_tile_codes` (a tile is suppressed
   only when EVERY stream is certified), `emission_mask`, and the
   knowledge pair `certified_stream_bits(row, fact, counter, certificate)`
   / `certified_projection` (§2, Knowledge).
@@ -711,35 +914,53 @@ ratified by contract amendment (driver ruling 13):
   `detector` stays None.  `StackResult.chain` carries the fit record.
 - `color_region` — `region_job(row, geometry, windows: RegionWindow…,
   label_windows, planes (r,g,b PlaneRaster), certificates, StackConfig,
-  capture_id, level_index)` per (capture, level, page): anchoring/NCC/
+  capture_id, level_index)` per (capture, level, page; a window may be
+  the `PlacedWindow` a prepare captured, which the job maps first,
+  2026-11-27): anchoring/NCC/
   Theil–Sen registration, ownership + split, the calibrated-head arm ladder
-  (A0/A1 -> head+satfloor30, cmy's chain in that slot -> ctx matrix),
+  (A0/A1 -> head+satfloor30, cmy's chain in that slot -> ctx matrix
+  (the context curves fitted on provisional bins for every label cell and
+  the rows read with exact bits where known, 2026-11-22;
+  `color_region_ctx.region_context_bins_pair`)),
   emission (L-inf 20 /
   marginal+clip+PAVA), pool-law masks; facts = `ColorEvidenceRow` per open
   window (the fit verdict rides the `CalibrateAdopted` event; the
   RegionColorModel fact is deleted).
-- `tiles` (P7) — fire-time tile assembly (D6 Wave 2, no stored freeze):
-  `assemble_tile` reach-consults the covering windows/colour rows via the
-  store's cover maps and cuts this tile's cells from their immutable
-  evidence arrays, per-cell owner by held-out loss via `lib/owners` at
-  tile scope (order key total: heldout_logloss, extent_cells,
-  region_index, plane); `assemble_union` = the same cut for every capture
+- `tiles` (P7) — fire-time tile assembly (D6 Wave 2, no stored freeze),
+  the cut built in the job (2026-11-27, MAIN-THREAD 4.4): at prepare, on
+  the engine thread, `lane_cover` takes references to the covering
+  windows' evidence and colour rows the store's cover maps name, and
+  nothing else; the job (`attempt_many` over a `CutPlan`) cuts this
+  tile's cells from those immutable evidence arrays, per-cell owner by
+  held-out loss via `lib/owners` at tile scope (order key total:
+  heldout_logloss, extent_cells, region_index, plane). A lane yields a
+  cut exactly when its cover holds a record, so prepare refuses an
+  uncovered lane from the cover alone, and a covered lane whose cut comes
+  out empty is an `IntegrityError` naming the tile. `assemble_tile` is
+  the same build read straight off the store, for the receiver's tests
+  (it raises that error too, where it returned None before).
+  `union_covers` / `assemble_union` = the same for every capture
   whose ladder holds one exact-rational ppc — union subjects are
   `(page, ty, tx, ppc)`, minted only where >=2 distinct captures hold
-  evidence at that ppc (a capture's own rungs never pair; the ladder is
+  evidence at that ppc (a capture's own levels never pair; the ladder is
   strictly ascending, so one lane per ppc per capture).
   `attempt_key(page, ty, tx, stream, stage, components)`
   keys the retry idempotence floor on the (capture_id, level_index)
   component signature; `attempt_tile` (K + colour chains;
   scan/union/retry150/cond150 stages; `sibling=` a certified label
   stream's sequential bits, which `stream_llrs` hands to cmy's
-  conditioned demap and refuses on a toner stream; `attempt_many` passes
-  it to every listed stream, and only `tiles.cond` lists one),
+  conditioned demap and refuses on a toner stream; `attempt_many`, the
+  job body of the four rows, builds the cut, computes the sibling's bits
+  and passes them to every listed stream, and only `tiles.cond` lists
+  one; its `cpu_s` covers the build and the bits, 2026-11-27),
   certificate mint with GT re-encode + the C-7 known-site
   `np.array_equal` check, `printed_cells_for(row, geometry, page, ty,
   tx, user_bits) -> (64,64)u8` (the P8 surface),
-  `merge_certificate` (conflict -> IntegrityError), `done_tile_grid` +
-  `project_done` (the ONE done projection) + done-grid helpers.
+  `merge_certificate` (conflict -> IntegrityError), `done_tile_grid` and
+  the grid's one-tile step (`completes_tile`, `with_done_tile`), the ONE
+  done probe (`probe_done_tiles`, `done_tile_hits`: what a pose's extent
+  lands on, per cell) and `project_done`, the region map on that probe,
+  which since 2026-11-27 only the tests build.
 - `refine` (P8) — RF1, core and always on: certified labels + floors +
   coarse/fine pose grids + adoption gate (`MIN_HELDOUT_GAIN`) + re-read via
   `revised_placement`; eligibility-gated (`refine_eligible`: certified +
@@ -754,14 +975,14 @@ ratified by contract amendment (driver ruling 13):
   `store.region_ctx`; no declared read of its own (a decision that changes what
   a window is read with rewrites that window's evidence row, which the row
   already subscribes to).
-- `color_refine` (`refine.color`) — the colour refinement lane (v1
+- `color_refine` (`refine.color`) — the colour refinement row (v1
   color_refine numerics verbatim): flattened (cell, plane) presence-bit
-  labels (furniture all three planes via reference states, certified cargo
+  labels (pilots all three planes via reference states, certified data cells
   via `color_region.certified_projection` through `build_window_rows`), K's
   two-stage grid on a frozen per-plane affine calibration from the baseline
-  pose, adoption gate = held-out gain + furniture non-regression
+  pose, adoption gate = held-out gain + pilot non-regression
   (`FURNITURE_LOSS_SLACK` 1e-9); v1's two crop-free pre-gates (no certified
-  cargo / certified-complete) refuse in prepare; adopted revisions fold as
+  data cells / certified-complete) refuse in prepare; adopted revisions fold as
   Placements with route `refine` and re-fire the colour lane through the
   ordinary declared reads. Emits `refine.RefineOutcome` (shared writer
   domain `refine`), priced 200, never fires on a revision.
@@ -791,7 +1012,7 @@ ratified by contract amendment (driver ruling 13):
 
 The store (store.py) holds ALL domain state behind keyed accessors —
 private dicts, accessors the only door (grep-provable: no `store._X`
-outside store.py and store_folds.py) — and the engine holds ALL
+outside store.py, store_folds.py and, since 2026-11-21, store_folds_steps.py, the step terms' folds) — and the engine holds ALL
 scheduling state; plugins
 stay pure. Each plugin row is a frozen `PluginDescriptor` declared at the
 bottom of its module (`name, subject_kind, born_by, subjects_of, reads,
@@ -880,10 +1101,10 @@ is the engine's ENTIRE staleness story: there are no content digests and
 no tried-input sets anywhere (D6 addendum 6); a re-fire on genuinely new
 data is ordinary work at its declared price. There IS one stamp, outside
 the version floor and owned by the payload rows, not the engine:
-`AttemptFact.generation`, the tile-lane or footing counter a verdict was
+`AttemptFact.generation`, the tile-lane or ppc counter a verdict was
 decoded at (§2). `tiles.retry` fires while its baseline is failed AT the
-current generation, `tiles.cond` once per generation, and the chain head
-skips a cut it already read at the current generation —
+current generation, `tiles.cond` once per generation, and the scan and union rows
+skip a cut they already read at the current generation —
 `tiles_sched._scanned_at` (scan, since `162f1227`) and `_unioned_at`
 (union, since 2026-10-18, SCHED-LIFECYCLE-REVIEW D2). A wake on such a
 row is still a wake; the stamp decides only whether `prepare` has
@@ -927,8 +1148,18 @@ THE DONE GATE (2026-08-30, docs/DONE-GEOMETRY.md in this
 architecture): `store.window_fully_done(wid)` is true when every tile
 the window could still contribute evidence to is certified in EVERY
 stream — placed windows on their derived reach against `done_grid`,
-unplaced ones on `window_extent_done` (the region's projected
-`done_cells` covering the supported extent; off-page tiles ignored).
+unplaced ones on `window_extent_done` (every supported cell of the extent
+on a done tile through the latest pose of a placed window of the region,
+any level, whose extent holds it; off-page tiles ignored). Since
+2026-11-27 (MAIN-THREAD-2026-11-27 section 4.3) that is asked per window:
+the done grid is kept by the certificate fold (the certificate that
+completes a tile makes the page's next, read-only grid), a placed
+window's probe is kept until its pose changes, and an asking window
+consults only the placed windows overlapping it and keeps its answer
+until one of their poses changes, or, for a false answer, until a new
+placement overlaps it or a tile it waits for is done; no region map is
+built in a decode (`store.window_done_cells` gives the instruments one
+window's marks).
 Certification is terminal, so the verdict is monotone in the
 certificates and the suppression cannot cost a certificate. `place`
 consults it in its stage (since 2026-10-03; in retire before, cause
@@ -1002,7 +1233,10 @@ MEASURED, on two paper sheets and the sims
 (measure/sched_trace/LOGLOSS-2026-09-20.md, the fold trace
 `sched_trace_folds` and the measurement hatch `HOLO3_COLOR_ROW_ADOPT`):
 the colour row is written exactly TWICE per window in a whole run (one
-assembly, one lane head fit), so it does not oscillate — 0 sign changes
+assembly, one colour head fit; the cadence before the growth rule of
+2026-11-22, which rewrites a lane's rows once per growth fit as well,
+four to six a lane; measure/e049_colour_head_qual/), so it does not
+oscillate — 0 sign changes
 on both sheets, 96.6% / 87.7% of second writes improve the loss. The
 `WindowEvidence` cell DOES oscillate on a K page (sim: 38 sign changes
 in 48 re-emissions, an uncorrected value alternating with a corrected
@@ -1026,8 +1260,9 @@ over the region's placements, recomputed at placement folds — the key
 (fixed-point deterministic); the RF1 crop reuses calibrate's
 `window_crop` median-fill
 convention (ruling 11); the colour `RegionWindow` is built from
-`Placement` in color_region (rotation-composed level-frame affine, +0.5
-cell-centre shift, `pose_points` matmul spelling — ruling 14); the
+`Placement` in color_region (rotation-composed level-frame pose, +0.5
+cell-centre shift, its points through `page_map.to_pixels`, the matmul
+spelling — ruling 14); the
 certificate fold is the first line of the opposite-metadata-bit defense
 (close's raise stays as the belt, ruling 5). Certificate-growing merges
 trigger the close consult (count gate, then `progress.close()`;
@@ -1054,6 +1289,7 @@ derives from the row's own `reads` function — SCHEDULE.md's generated
 block is the authority and this table is its lifecycle reading. `retire` is the
 row's own cause vocabulary; the engine tallies
 the strings and never branches on them.
+Amended 2026-11-26 (SAWTOOTH-SPLIT-2026-11-26 sections 4 and 6): the nineteenth row, `steps`, added 2026-11-21 with its schedule gate of 2026-11-23, left the receiver with the detector it ran; the detector is `./confetti.py sawtooth` (§9b), a capture's lines and joints reach a run as a `--sawtooth` file folded at its start (§9), and no window waits for them: the rows are eighteen again.
 
 | row | subject | born by | reads (kinds) | stage(s) | retire cause(s) | produces |
 |---|---|---|---|---|---|---|
@@ -1064,17 +1300,17 @@ the strings and never branches on them.
 | `color` | lane | Placement | lane_poses, page_certs, plane_field, pooled_ctx | calibrate, color_refit | — | ColorEvidenceRow \| ColorCtxPopulation \| ColorLaneFit |
 | `color.pooled_ctx` | page_rung | ColorCtxPopulation | color_pop | pooled_ctx | — | PooledColorCtx |
 | `tiles.scan` | tile (per lane) | WindowEvidence \| ColorEvidenceRow | color_row, evidence_fit, evidence_read | payload | `certified` | AttemptFact \| Certificate |
-| `tiles.union` | tile (per footing) | WindowEvidence \| ColorEvidenceRow | color_row, evidence_fit, evidence_read | payload | `certified` | AttemptFact \| Certificate |
+| `tiles.union` | tile (per ppc) | WindowEvidence \| ColorEvidenceRow | color_row, evidence_fit, evidence_read | payload | `certified` | AttemptFact \| Certificate |
 | `tiles.retry` | tile-stream + origin | AttemptFact | **attempt** | payload; retry_cmy (cmy) | `certified` | AttemptFact \| Certificate |
 | `tiles.cond` | tile-stream + origin (retry's) | AttemptFact \| Certificate | attempt, tile | payload | `certified` | AttemptFact \| Certificate |
-| `tiles.local` | **tile-lane** | AttemptFact \| WindowEvidence \| ColorEvidenceRow | **attempt** (scan, union), tile; on colour plane_field, **pose_affine** | local | `certified` | AttemptFact \| Certificate |
+| `tiles.local` | **tile at one ppc** | AttemptFact \| WindowEvidence \| ColorEvidenceRow | **attempt** (scan, union), tile; on colour plane_field, **pose_affine** | local | `certified` | AttemptFact \| Certificate |
 | `fields.collect` | capture_page | Placement \| Certificate | lane_poses, page_certs | collect | `page_done` | FieldObservations |
 | `fields` | page | FieldObservations | field_obs | solve | — | PlaneField |
 | `refine` | window | Placement | evidence_fit, evidence_read, pose_affine, pose_route, tile | refine | `reach_exhausted` | RefineOutcome |
 | `refine.color` | window | Placement | plane_field, pose_affine, pose_route, tile | refine | `reach_exhausted` | RefineOutcome |
 | `tiles.uplift` | lane-page + arm | AttemptFact | lane_poses, page_certs, plane_field | uplift_a3, uplift_a4b | `page_done` | AttemptFact \| Certificate |
 | `tiles.planek` | tile-stream | AttemptFact \| WindowEvidence \| ColorEvidenceRow | **attempt** (scan, union), plane_field, **pose_affine**, tile | planek | `certified` | AttemptFact \| Certificate |
-| `tiles.swim` | **tile-lane** | AttemptFact \| WindowEvidence \| ColorEvidenceRow | **attempt** (scan, union), plane_field, **pose_affine**, tile | swim | `certified` | AttemptFact \| Certificate |
+| `tiles.swim` | **tile at one ppc** | AttemptFact \| WindowEvidence \| ColorEvidenceRow | **attempt** (scan, union), plane_field, **pose_affine**, tile | swim | `certified` | AttemptFact \| Certificate |
 
 `produces` is the descriptor's declaration, which the single-writer
 check reads. `place`'s four CHILDREN come out of the subdivide RUNG's own
@@ -1086,13 +1322,13 @@ amendment (LIFECYCLE §1a) and stood stale until 2026-10-03.
 Bold entries are what 2026-09-21 and the 2026-10-03 repair wave
 changed. The shape of the change is one thing throughout: every residue
 row used to subscribe to the RAW EVIDENCE its predecessor reads —
-`tiles.retry`'s read set was literally `tiles.scan`'s — so the ladder
+`tiles.retry`'s read set was literally `tiles.scan`'s — so the residue ladder
 existed only at birth and the rungs ran each other's work concurrently.
 Now `tiles.retry` reads its own baseline verdict, and the three residue
-rows (`tiles.local`, `tiles.planek`, `tiles.swim`) read the CHAIN
-HEAD's verdicts only — scan and union, `local_ctx.READ_STAGES` (since
+rows (`tiles.local`, `tiles.planek`, `tiles.swim`) read the SCAN AND
+UNION ROWS' verdicts only — `local_ctx.READ_STAGES` (since
 `162f1227`; a retry150 failure ARMS all three and a local150 failure
-ARMS `tiles.swim` only, through the footing ledger, waking nothing, its
+ARMS `tiles.swim` only, through the per-ppc failure ledger, waking nothing, its
 cut not being the one they build) — plus
 the inputs each alone has (the page field, the neighbourhood's
 certificates, and for the sampling rows the poses they sample through:
@@ -1100,11 +1336,11 @@ certificates, and for the sampling rows the poses they sample through:
 The same three are re-born by `WindowEvidence` / `ColorEvidenceRow`
 (`local_ctx.COVER_BIRTH_FACTS`, `c078d307`), which only EXTENDS a
 bookmark their stages already armed with the new cover's reads, never
-creates one; `tiles.swim` is one subject per tile-lane since `50a7395e`
+creates one; `tiles.swim` is one subject per tile at one ppc since `50a7395e`
 (one fit reads every armed stream), `tiles.planek` stays per
 tile-stream. INV-G1 is what makes dropping the evidence keys safe: every
-generation bump happens inside a fold that also emits a key the chain
-head holds, so the head re-decodes and its new verdict re-arms the
+generation bump happens inside a fold that also emits a key the scan
+and union rows hold, so they re-decode and their new verdicts re-arm the
 rungs.
 
 FIVE rows have no retire cause at all and that is correct: `calibrate`,
@@ -1131,8 +1367,8 @@ bounded two-capture sim record on the slow lane (the receiver plan §5).
 `tiles.cond` (CMY-DESIGN R5) is the conditioned label stream: a label
 family only (`tiles_sched._label_sibling` is None for every toner
 stream, so K, cmy7 and cmy8 never birth it), the retry's subject but
-the SCAN's price -- 20 + 2 x rung on every family (`tiles_sched._cond_cost`),
-while the cmy retry sits at 241 + 2 x rung (`retry_cmy`, the owner's price
+the SCAN's price -- 20 + 2 x level on every family (`tiles_sched._cond_cost`),
+while the cmy retry sits at 241 + 2 x level (`retry_cmy`, the owner's price
 balance, 2026-10-18: above the residue rows' first fires, below cold
 placement; `tiles_sched.RETRY_CMY_COST`) -- its baseline the stream's current ordinary verdict `failed` OR
 `below_attempt_floor` (`tiles_sched.COND_BASELINES`, `_baseline_cut`;
@@ -1154,12 +1390,27 @@ debt at `COLOR_COST` and the whole-head refit at `COLOR_REFIT_COST ×
 fits`, selected in `_color_stage`. Its `cost` therefore has to read a
 store cell to avoid pricing the refit off assembly fires. Two kinds of
 work under one bookmark is what forces that, and splitting them is a
-separate piece of work with its own measurement.
+separate piece of work with its own measurement. Since 2026-11-22 the
+assembly stage also carries the GROWTH fit (`color_region.growth_owed`):
+a whole-head refit at the assembly price once the lane's placed windows
+have doubled since the standing fit, kept out of the re-fit ordinal by
+`ColorLaneFit.growth`, the basis a store cell (`color_lane_fit_windows`)
+every fit sets (SCHEDULE.md's `color` entry; the study
+`COLOUR-HEAD-2026-11-21.md`).
 
 ## 7. Threading model
 
 - Jobs are pure functions over frozen snapshots (window id, capture ref,
-  pose/calibration snapshots, params). No locks anywhere.
+  pose/calibration snapshots, params). No locks anywhere. Since
+  2026-11-27 the colour side's prepares (the colour row, refine.color,
+  tiles.local's colour arm, tiles.planek, tiles.swim, the field
+  collection, tiles.uplift) capture of a window only its placement at the
+  pop, its level's scale and the page's shape in cells
+  (`color_region.placed_window`), and the job maps it onto the page and
+  into scan pixels (`map_window`) inside its cpu clock;
+  `store.certificates()` hands out one read-only table until the next
+  certificate lands, so a job that tried to write it fails
+  (MAIN-THREAD-2026-11-27 section 4.5).
 - Results split into FACTS (certificates, poses, words, equations, counters,
   events — merged serially by the single writer; commutative, so the payload
   is independent of worker count) and REDUCTIONS (calibration evidence
@@ -1186,11 +1437,11 @@ separate piece of work with its own measurement.
   word_rest 80, wide 120, refine/refine.color 200, retry_cmy 241
   (tiles.retry on the cmy family only, 2026-10-18), cold_live 250,
   cold_rest 260 (PAGE-DOMAIN 2026-09-01: cold last by price, above
-  swim; no dryness gate); +2 per rung (+20 per rung cold), +5 child.
+  swim; no dryness gate); +2 per level (+20 per level cold), +5 child.
   The engine owns no numbers: cost is a scheduling function of
   the plugins alone (ruling 2026-08-29; the rework-aging formula was a
   holo2 artifact, deleted). `python -m holo.receiver schedule` prints the
-  resolved ladder with the same-price peers marked.
+  resolved price ladder with the same-price peers marked.
 - Memory: per-window crop+filter (C-2), sparse tile evidence (C-5), one
   read-only mmap view per worker per plane.
 
@@ -1208,20 +1459,29 @@ in §3 and the two `fields` bullets in SCHEDULE.md). The rest stand open:
   `None` is bit-identical to no arm. This is the COLD-SEARCH door: what
   fills it is `page_map.raster_points` from a page hypothesis, and until
   a hypothesis holder wants per-channel templates nothing passes it
-  (PAGE-FIELD-DESIGN §2.8, PAGE-FIELD-PLAN §3).
+  (PAGE-FIELD-DESIGN §2.8, PAGE-FIELD-PLAN §3). On `sample_segment`,
+  `scan_points_yx` and `sample_at` the door is `page_map.to_pixels`'
+  `shift_px`; in the model's own form a page hypothesis displaces the
+  cells instead (`shift_cells`).
 - `offsets_override` in colour registration (color_region; ruling 11-6).
   Arms attach at sampling, never at placement.
   A SECOND door now stands beside the mapping: `offsets_of`, a callable
-  handed the head's own `WindowRows`. Same tier, one rung more specific
+  handed the colour head's own `WindowRows`. Same tier, one rung more specific
   than the standing plane fields and one less than the mapping, and it
   exists because an arm that derives its offsets from cell POSITION
-  should not have to reproduce the row order the head will build —
+  should not have to reproduce the row order the colour head will build —
   `plugins/swim.py` walks through it. Not passing one is bit-identical to
   no arm. The callable answers PER PLANE and may not answer `None`: that
   spelling belongs to `field_offsets` and means the whole PAGE has no
   solved plane, which drops the region's corrected arm; a window with
   nothing of its own to contribute answers `(None, None, None)` and is
   read at its own pose while the region keeps its arm (2026-09-08).
+  On the uint8 planes intake writes, a plane read at its own pose equals
+  the base arm's read at the same points bit for bit, since both arms
+  read through `sample_plane` into float64 (2026-11-14); a corrected arm
+  equal to the base arm cannot pass the gate's strict comparison
+  (`color_region_head.improves`), so a region whose every window reads
+  at its pose keeps the base arm.
 - The evidence-lane tag (`TileEvidence.arm`) died with the stored freeze
   (D6 Wave 2, fire-time assembly); when an arm lands it re-cuts that door
   as an evidence-side lane on the facts it emits. Arms re-attempt with
@@ -1241,7 +1501,8 @@ there is no `--refine` flag because RF1 and E022 refinement are core.
 holo3 decode SCAN... --dpi F [--dpi F ...] (--format REF | --coding ID --printer ID)
              [--max-pages N] [--workers N] [--complete] [--no-close]
              [--refine-gate context|marginal]
-             [--diag PORT] [--run-dir DIR] [--resume STATE_FILE] --out FILE
+             [--diag PORT] [--run-dir DIR] [--resume STATE_FILE]
+             [--sawtooth FILE [--sawtooth FILE ...]] --out FILE
 ```
 
 Exactly one `--dpi` per scan (positional order, each capture at its own
@@ -1253,17 +1514,46 @@ refused by name; `--max-pages 1` is today's null control). `--format` and `--cod
 exclusive. `--complete` defers the close until the frontier is exhausted;
 `--no-close` observes only (diagnostics). `--refine-gate` picks the detector
 the black-and-white refinement adoption gate scores (default `context`; see
-the `refine` bullet in §6). Prints the six-row status block,
+the `refine` bullet in §6). `--sawtooth FILE` (repeatable, one file a
+scan; since 2026-11-26) hands the run a scan's measured print steps and
+scanner joints, a `holo-sawtooth-1` JSON file (`lib/sawtooth_file`,
+SAWTOOTH-SPLIT-2026-11-26 section 5) as `./confetti.py sawtooth` writes
+it (§9b). A file is matched to its scan by the scan's sha256 and folded
+as that capture's `CaptureSteps` once the captures are in and before any
+snapshot is replayed (a resumed snapshot's own `CaptureSteps` folds
+too, §9a); with neither, no pose carries a term. The files are read
+before the intake, so a malformed one is refused at once. Refused by
+name, before any job, each message naming the file (`sawtooth_file.read`,
+`matched`, `check_capture`, `engine._fold_sawtooth`): a file that is not
+a UTF-8 JSON text; a file that breaks the format's contract, naming the
+entry (among them a line whose sign is not +1 or -1, with fewer than two
+points, or not spanning its region across its axis; a cell size where no
+line stands, or none where one does; a dropped line of k dots or more,
+since a dropped line keeps a dot of its cell; two joints of one axis at
+one position; a joint whose size is zero or not finite; a region listed
+twice); a file whose sha256 is none of the declared scans; a second file
+for one scan; a file whose declared values (shape, dpi, forced flag,
+format) are not its scan's or the decode's; a file whose
+`declared.cell_dots` is not the format's dots per cell; and, with
+`--resume`, the two refusals of §9a. A file whose regions are not the
+survey's is an integrity error when the survey folds. Prints the six-row status block,
 the per-plugin accounting table, and on success `VERIFIED <n> bytes sha256
 <hex>`. Payload written atomically. Exit 0 verified / 2 open / 1 error. Invoke as
 `env/bin/python -m holo.receiver …` (no console script is installed).
 
-**Test lanes.** `env/bin/python -m pytest src/holo/receiver/tests -q` is the fast
-lane (~14 s, no decodes; the gate at every commit).
-`HOLO3_RUN_SLOW_TESTS=1` adds the sim decodes (~25 s warm, ~95 s cold:
-since 2026-09-20 decode records live in the content-keyed fixture cache
-beside the stimuli; the K/colour/mixed/degraded/local-patch
-regressions).  `HOLO3_RUN_ORACLE_SWEEPS=1` on top — both flags — adds
+**Test lanes.** `env/bin/python -m pytest src/holo -q` is the fast lane:
+the receiver's tests (src/holo/receiver/tests) and, since 2026-11-27 by the
+owner's ruling, the sawtooth tool's (src/holo/sawtooth/tests), the only
+test trees under src/holo; no decodes; the gate at every commit (measured
+2026-11-27: 2,888 passed in 16.3 s on the receiver tree alone, 9.6 s more
+for the sawtooth tree's 143).  `HOLO3_RUN_SLOW_TESTS=1` adds the sim
+decodes of both (since 2026-09-20 decode records live in the
+content-keyed fixture cache beside the stimuli; the
+K/colour/mixed/degraded/local-patch regressions; the receiver tree 3,233
+passed in 4 min 10 s on 2026-11-27, partly warm, and 7 min 7 s cold on
+2026-11-24; the sawtooth tree 170 passed in 64 s).
+`SAWTOOTH_RUN_BY_HAND=1` on top adds the sawtooth tool's six by-hand ids.
+`HOLO3_RUN_ORACLE_SWEEPS=1` on top — both flags — adds
 the widened matrix (~2 min warm: the serial colour decode, the page-field
 frames, the rotations, the wider BCH and drift corpora).  The whole-page
 colour existence proofs that made it a 96-minute lane were RETIRED
@@ -1298,6 +1588,7 @@ routes), the standing region context fits, plane fields, the pooled colour
 context and every certificate — in that fold order. Nothing bulk is in it:
 window/colour evidence, context populations and attempt memos are a pure
 function of the rasters and a pose, so they regenerate.
+Amended 2026-11-26 (SAWTOOTH-SPLIT-2026-11-26 sections 4 and 5): each capture's `CaptureSteps` is written first, ahead of the surveys, in the order a run folds it (a `--sawtooth` file's at the start, §9); it mints nothing and no window waits for it. A resume given the same file folds the file's fact and then the snapshot's copy, which is accepted by value. Amended 2026-11-27 (SAWTOOTH-SPLIT-2026-11-26 section 5): `decode --resume SNAP --sawtooth FILE` is refused before any job, naming the file, the snapshot and the capture (`store_folds_steps.resume_agrees`), where SNAP holds another line list for the capture (remedy: resume without `--sawtooth` to keep the snapshot's list, or resume from the snapshot `sawtooth --facts` writes, which holds none), and where SNAP holds no line list for it but placements of it, fitted without one (remedy: decode afresh with the file, or run `sawtooth SCAN --dpi N --format REF --facts SNAP`, whose snapshot holds the windows and certificates and no placement, then the next step it prints); corrected and uncorrected poses would otherwise stand side by side. Amended 2026-11-26: a snapshot is checked at load (`snapshot.read`): a family whose fields are not this tree's is refused, naming the snapshot's path and the family, "written by an earlier tree and does not load", before any of its values is read, so a snapshot of the phase-1 tree (2026-11-21 to 26, its `CaptureSteps` carrying the old columns) no longer loads, and one from before phase 1 loads and resumes; a field this tree added with a default reads back at the default.
 
 `--resume <state-file>` folds that file through the ordinary `_ingest`
 path once the captures are in, and then the run proceeds normally on
@@ -1309,9 +1600,10 @@ them. The rework is bounded by machinery that already exists —
 done-geometry refusals, certified-tile refusals, decision-cell no-op
 adoption — so a resumed run is residue-only.
 
-There is no format guard, no version stamp and no integrity check on the
-file: a snapshot is an operator's own run product, and the operator
-re-declares the captures on every run exactly as always. Dropping a
+There is no version stamp and no integrity check on the file, and no
+format guard beyond the field check above: a snapshot is an operator's
+own run product, and the operator re-declares the captures on every run
+exactly as always. Dropping a
 capture from that declaration crashes on the fold, with the traceback
 naming the missing id — ruled acceptable 2026-08-30, no guard built.
 
@@ -1334,10 +1626,12 @@ the given path is a BASE — the pid is appended (`run_dir_for`,
 with the in-flight jobs drained into the store; a second abandons the drain
 (`operator.py`, `OperatorDoors`).
 
-A resumed run appends ONE event, `SnapshotReplayed(facts, certified)`,
-at fold time: per-family counts and the certificate total the fold left
-standing. It is diag accounting only — nothing in the engine, store or
-schedule reads it — and it exists because a resumed run's own tile
+A resumed run appends ONE event, `SnapshotReplayed(facts, certified,
+pages)`, at fold time: per-family counts, the certificate total the fold
+left standing, and (2026-11-27) the pages of the replayed placements and
+certificates, which diag lists as page links from the replay on. It is
+diag accounting only — nothing in the engine, store or schedule reads
+it — and it exists because a resumed run's own tile
 outcomes are empty, so without it the status block prints CERTIFIED 0
 over a verified close.
 
@@ -1373,12 +1667,73 @@ The workers A/B check (acceptance 8) is one invocation run twice with
 the workers-8 certificate set is race-dependent, see §7), >= 3x wall
 clock; one production decode at a time (64 GB machine).
 
+### 9b. `./confetti.py sawtooth` (the sawtooth file)
+
+The detector of the print's dropped or repeated dot lines and the
+scanner's joints is not in the receiver: it is its own command,
+`src/holo/sawtooth/`, handed over by `src/holo/cli.py` beside
+`discover` (since 2026-11-26). It imports the receiver as a library
+(intake, survey, the format, `lib/sawtooth_file`, the snapshot reader);
+the receiver never imports it. Each scan is declared as a decode
+declares it.
+
+```
+./confetti.py sawtooth SCAN... (--dpi N | --dpi-force N)... (--format REF | --coding ID --printer ID) [--list LIST [--list-sign loss|gain]] [--facts FACTS] [--out DIR] [--workers N]
+```
+
+The command has one way of working (SAWTOOTH-TRUTH-2026-11-27 section
+3.9): every scan gets its blind file, and with `--facts` the truth a
+decode certified stands wherever it sees.
+- Every scan, one after the other: opened as the intake opens it, the
+  receiver's survey at the declared values, the blind detector on each
+  region's crop; or, with `--list` (one scan), a lab or version-2 line
+  list written as its file instead of measuring it. Each file is
+  written as `<stem>.sawtooth.json` into `--out` (the current directory
+  by default), what it could not read said in the file, and one line a
+  scan is printed (lines and joints per axis, the measured cell against
+  the declared one, the dpi it implies, apart and marked refused an
+  axis the declared-pitch check refused).
+- `--facts`: a decode's snapshot. Wherever its certified tiles see a
+  scan, the lines and joints they read replace the blind file's, and
+  where they are blind the blind file stands (SAWTOOTH-TRUTH-2026-11-27
+  sections 3.4 and 3.9); the file keeps its one name. Beside the files
+  one snapshot to resume from is written, named after the first scan
+  (`<stem>.resume.facts.npz`): the snapshot's facts without the given
+  scans' placements and line lists. Each scan's line also says what its
+  tiles read, what came from the truth, what was kept and removed, and
+  how its windows read the file back; the last lines are the next step
+  (`seen.next_step`), two argument lines to paste after `decode`: one
+  continues a decode that did not finish from that snapshot (a finished
+  decode resumes finished and places no window), one decodes afresh,
+  both naming every scan and every file written. The file a decode ran
+  under is no input: the blind detector runs again on every call.
+- `--workers N` (default 1): the threads the blind detector's bands
+  and, with `--facts`, the certified tiles' reading run on; the files
+  are the same for every N.
+
+No file is written over. The format is SAWTOOTH-SPLIT-2026-11-26
+section 5, the command section 6 as SAWTOOTH-TRUTH-2026-11-27 section
+3.9 amends it.
+
+How well it works: experiment 049 section 049.18, the fourteen
+captures of the seven stage-5 pages as scanned, at 1200 and 2400 dpi,
+decoded under the command's files with three sights from the
+snapshots' certified tiles, each resumed into a decode, VERIFIED
+byte-exact (2026-11-27 to 29). Its limits:
+- the reading of the certified tiles is in its first form;
+- a blind line on a page's first or last cell is not removed (seven
+  false row lines there in the first sight, 049.18.3);
+- the lines of one page are not pooled over its captures;
+- on a capture of scraps the blind detector reads only scraps lying
+  near square and writes joints that are not there: the measuring mode
+  is not for scrap captures.
+
 ## 10. What holo3 deliberately does not have
 
 - **No journal, no bookmark persistence, no event replay, no leases** —
   resume is one fact snapshot folded through the ordinary merge (§9a).
   Scheduling state is deliberately NOT durable: a window that never
-  placed walks its ladder again, against a region that now knows more
+  placed walks its placement ladder again, against a region that now knows more
   poses than it did.
 - **No quarantine** — word trust is one-way (W5 rival bar at admission), so
   `known_position_words` and its consumer are not built. The ALARM is
@@ -1403,12 +1758,12 @@ clock; one production decode at a time (64 GB machine).
 - **No divergence audit, D16 surplus audit, certified-label enrichment, env
   hatches, policy ids** — consumers deleted; acceptance verifies by script.
 - **No rational/bigint intake kernels** — u8 + integer decimation only; a
-  non-integer ladder factor refuses (C-10).
-- **No same-capture cross-rung pooling** — one scan's rungs are never
+  non-integer decimation factor refuses (C-10).
+- **No same-capture cross-level pooling** — one scan's levels are never
   summed on a below-floor tile (ruled 2026-09-04, retirement RULINGS D2):
-  the rungs' errors are correlated, which is the never-sum-the-same-
+  the levels' errors are correlated, which is the never-sum-the-same-
   capture law, and the gain holo2 computed for it (+2 e029 tiles; 16 of
-  78 gap tiles sit below the attempt floor at every rung) is small and
+  78 gap tiles sit below the attempt floor at every level) is small and
   probably subsumed by the analyzer's yield. If it is ever wanted it is
   an ADDITIVE residue row, measured first on the archived event streams,
   never an ordinary route.

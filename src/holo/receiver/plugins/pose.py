@@ -6,7 +6,9 @@ import numpy as np
 from scipy import ndimage
 
 from ..format.identity import FormatRow
-from ..lib import geometry
+from ..lib import aperture, geometry, page_map, page_steps
+from ..lib.aperture import APERTURE_CELLS
+from ..lib.page_map import Pose
 from .words import ReferenceField, ReferencePage, addressing_split
 
 #: Gates AROUND THE DECLARED PRIOR (format pitch x true dpi), never
@@ -15,10 +17,24 @@ from .words import ReferenceField, ReferencePage, addressing_split
 #: +-6% of the declared pitch, or 3 deg of shear, is refused.
 PITCH_TOLERANCE: float = 0.06
 SHEAR_TOLERANCE_DEG: float = 3.0
-#: ONE 0.7-cell box aperture, applied once per crop, and every phase
-#: and site read below is order-1 through it: a second resampling --
-#: a rotated or decimated working raster -- erases the c2 margin.
-APERTURE_CELLS: float = 0.7
+#: THE GATE WHERE A PROFILE STANDS (STEP-TERMS-PLAN section 6.1): on a
+#: scan axis whose region carries dropped or repeated dot lines the prior
+#: is the cell size the sawtooth file gives it
+#: (`place_pass.lattice_prior`) and the gate is this tight around it,
+#: tight enough to exclude the mirror line about the device pitch, which
+#: today's 6 % admits.  M0
+#: (measure/e049_lattice_arms/README.md, 2026-11-21): on the forty stored
+#: windows of page 7 of e049 a 3 % gate around the profile's mean pitch
+#: placed 0.82, 0.80, 0.72, 0.42 and 0.60 at 7.84, 3.92, 2.61, 1.96 and
+#: 2.00 px a cell against 0.07, 0.05, 0.03, 0.00 and 0.17 under today's
+#: fit; the width is the study's mean retry (rungs_lib GATE_MEAN).  An
+#: axis with no line keeps `PITCH_TOLERANCE` around the declared pitch.
+PROFILE_PITCH_TOLERANCE: float = 0.03
+#: ONE 0.7-cell box aperture (`lib/aperture.APERTURE_CELLS`, imported
+#: here by name for the importers of `pose.APERTURE_CELLS`), applied
+#: once per crop, and every phase and site read below is order-1
+#: through it: a second resampling -- a rotated or decimated working
+#: raster -- erases the c2 margin.
 #: 8x8 phase hypotheses over [0.5, 1.5).  The batched twin of this
 #: grid was built, proved bit-identical and DELETED (2026-08-17):
 #: the stride law holds every call at ~1,600 points, so it measured
@@ -78,18 +94,6 @@ WHOLE_WORD_PARITY: int = 2
 
 
 @dataclass(frozen=True)
-class Pose:
-    origin_yx: tuple[float, float]
-    jacobian_yx: tuple[tuple[float, float], tuple[float, float]]
-    phase_yx: tuple[float, float]
-    pitch_px: float
-    angle_deg: float
-
-    def matrix(self) -> np.ndarray:
-        return np.asarray(self.jacobian_yx, np.float64)
-
-
-@dataclass(frozen=True)
 class PoseSegment:
     pose: Pose
     shape_yx_cells: tuple[int, int]
@@ -97,8 +101,45 @@ class PoseSegment:
     phase_contrast: float
     pitch_yx_px: tuple[float, float]
     orthogonality_error_deg: float
+    #: The window's two slices the pose was fitted with and carries
+    #: (`page_steps.WindowSteps`, STEP-TERMS-PLAN F3), which placement
+    #: writes into the `Placement`; None where the window read no profile.
+    slices: page_steps.WindowSteps | None = None
 
 
+@dataclass(frozen=True)
+class LatticePrior:
+    """THE LATTICE TO LOOK FOR (STEP-TERMS-PLAN section 6.1): per scan
+    axis (y, x) the pitch the fit expects, in level px a cell, and its
+    gate's relative half-width."""
+
+    pitch_yx: tuple[float, float]
+    tolerance_yx: tuple[float, float]
+
+
+def declared_lattice(pitch_px: float) -> LatticePrior:
+    """Today's lattice: the declared pitch on both axes, today's gate (read
+    at the call, so an instrument that sets `PITCH_TOLERANCE` sees it)."""
+    return LatticePrior((pitch_px, pitch_px),
+                        (PITCH_TOLERANCE, PITCH_TOLERANCE))
+
+
+#: Moved to `lib/page_steps` (2026-11-21), named here for its importers.
+WindowProfile = page_steps.WindowProfile
+
+
+class StepsRefused(ValueError):
+    """The window's lines or joints cannot be applied to its pose
+    (`page_steps.TermsRefused` from `steps_in_window`): the fit is refused,
+    never taken without its terms."""
+
+
+#: `filtered` is the crop box-filtered at the pose aperture's
+#: `aperture_px`; its samples lie where `lib/aperture` says, so every
+#: pose fitted, sampled, refined and audited on it below is in the
+#: filtered crop's own index space, and `support`, an unfiltered
+#: coverage mask, is read at the same points.  The level pose is
+#: `place_pass._level_origin_yx`'s, once, at the boundary.
 @dataclass(frozen=True)
 class WindowPixels:
     origin_yx: tuple[int, int]
@@ -107,10 +148,24 @@ class WindowPixels:
     filtered: np.ndarray
     support: np.ndarray
     backing: float
+    #: The pitch the aperture was built at: the declared one, or the mean
+    #: of a profile's two axes (`window_pixels`).
     pitch_prior: float
     aperture_px: int
     #: Whose addressing split the window's midpoints take.
     row: FormatRow
+    #: The lattice the fit looks for (`LatticePrior`); None: the declared
+    #: `pitch_prior` on both axes with today's gate (`lattice_of`).
+    lattice: LatticePrior | None = None
+    #: The profile's lines near the window, which the fit's poses carry as
+    #: their terms (STEP-TERMS-PLAN F3); None: no term.
+    profile: WindowProfile | None = None
+
+
+def lattice_of(pixels: WindowPixels) -> LatticePrior:
+    """The lattice a window's fit looks for: its own, else the declared."""
+    return (pixels.lattice if pixels.lattice is not None
+            else declared_lattice(pixels.pitch_prior))
 
 
 @dataclass(frozen=True)
@@ -118,6 +173,10 @@ class WindowFit:
     segment: PoseSegment | None
     lattice_seed: np.ndarray | None
     unconditioned_seed: np.ndarray | None = None
+    #: Why the window's lines or joints could not be applied to the fit's
+    #: pose (`StepsRefused`), or None; `place_pass.run_window_pass` settles
+    #: such a fit under its own reason.
+    steps_refused: str | None = None
 
 
 @dataclass(frozen=True)
@@ -162,21 +221,6 @@ class SearchOutcome:
     runner_ups: tuple[CandidateScore, ...]
     hypotheses: int
     reason: str
-
-
-def rotation_affine(rot_k: int,
-                    shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
-    height, width = shape
-    rot_k = int(rot_k) % 4
-    if rot_k == 0:
-        return np.eye(2), np.zeros(2)
-    if rot_k == 1:
-        return (np.array([[0.0, -1.0], [1.0, 0.0]]),
-                np.array([width - 1.0, 0.0]))
-    if rot_k == 2:
-        return -np.eye(2), np.array([height - 1.0, width - 1.0])
-    return (np.array([[0.0, 1.0], [-1.0, 0.0]]),
-            np.array([0.0, height - 1.0]))
 
 
 def overlap_slices(
@@ -315,23 +359,31 @@ def window_pixels(
     support: np.ndarray,
     origin_yx: tuple[int, int],
     shape_yx_cells: tuple[int, int],
-    pitch_prior: float,
+    pitch_prior: float | LatticePrior,
     backing: float,
     row: FormatRow,
+    profile: WindowProfile | None = None,
 ) -> WindowPixels | None:
+    """The window's pixels built at its prior: a declared pitch (today's),
+    or a `LatticePrior`, whose aperture is built at the mean of its two
+    axes (STEP-TERMS-PLAN section 6.1: the aperture follows the prior; one
+    box, as every reader's, `lib/aperture`)."""
     mask = np.asarray(support, bool)
     if not mask.any():
         return None
+    lattice = pitch_prior if isinstance(pitch_prior, LatticePrior) else None
+    pitch = (float(pitch_prior) if lattice is None
+             else 0.5 * (lattice.pitch_yx[0] + lattice.pitch_yx[1]))
     filled = np.where(mask, luma, np.float32(backing)).astype(
         np.float32, copy=False)
-    aperture = max(1, int(round(APERTURE_CELLS * pitch_prior)))
+    width = aperture.width_px(pitch)
     filtered = np.asarray(
-        ndimage.uniform_filter(filled, size=aperture, mode="nearest"))
+        ndimage.uniform_filter(filled, size=width, mode="nearest"))
     return WindowPixels(
         (int(origin_yx[0]), int(origin_yx[1])),
         (int(shape_yx_cells[0]), int(shape_yx_cells[1])),
         filled, filtered, mask.astype(np.float32), float(backing),
-        float(pitch_prior), aperture, row)
+        pitch, width, row, lattice, profile)
 
 
 def _zoom_peak(gradient: np.ndarray, frequency_yx: np.ndarray,
@@ -437,6 +489,10 @@ def jacobian_from_reciprocal(frequencies: np.ndarray) -> np.ndarray:
 
 
 def pose_metrics(jacobian: np.ndarray) -> tuple[float, float, float, float]:
+    """The length of each column of a fitted 2 x 2 (level px per cell,
+    for the pitch gate on each axis and `PoseSegment.pitch_yx_px`), its
+    angle and its departure from a right angle, in degrees.  The pose's
+    pitch is not made here: `Pose.pitch_px` is `page_map.pitch_of`."""
     vertical = jacobian[:, 0]
     horizontal = jacobian[:, 1]
     pitch_y = float(np.hypot(*vertical))
@@ -446,6 +502,27 @@ def pose_metrics(jacobian: np.ndarray) -> tuple[float, float, float, float]:
         np.degrees(np.arctan2(vertical[0], vertical[1])) - 90.0 - angle)
     orthogonal = (orthogonal + 180.0) % 360.0 - 180.0
     return pitch_y, pitch_x, angle, orthogonal
+
+
+def _with_terms(pixels: WindowPixels,
+                pose: Pose) -> tuple[Pose, page_steps.WindowSteps | None]:
+    """`pose` carrying the window's terms (STEP-TERMS-PLAN F3): its
+    profile's lines and joints read into its cells and its raster, the
+    filtered crop's lookup space, through `page_steps.steps_in_window`;
+    the pose as it is where the window read no profile.  A profile the
+    mapping cannot apply to the pose (`page_steps.TermsRefused`, caught by
+    name) refuses the fit (`StepsRefused`), never a pose without it."""
+    profile = pixels.profile
+    if profile is None:
+        return pose, None
+    try:
+        found = page_steps.steps_in_window(
+            pose, profile.lines, pixels.shape_yx_cells, profile.cell_dots,
+            scale=profile.scale,
+            crop=(profile.crop_origin_yx, pixels.aperture_px))
+    except page_steps.TermsRefused as refusal:
+        raise StepsRefused(str(refusal)) from refusal
+    return found.pose, found
 
 
 def _fit_phase(pixels: WindowPixels, jacobian: np.ndarray,
@@ -510,15 +587,28 @@ _Gated = tuple[np.ndarray, np.ndarray, float, float, float, float]
 # windows depended on fit ORDER): the seed is established after the
 # geometric gates and BEFORE phase, a seeded region never re-seeds,
 # and unconditioned_seed is set only when no seed was consulted.
+#
+# THE LATTICE IT LOOKS FOR is the window's (`lattice_of`, STEP-TERMS-PLAN
+# section 6.1): per axis the cell size the window's extent, the size tests
+# and the gate expect, and the gate's width.  The spectral search's ring is
+# centred on the mean of the two sizes, one number.  The retry arm's
+# diagonal keeps a size for each axis: with the mean there the planted
+# case k2-joints locks a lattice that passes both gates and is not the
+# print's (7.94 / 7.96 px where 7.82 / 8.18 px are planted, its centres
+# 2.91 cells off; measured 2026-11-26).  The declared pitch on both axes
+# with its gate where the window has no profile, which is the arithmetic
+# before phase 1 to the bit.
 def fit_window_pose(pixels: WindowPixels,
                     lattice_seed: np.ndarray | None = None) -> WindowFit:
     wy, wx = pixels.origin_yx
     cells_y, cells_x = pixels.shape_yx_cells
-    prior = pixels.pitch_prior
-    py1 = min(pixels.filled.shape[0], wy + int(round(cells_y * prior)))
-    px1 = min(pixels.filled.shape[1], wx + int(round(cells_x * prior)))
+    lattice = lattice_of(pixels)
+    prior_y, prior_x = lattice.pitch_yx
+    tolerance_y, tolerance_x = lattice.tolerance_yx
+    py1 = min(pixels.filled.shape[0], wy + int(round(cells_y * prior_y)))
+    px1 = min(pixels.filled.shape[1], wx + int(round(cells_x * prior_x)))
     image = pixels.filled[wy:py1, wx:px1]
-    if min(image.shape, default=0) < 4 * prior:
+    if image.shape[0] < 4 * prior_y or image.shape[1] < 4 * prior_x:
         return WindowFit(None, lattice_seed)
     cap = SPECTRAL_PX
     cy = (image.shape[0] - min(image.shape[0], cap)) // 2
@@ -526,14 +616,15 @@ def fit_window_pose(pixels: WindowPixels,
     spectral = image[cy:cy + cap, cx:cx + cap]
     seed_rows = (None if lattice_seed is None
                  else np.asarray(lattice_seed, np.float64).reshape(2, 2))
+    centre = 0.5 * (prior_y + prior_x)
 
     def gated(frequencies: np.ndarray | None) -> _Gated | None:
         if frequencies is None:
             return None
         jacobian = jacobian_from_reciprocal(frequencies)
         pitch_y, pitch_x, angle, orthogonal = pose_metrics(jacobian)
-        if (abs(pitch_y / prior - 1.0) > PITCH_TOLERANCE
-                or abs(pitch_x / prior - 1.0) > PITCH_TOLERANCE
+        if (abs(pitch_y / prior_y - 1.0) > tolerance_y
+                or abs(pitch_x / prior_x - 1.0) > tolerance_x
                 or abs(orthogonal) > SHEAR_TOLERANCE_DEG
                 or float(np.linalg.det(jacobian)) <= 0.0):
             return None
@@ -541,17 +632,19 @@ def fit_window_pose(pixels: WindowPixels,
 
     fitted: _Gated | None = None
     conditioned = True
-    if min(spectral.shape) >= MIN_SPECTRAL_PERIODS * prior:
-        fitted = gated(lattice_reciprocal(spectral, prior))
+    if (spectral.shape[0] >= MIN_SPECTRAL_PERIODS * prior_y
+            and spectral.shape[1] >= MIN_SPECTRAL_PERIODS * prior_x):
+        fitted = gated(lattice_reciprocal(spectral, centre))
         conditioned = False
         if fitted is None:
             retry_prior = (
                 seed_rows if seed_rows is not None
                 else np.array(
-                    [[1.0 / prior, 0.0], [0.0, 1.0 / prior]], np.float64))
+                    [[1.0 / prior_y, 0.0], [0.0, 1.0 / prior_x]],
+                    np.float64))
             conditioned = seed_rows is not None
             fitted = gated(lattice_reciprocal(
-                spectral, prior, prior_f=retry_prior))
+                spectral, centre, prior_f=retry_prior))
     else:
         fitted = gated(seed_rows)
     if fitted is None:
@@ -572,11 +665,28 @@ def fit_window_pose(pixels: WindowPixels,
         ((float(jacobian[0, 0]), float(jacobian[0, 1])),
          (float(jacobian[1, 0]), float(jacobian[1, 1]))),
         phase_yx,
-        float(0.5 * (pitch_y + pitch_x)),
-        angle)
+        angle, terms=page_map.NO_TERMS)
+    try:
+        # The fitted pose carries the window's terms, read at its own
+        # cells (STEP-TERMS-PLAN F3); the pose as it is where it read no
+        # profile.
+        pose, slices = _with_terms(pixels, pose)
+        # THE PITCH FROM THE LINES (F3's remedy): the pose at its window's
+        # lines' pitch (`page_steps.at_line_pitch`), judged by the gate.
+        lined = page_steps.at_line_pitch(pose, slices, (cells_y, cells_x),
+                                         pixels.support)
+        if lined is not None:
+            if gated(np.linalg.inv(lined.matrix())) is None:
+                # The fit's own gate refuses the pose, as it refuses any
+                # lattice off it: not the mapping's refusal.
+                return WindowFit(None, seed, measured)
+            pose, slices = _with_terms(pixels, lined)
+            pitch_y, pitch_x = pose_metrics(lined.matrix())[:2]
+    except StepsRefused as refusal:
+        return WindowFit(None, seed, measured, str(refusal))
     return WindowFit(
         PoseSegment(pose, (cells_y, cells_x), 0, contrast,
-                    (pitch_y, pitch_x), orthogonal),
+                    (pitch_y, pitch_x), orthogonal, slices),
         seed, measured)
 
 
@@ -605,10 +715,7 @@ def sample_segment(pixels: WindowPixels, segment: PoseSegment,
     gy, gx = np.meshgrid(np.arange(cells_y), np.arange(cells_x),
                          indexing="ij")
     grid = np.stack([gy.ravel(), gx.ravel()], axis=1).astype(np.float64)
-    points = grid @ segment.pose.matrix().T + np.asarray(
-        segment.pose.origin_yx, np.float64)
-    if offsets_px is not None:
-        points = points + np.asarray(offsets_px, np.float64)
+    points = page_map.to_pixels(segment.pose, grid, shift_px=offsets_px)
     means = ndimage.map_coordinates(
         pixels.filtered, points.T, order=1, cval=pixels.backing,
     ).reshape(cells_y, cells_x)
@@ -634,10 +741,9 @@ def address_core(mask: np.ndarray,
     return eroded if eroded.any() else np.asarray(mask, bool)
 
 
-# The rotation is inverted THROUGH AN INDEX ARRAY so correspondence
-# order survives it: local points, expected bits and absolute page
-# coordinates have to stay row-aligned, and rot90 of the mask alone
-# does not do that.
+# Local points, expected bits and absolute page coordinates are
+# row-aligned, in the mask's own row-major order: the mask's cells go
+# to the page through the window's `CellFrame`, never the mask through rot90.
 def fragment_reference_sites(
     mask: np.ndarray,
     provider: ReferenceField,
@@ -646,34 +752,14 @@ def fragment_reference_sites(
     rot_k: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     reference: ReferencePage = provider.page(page)
-    rotated_mask = np.rot90(np.asarray(mask, bool), rot_k)
-    slices = overlap_slices(
-        origin_yx, rotated_mask.shape, reference.values.shape)
-    if slices is None:
-        empty = np.zeros((0, 2), np.int64)
-        return empty, np.zeros(0, np.uint8), empty
-    page_y, page_x, frag_y, frag_x = slices
-    selected_rotated = np.zeros(rotated_mask.shape, bool)
-    selected_rotated[frag_y, frag_x] = (
-        reference.sites[page_y, page_x] & rotated_mask[frag_y, frag_x])
-    ry, rx = np.nonzero(selected_rotated)
-    absolute = np.stack([
-        ry + int(origin_yx[0]), rx + int(origin_yx[1])], axis=1)
-    expected = reference.values[absolute[:, 0], absolute[:, 1]]
-    index = np.full(rotated_mask.shape, -1, np.int64)
-    index[ry, rx] = np.arange(ry.size)
-    unrotated = np.rot90(index, -rot_k)
-    local_y, local_x = np.nonzero(unrotated >= 0)
-    order = unrotated[local_y, local_x]
-    return (np.stack([local_y, local_x], axis=1),
-            expected[order], absolute[order])
-
-
-def _rotation_2x2(delta_angle_deg: float) -> np.ndarray:
-    angle = np.deg2rad(delta_angle_deg)
-    return np.array([
-        [np.cos(angle), np.sin(angle)],
-        [-np.sin(angle), np.cos(angle)]])
+    keep = np.asarray(mask, bool)
+    frame = page_map.CellFrame.window_cells(rot_k, keep.shape, origin_yx)
+    absolute, local = frame.on_page(np.stack(np.nonzero(keep), axis=1),
+                                    reference.values.shape)
+    sites = np.asarray(reference.sites, bool)[absolute[:, 0], absolute[:, 1]]
+    absolute = absolute[sites]
+    return (local[sites], reference.values[absolute[:, 0], absolute[:, 1]],
+            absolute)
 
 
 def _refine_grids() -> tuple[np.ndarray, np.ndarray]:
@@ -686,9 +772,9 @@ def _refine_grids() -> tuple[np.ndarray, np.ndarray]:
 
 
 # The batched arm is the ONLY arm (1.9x, proved bit-identical
-# against the scalar oracle): J depends on the angle alone and the
-# base on the phase alone, so the stack factors exactly, and
-# 0-if-nan-else-nanargmax reproduces the scalar's strict-> first win.
+# against the scalar oracle): its stack of candidate points is the
+# mapping's (`page_map.candidate_points`, which says why it factors),
+# and 0-if-nan-else-nanargmax reproduces the scalar's strict-> first win.
 def _batched_refine_scan(
     pixels: WindowPixels,
     pose: Pose,
@@ -701,23 +787,15 @@ def _batched_refine_scan(
     angles: np.ndarray,
     phases: np.ndarray,
 ) -> tuple[float, float, float, float, float]:
-    jacobian0 = pose.matrix()
-    origin = np.asarray(pose.origin_yx, np.float64)
-    local = points.astype(np.float64)
-    rotated = np.stack([
-        local @ (_rotation_2x2(float(delta_angle)) @ jacobian0).T
-        for delta_angle in angles])
     phase_pairs = np.stack(
         np.meshgrid(phases, phases, indexing="ij"), axis=-1).reshape(-1, 2)
-    bases = np.stack([
-        origin + jacobian0 @ np.array([float(delta_y), float(delta_x)])
-        for delta_y, delta_x in phase_pairs])
-    scan_points = rotated[:, None, :, :] + bases[None, :, None, :]
+    scan_points = page_map.candidate_points(pose, points, angles,
+                                            phase_pairs)
     hypotheses = angles.size * phase_pairs.shape[0]
     means = ndimage.map_coordinates(
         pixels.filtered,
         scan_points.reshape(
-            hypotheses, local.shape[0], 2).transpose(2, 0, 1),
+            hypotheses, points.shape[0], 2).transpose(2, 0, 1),
         order=1, cval=pixels.backing)
     margins = np.mean(
         (midpoint - means[:, train]) * -expected_sign[train], axis=1)
@@ -759,13 +837,8 @@ def refine_patch_pose(
 
     def evaluate(delta_angle_deg: float, delta_y: float,
                  delta_x: float) -> tuple[float, float]:
-        rotation = _rotation_2x2(delta_angle_deg)
-        pose = sample.segment.pose
-        jacobian0 = pose.matrix()
-        jacobian = rotation @ jacobian0
-        base = (np.asarray(pose.origin_yx, np.float64)
-                + jacobian0 @ np.array([delta_y, delta_x]))
-        scan_points = points.astype(np.float64) @ jacobian.T + base
+        scan_points = page_map.to_pixels(sample.segment.pose.moved(
+            delta_angle_deg, delta_y, delta_x), points)
         means = ndimage.map_coordinates(
             pixels.filtered, scan_points.T, order=1, cval=pixels.backing)
         margin = float(np.mean(
@@ -786,22 +859,7 @@ def refine_patch_pose(
     _, delta_angle_deg, delta_y, delta_x, heldout_after = best
     if heldout_after > baseline_heldout + REFINE_HELDOUT_DEGRADE:
         return None
-    base_pose = sample.segment.pose
-    jacobian0 = base_pose.matrix()
-    jacobian = _rotation_2x2(delta_angle_deg) @ jacobian0
-    origin = (np.asarray(base_pose.origin_yx, np.float64)
-              + jacobian0 @ np.array([delta_y, delta_x]))
-    pitch_y = float(np.hypot(*jacobian[:, 0]))
-    pitch_x = float(np.hypot(*jacobian[:, 1]))
-    pose_angle = float(
-        np.degrees(np.arctan2(jacobian[0, 1], jacobian[1, 1])))
-    pose = Pose(
-        (float(origin[0]), float(origin[1])),
-        ((float(jacobian[0, 0]), float(jacobian[0, 1])),
-         (float(jacobian[1, 0]), float(jacobian[1, 1]))),
-        base_pose.phase_yx,
-        float(0.5 * (pitch_y + pitch_x)),
-        pose_angle)
+    pose = sample.segment.pose.moved(delta_angle_deg, delta_y, delta_x)
     refined = sample_segment(
         pixels, replace(sample.segment, pose=pose))
     if refined is None:

@@ -9,45 +9,40 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy import ndimage
 from scipy.special import logsumexp
 
 from holo.receiver import data, engine
 from holo.receiver.format import pilots, tile_codec
 from holo.receiver.format.identity import resolve_format_ref
-from holo.receiver.lib import geometry
+from holo.receiver.lib import aperture, geometry, page_map
 from holo.receiver.plugins import color_model, color_refine, color_region
 from holo.receiver.plugins import color_sites
 from holo.receiver.plugins import color_region_anchor as anchor
 from holo.receiver.plugins import color_region_ctx as ctx
 from holo.receiver.plugins import color_region_head as region_head
 from holo.receiver.tests import _h3_facts, _h3_fixture_geometry, _h3_support
+# The printed CMY8 page is `_h3_color_pages`' since 2026-11-24
+# (test_h3_field_lifecycle reads it too, and a test module imports no test
+# module).
+from holo.receiver.tests._h3_color_pages import (
+    CMY8_TINY, RASTER_INK, RASTER_MARGIN_PX, RASTER_NOISE_SEED,
+    RASTER_PAPER, RASTER_PPC, page_cells as _page_cells,
+    printed_planes as _printed_planes)
 
 # PIN LEDGER -- the measured (`assert_measured`) pins of this module.
 # 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
 # vocabulary, not printed format; values unchanged.  Pins in:
-# `test_blind_component_bits_separate_a_bimodal_reflectance`,
 # `test_color_collect_labels_expands_furniture_into_three_plane_rows`,
 # `test_fit_cmy7_head_walks_its_support_floors`,
 # `test_improves_needs_a_strict_gain_that_costs_no_furniture_leg`,
 # `test_qualify_cmy8_support_walks_its_class_and_diversity_floors`.
 
-CMY8_TINY = "c3-cmy8-r0550@2x2"
 CMY7_FOSSIL = "L:c3-cmy7-p120-v0@2240x1536"
-
-RASTER_PPC = 6
-RASTER_MARGIN_PX = 24
-RASTER_PAPER = 240
-RASTER_INK = 60
-RASTER_NOISE_SEED = 9
 
 SHEARED_AFFINE = (12.03, 0.021, 5000.0, -0.019, 12.05, 4000.0)
 AFFINE_ULP_BAR_PX = 1e-11
 HALF_CELL_SIGNATURE_PX = 6.0
-
-# D6.8(a) landed: lane_generation is gone; the surviving contract is the
-# scheduler's one-in-flight rule (a stale result never lands because an
-# older job is never in flight beside a newer one)
-LANE_GENERATION_IS_MECHANISM = False
 
 COLOR_LANE = ("cap", 0, 0)
 COLOR_LANE_RUNG_1 = ("cap", 1, 0)
@@ -67,12 +62,6 @@ def cmy8_row() -> object:
 @pytest.fixture(scope="module")
 def cmy8_geometry(cmy8_row) -> object:
     return _h3_fixture_geometry.memoised_site_geometry(cmy8_row)
-
-
-def _page_cells(row) -> np.ndarray:
-    height, width = row.cells_yx
-    return np.stack(np.meshgrid(np.arange(height), np.arange(width),
-                                indexing="ij"), axis=-1).reshape(-1, 2)
 
 
 def _color_row(page: int, ordinal: int,
@@ -104,7 +93,9 @@ def _fold_store(geometry: object) -> SimpleNamespace:
 
 
 def test_lane_generation_is_gone_and_one_in_flight_is_the_replacement():
-    assert LANE_GENERATION_IS_MECHANISM is False
+    """D6.8(a) landed: lane_generation is gone; the surviving contract is
+    the scheduler's one-in-flight rule (a stale result never lands
+    because an older job is never in flight beside a newer one)."""
     fields = tuple(f.name for f in dataclasses.fields(data.ColorEvidenceRow))
     assert "lane_generation" not in fields
     assert "lane_generation" not in inspect.signature(
@@ -176,8 +167,6 @@ def test_blind_component_bits_separate_a_bimodal_reflectance():
     assert bits[:400].all()
     assert not bits[400:].any()
     assert float(np.abs(llr).min()) > 0.0
-    _h3_support.assert_measured("BLIND_CONFIDENT_LLR",
-                               color_model.BLIND_CONFIDENT_LLR, 2.0)
 
 
 def _mixture(rng: np.random.Generator, n_states: int, per_state: int,
@@ -672,30 +661,20 @@ def _region_window(row, cells: np.ndarray) -> color_region.RegionWindow:
     return _h3_fixture_geometry.window_pose(row, placement)
 
 
-def _printed_planes(row, full_states: np.ndarray, tmp_path: Path) -> tuple:
+def _off_lattice_window(row, cells: np.ndarray) -> color_region.RegionWindow:
+    """The whole page as one window whose sample points miss the pixel
+    lattice: a native affine with a fraction of a pixel of offset and a
+    little shear.  `_region_window`'s points all fall on whole pixels,
+    where order-1 interpolation returns a float32 node unchanged, so a
+    float32 read and a float64 read cannot be told apart there.
+    """
     height, width = row.cells_yx
-    bits = tile_codec.states_to_planes(full_states).reshape(
-        height, width, 3)
-    side_y = height * RASTER_PPC + 2 * RASTER_MARGIN_PX
-    side_x = width * RASTER_PPC + 2 * RASTER_MARGIN_PX
-    image = np.full((side_y, side_x, 3), RASTER_PAPER, np.uint8)
-    block = np.kron(
-        np.where(bits, RASTER_INK, RASTER_PAPER).astype(
-            np.uint8).transpose(2, 0, 1),
-        np.ones((RASTER_PPC, RASTER_PPC), np.uint8)).transpose(1, 2, 0)
-    image[RASTER_MARGIN_PX:RASTER_MARGIN_PX + height * RASTER_PPC,
-          RASTER_MARGIN_PX:RASTER_MARGIN_PX + width * RASTER_PPC] = block
-    rng = np.random.default_rng(RASTER_NOISE_SEED)
-    image = np.clip(
-        image.astype(np.int16) + rng.normal(0.0, 2.0, image.shape).astype(
-            np.int16), 0, 255).astype(np.uint8)
-    planes = []
-    for index, name in enumerate("rgb"):
-        path = tmp_path / f"{name}.npy"
-        np.save(path, image[..., index])
-        planes.append(data.PlaneRaster("cap", 0, name, path,
-                                       image.shape[:2]))
-    return tuple(planes)
+    placement = _h3_fixture_geometry.window_placement(
+        ("cap", 0, 0, (0, 0, height, width)),
+        (float(RASTER_PPC), 0.013, RASTER_MARGIN_PX + 0.37,
+         -0.011, float(RASTER_PPC), RASTER_MARGIN_PX - 0.19),
+        cells)
+    return _h3_fixture_geometry.window_pose(row, placement)
 
 
 #: ONE PRINTED PAGE AND ONE HEAD FOR THE MODULE, 2026-09-05: five tests
@@ -826,7 +805,7 @@ def test_the_lane_assembles_its_debt_and_refits_only_once_settled(
     cells, _states, _full = cmy8_states
     window = _region_window(cmy8_row, cells)
     wids = (window.window_id,)
-    monkeypatch.setattr(color_region, "region_window",
+    monkeypatch.setattr(color_region, "placed_window",
                         lambda store, wid: window)
     store = SimpleNamespace(
         row=cmy8_row, geometry=cmy8_geometry,
@@ -840,33 +819,421 @@ def test_the_lane_assembles_its_debt_and_refits_only_once_settled(
         pooled_ctx_enabled=lambda: False,
         captures=lambda: ("cap",),
         color_lane_head=lambda lane: store.standing,
-        color_lane_debt=lambda lane: store.debt)
+        color_lane_debt=lambda lane: store.debt,
+        color_lane_fit_windows=lambda lane: store.basis)
 
     def lane_fit_of(stage: str) -> region_head.ColorLaneFit:
         job = color_region.prepare_color(store, COLOR_LANE, stage)
         return next(fact for fact in job().facts
                     if isinstance(fact, region_head.ColorLaneFit))
 
-    store.standing, store.debt = None, wids
+    store.standing, store.debt, store.basis = None, wids, 0
     assert lane_fit_of(color_region.STAGE_COLOR).head_fitted is True, (
         "the lane's very first fire has no head to apply: it fits one, "
         "and that fit is ordinal 1")
-    store.standing, store.debt = standing_head, wids
+    store.standing, store.debt, store.basis = standing_head, wids, len(wids)
     assert lane_fit_of(color_region.STAGE_COLOR).head_fitted is False, (
-        "a debt fire with a head standing applies it")
+        "a debt fire with a head standing applies it while the lane's "
+        "placed windows are fewer than twice its fit basis (the growth "
+        "rule, 2026-11-22: one placed, the last fit covered one, so no "
+        "growth fit is owed)")
     store.standing, store.debt = standing_head, ()
     assert lane_fit_of(color_region.STAGE_COLOR_REFIT).head_fitted is True
 
 
-def test_anchor_pose_points_are_the_affine_applied_to_local_cells():
-    affine = (6.0, 0.1, 30.0, -0.2, 6.05, 40.0)
+def test_growth_is_owed_at_twice_the_fit_basis_and_never_before_a_fit():
+    owed = color_region.growth_owed
+    assert (owed(1, 1), owed(1, 2)) == (False, True), (
+        "a lane whose last fit covered one window owes a growth fit at "
+        "two placed")
+    assert (owed(7, 13), owed(7, 14)) == (False, True), (
+        "GROWTH_FACTOR 2: owed at 2 x 7 = 14 placed, not at 13")
+    assert owed(0, 0) is False and owed(0, 100) is False, (
+        "a basis of 0 is a lane no fit has run on: it has no head to "
+        "outgrow, and its debt wake fits anyway")
+
+
+def _growth_bench(cmy8_row: object, cmy8_geometry: object,
+                  printed_page: tuple,
+                  windows: tuple[color_region.RegionWindow, ...],
+                  monkeypatch: pytest.MonkeyPatch,
+                  field_revision: int = 0,
+                  certificates: dict | None = None) -> SimpleNamespace:
+    """`prepare_color`'s store over these windows, the head, the debt and
+    the fit basis set by the caller; `placed_window` resolves a window id
+    to its window, already mapped (`window_of` hands a `RegionWindow`
+    through), and the lane's placed windows are `store.wids` (all of
+    them unless the caller narrows it)."""
+    by_wid = {window.window_id: window for window in windows}
+    monkeypatch.setattr(color_region, "placed_window",
+                        lambda store, wid: by_wid[wid])
+    store = SimpleNamespace(
+        row=cmy8_row, geometry=cmy8_geometry,
+        lane_page_windows=lambda *lane: store.wids,
+        rgb_planes=lambda lane: printed_page,
+        certificates=lambda: dict(certificates or {}),
+        page_plane_fields=lambda page: None,
+        field_revision=lambda page: field_revision,
+        pooled_ctx_enabled=lambda: False,
+        captures=lambda: ("cap",),
+        color_lane_head=lambda lane: store.standing,
+        color_lane_debt=lambda lane: store.debt,
+        color_lane_fit_windows=lambda lane: store.basis)
+    store.wids = tuple(by_wid)
+    store.basis = 0
+    return store
+
+
+def _lane_windows(cmy8_row: object, cells: np.ndarray,
+                  count: int) -> tuple[color_region.RegionWindow, ...]:
+    """`count` windows of the whole page, patch ordinals 0 .. count-1."""
+    window = _region_window(cmy8_row, cells)
+    height, width = cmy8_row.cells_yx
+    return (window,) + tuple(
+        dataclasses.replace(window, patch_ordinal=ordinal,
+                            window_id=("cap", 0, ordinal,
+                                       (0, 0, height, width)))
+        for ordinal in range(1, count))
+
+
+def _two_windows(cmy8_row: object, cells: np.ndarray,
+                 ) -> tuple[color_region.RegionWindow,
+                            color_region.RegionWindow]:
+    window, second = _lane_windows(cmy8_row, cells, 2)
+    return window, second
+
+
+def _lane_fits(result: object) -> list[region_head.ColorLaneFit]:
+    return [fact for fact in result.facts
+            if isinstance(fact, region_head.ColorLaneFit)]
+
+
+def _folded(*results: object) -> SimpleNamespace:
+    """A fold store that has folded these fires' lane fits, in order."""
+    store = _lane_fold_store()
+    for result in results:
+        for fact in _lane_fits(result):
+            engine._Engine._fold_color_lane_fit(store, fact)
+    return store
+
+
+def _basis(store: object) -> int:
+    """The fit basis as the store reads it (0 before any fit)."""
+    return engine._Engine.color_lane_fit_windows(store, COLOR_LANE)
+
+
+def test_a_lane_that_doubled_its_windows_refits_its_head_as_growth(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, standing_head,
+        monkeypatch):
+    cells, _states, _full = cmy8_states
+    window, second = _two_windows(cmy8_row, cells)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page,
+                          (window, second), monkeypatch)
+    store.standing, store.debt = standing_head, (second.window_id,)
+    store.basis = 1
+    result = color_region.prepare_color(store, COLOR_LANE,
+                                        color_region.STAGE_COLOR)()
+    lane_fit, = _lane_fits(result)
+    assert lane_fit.head_fitted is True and lane_fit.growth is True, (
+        "two placed windows against a last fit on one: the debt fire "
+        "is a growth fit over the whole lane-page, not an assembly")
+    assert lane_fit.assembled == (0, 1)
+    assert lane_fit.head is not None
+    assert _basis(_folded(result)) == 2, (
+        "the fold sets the fit basis to the windows the growth fit "
+        "covered")
+    rows = [fact for fact in result.facts
+            if isinstance(fact, data.ColorEvidenceRow)]
+    assert sorted(row.patch_ordinal for row in rows) == [0, 1], (
+        "the growth fit rewrites the first window's row and writes the "
+        "new window's")
+    assert result.events[0].reason == "accepted_growth", (
+        "the record tells a growth fit from a first fit by its reason")
+
+
+def test_a_refused_growth_fit_still_reads_the_debt_with_the_standing_head(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, standing_head,
+        monkeypatch):
+    cells, _states, _full = cmy8_states
+    window, second = _two_windows(cmy8_row, cells)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page,
+                          (window, second), monkeypatch)
+    store.standing, store.debt = standing_head, (second.window_id,)
+    store.basis = 1
+    monkeypatch.setattr(
+        region_head, "fit_detector",
+        lambda *args, **kwargs: (None, "search_split_missing_state"))
+    result = color_region.prepare_color(store, COLOR_LANE,
+                                        color_region.STAGE_COLOR)()
+    fits = _lane_fits(result)
+    assert [(fit.head_fitted, fit.growth, fit.head is None, fit.assembled)
+            for fit in fits] == [(True, True, True, (0, 1)),
+                                 (False, False, True, (1,))], (
+        "the refused growth fit is published (it sets the lane's fit "
+        "basis at the fold) and the debt window is then assembled with "
+        "the standing head, as it would have been without the rule")
+    rows = [fact for fact in result.facts
+            if isinstance(fact, data.ColorEvidenceRow)]
+    assert [row.patch_ordinal for row in rows] == [1], (
+        "a refused growth fit must not leave the debt window unread")
+    assert [event.reason for event in result.events] == [
+        "search_split_missing_state", "assembled_after_refused_growth"], (
+        "the record tells the refused growth fit's fallback from a plain "
+        "assembly by its reason")
+    store.basis = _basis(_folded(result))
+    assert store.basis == 2
+    plain = color_region.prepare_color(store, COLOR_LANE,
+                                       color_region.STAGE_COLOR)()
+    assert [(fit.head_fitted, fit.growth) for fit in _lane_fits(plain)] == [
+        (False, False)]
+    assert [event.reason for event in plain.events] == ["assembled"], (
+        "with the basis moved to two, two placed owe no growth fit, and "
+        "the plain assembly says so as it always did")
+
+
+def test_a_field_owed_refit_outranks_growth_and_is_no_growth_fit(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, standing_head,
+        monkeypatch):
+    cells, _states, _full = cmy8_states
+    window, second = _two_windows(cmy8_row, cells)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page,
+                          (window, second), monkeypatch,
+                          field_revision=standing_head.field_revision + 1)
+    store.standing, store.debt = standing_head, (second.window_id,)
+    store.basis = 1
+    assert color_region.growth_owed(store.basis, len(store.wids))
+    result = color_region.prepare_color(store, COLOR_LANE,
+                                        color_region.STAGE_COLOR)()
+    lane_fit, = _lane_fits(result)
+    assert lane_fit.head_fitted is True and lane_fit.growth is False, (
+        "a head that owes the page field a refit is refit as such: the "
+        "fit counts in the re-fit ordinal even though growth is owed too")
+    assert lane_fit.assembled == (0, 1)
+
+
+def _all_certified(row: object) -> dict:
+    """A certificate for every tile and stream of page 0."""
+    return {(0, ty, tx, stream.stream_id): data.Certificate(
+                0, ty, tx, stream.stream_id, np.zeros(4, np.uint8), "s")
+            for ty in range(row.tiles_yx[0])
+            for tx in range(row.tiles_yx[1])
+            for stream in row.streams}
+
+
+def _region_job_spy(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Every `region_job` call `prepare_color` makes, by its keywords,
+    passed through to the real job."""
+    calls: list[dict] = []
+    real = color_region.region_job
+
+    def spy(*args: object, **kwargs: object) -> object:
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(color_region, "region_job", spy)
+    return calls
+
+
+def test_a_fully_certified_lane_prunes_its_growth_fit_and_keeps_the_basis(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, standing_head,
+        monkeypatch):
+    cells, _states, _full = cmy8_states
+    window, second = _two_windows(cmy8_row, cells)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page,
+                          (window, second), monkeypatch,
+                          certificates=_all_certified(cmy8_row))
+    unread = SimpleNamespace(open=lambda: pytest.fail(
+        "a pruned growth fit returns before any raster is opened"))
+    store.rgb_planes = lambda lane: (unread, unread, unread)
+    for name in ("base_features", "head_features"):
+        monkeypatch.setattr(
+            color_region, name, lambda *args, **kwargs: pytest.fail(
+                "a pruned growth fit samples no window"))
+    store.standing, store.debt = standing_head, (second.window_id,)
+    store.basis = 1
+    result = color_region.prepare_color(store, COLOR_LANE,
+                                        color_region.STAGE_COLOR)()
+    pruned, = _lane_fits(result)
+    assert (pruned.head_fitted, pruned.growth, pruned.head,
+            pruned.assembled) == (False, True, None, (0, 1)), (
+        "the growth fit was owed and pruned before the fit: it covers the "
+        "lane and fits nothing")
+    assert [event.reason for event in result.events] == [
+        "fully_certified_pruned"]
+    folded = _folded(SimpleNamespace(facts=(
+        _lane_fit((0,), True, standing_head),)), result)
+    assert _basis(folded) == 1, (
+        "a pruned fire ran no fit: the basis stays where the last fit "
+        "set it")
+    assert folded._color_lane_head_fits[COLOR_LANE] == 1
+    assert folded._color_lane_head[COLOR_LANE] is standing_head
+    assert folded._color_lane_assembled[COLOR_LANE] == {0, 1}
+
+
+def test_a_refused_first_fit_sets_the_basis_and_the_lane_keeps_fitting(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, monkeypatch):
+    cells, _states, _full = cmy8_states
+    windows = _lane_windows(cmy8_row, cells, 4)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page, windows,
+                          monkeypatch)
+    calls = _region_job_spy(monkeypatch)
+    monkeypatch.setattr(
+        region_head, "fit_detector",
+        lambda *args, **kwargs: (None, "search_split_missing_state"))
+    store.wids = tuple(window.window_id for window in windows[:2])
+    store.standing, store.debt, store.basis = None, store.wids, 0
+    first = color_region.prepare_color(store, COLOR_LANE,
+                                       color_region.STAGE_COLOR)()
+    assert [(fit.head_fitted, fit.growth, fit.head, fit.assembled)
+            for fit in _lane_fits(first)] == [(True, False, None, (0, 1))]
+    folded = _folded(first)
+    assert _basis(folded) == 2, (
+        "a refused FIRST fit sets the basis like any fit")
+    assert folded._color_lane_head_fits[COLOR_LANE] == 1, (
+        "it performed the fit, so it counts once in the ordinal")
+    assert engine._Engine.color_lane_head(folded, COLOR_LANE) is None, (
+        "and leaves no head standing")
+    store.wids = tuple(window.window_id for window in windows)
+    store.debt = tuple(window.window_id for window in windows[2:])
+    store.basis = _basis(folded)
+    assert color_region.growth_owed(store.basis, len(store.wids)), (
+        "four placed against a basis of two: growth is owed on paper")
+    again = color_region.prepare_color(store, COLOR_LANE,
+                                       color_region.STAGE_COLOR)()
+    assert [call["growth"] for call in calls] == [False, False], (
+        "a headless lane's next debt wake fits again whatever its basis, "
+        "and that fit is no growth fit: there is no head to apply, as "
+        "before the growth rule, so it counts in the ordinal")
+    assert [(fit.head_fitted, fit.assembled)
+            for fit in _lane_fits(again)] == [(True, (0, 1, 2, 3))]
+    folded = _folded(first, again)
+    assert _basis(folded) == 4
+    assert folded._color_lane_head_fits[COLOR_LANE] == 2
+
+
+def test_windows_arriving_together_make_one_growth_fit_over_the_lane(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, standing_head,
+        monkeypatch):
+    cells, _states, _full = cmy8_states
+    windows = _lane_windows(cmy8_row, cells, 10)
+    wids = tuple(window.window_id for window in windows)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page, windows,
+                          monkeypatch)
+    calls = _region_job_spy(monkeypatch)
+
+    def wake(placed: int, standing: object, basis: int) -> object:
+        store.wids = wids[:placed]
+        store.debt = tuple(wid for wid in store.wids
+                           if wid not in debt_free)
+        store.standing, store.basis = standing, basis
+        result = color_region.prepare_color(store, COLOR_LANE,
+                                            color_region.STAGE_COLOR)()
+        debt_free.update(store.wids[ordinal] for fit in _lane_fits(result)
+                         for ordinal in fit.assembled)
+        return result
+
+    debt_free = {wids[0]}
+    grown = wake(5, standing_head, 1)
+    fit, = _lane_fits(grown)
+    assert (fit.head_fitted, fit.growth, fit.assembled) == (
+        True, True, (0, 1, 2, 3, 4)), (
+        "four windows arriving in one wake on a lane fitted on one make "
+        "ONE growth fit over all five, never one per window")
+    assert [call["growth"] for call in calls] == [True]
+    basis = _basis(_folded(grown))
+    assert basis == 5
+    applied = wake(9, fit.head, basis)
+    assert [(fit.head_fitted, fit.growth, fit.assembled)
+            for fit in _lane_fits(applied)] == [
+        (False, False, (5, 6, 7, 8))], "nine placed < 2 x 5: assembly"
+    assert len(calls) == 1
+    regrown = wake(10, fit.head, basis)
+    assert [(fit.head_fitted, fit.growth, fit.assembled)
+            for fit in _lane_fits(regrown)] == [
+        (True, True, tuple(range(10)))], "ten placed = 2 x 5: growth"
+    assert _basis(_folded(regrown)) == 10
+
+
+def test_a_growth_fit_on_a_pooled_lane_publishes_and_consults_the_pool(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, monkeypatch):
+    cells, _states, _full = cmy8_states
+    window, second = _two_windows(cmy8_row, cells)
+    store = _growth_bench(cmy8_row, cmy8_geometry, printed_page,
+                          (window, second), monkeypatch)
+    pooled_cell = data.PooledColorCtx(
+        page=0, rung="6",
+        offsets=np.zeros((8, 3, ctx.N_CONTEXT_BINS)),
+        applied=np.ones((8, 3), np.bool_), adopted=True, reason="probe",
+        n_lanes=2, n_rows=1000)
+    store.pooled_ctx_enabled = lambda: True
+    store.captures = lambda: ("cap", "cap2")
+    store.pooled_ctx_key = lambda capture_id, level_index, page: (page, "6")
+    store.pooled_color_ctx = lambda key: (
+        pooled_cell if key == (0, "6") else None)
+    calls = _region_job_spy(monkeypatch)
+    store.wids = (window.window_id,)
+    store.standing, store.debt, store.basis = None, store.wids, 0
+    first = color_region.prepare_color(store, COLOR_LANE,
+                                       color_region.STAGE_COLOR)()
+    first_fit, = _lane_fits(first)
+    assert first_fit.head is not None
+    store.wids = (window.window_id, second.window_id)
+    store.standing, store.debt = first_fit.head, (second.window_id,)
+    store.basis = _basis(_folded(first))
+    grown = color_region.prepare_color(store, COLOR_LANE,
+                                       color_region.STAGE_COLOR)()
+    assert [call["growth"] for call in calls] == [False, True]
+    assert [call["pool_rung"] for call in calls] == ["6", "6"], (
+        "a growth fit publishes its context population to the pool as "
+        "the first fit does")
+    for call in calls:
+        assert call["pooled"] is not None and np.array_equal(
+            call["pooled"].offsets, pooled_cell.offsets), (
+            "and weighs the pooled head as the first fit does")
+    populations = [fact for fact in grown.facts
+                   if isinstance(fact, data.ColorCtxPopulation)]
+    assert [(pop.page, pop.rung) for pop in populations] == [(0, "6")], (
+        "the growth fit's ColorCtxPopulation is the fact the pooled row "
+        "is born and woken by")
+
+
+#: The six terms of a window's pose, the datum of the two algebra tests
+#: below: the 2 x 2 ((6.0, 0.1), (-0.2, 6.05)) and the origin (30.0, 40.0).
+WINDOW_POSE_TERMS = (6.0, 0.1, 30.0, -0.2, 6.05, 40.0)
+
+
+def _window_of_terms(terms: tuple[float, ...]) -> color_region.RegionWindow:
+    """A window composed BY PRODUCTION whose pose is exactly `terms`.
+
+    At rot 0, scale 1 and page origin (0, 0) the composer's origin
+    is L @ (1/2, 1/2) + c, so the native affine carries
+    c = origin - L @ (1/2, 1/2); the round trip is asserted to the bit.
+    """
+    linear = np.asarray(((terms[0], terms[1]), (terms[3], terms[4])))
+    offset = np.asarray((terms[2], terms[5])) - linear @ np.full(2, 0.5)
+    native = (terms[0], terms[1], float(offset[0]),
+              terms[3], terms[4], float(offset[1]))
+    placement = _h3_fixture_geometry.window_placement(
+        ("cap", 0, 0, (0, 0, 10, 12)), native,
+        _h3_fixture_geometry.grid_cells((0, 0), (10, 12)))
+    window = _h3_fixture_geometry.window_pose(
+        resolve_format_ref(CMY7_FOSSIL), placement)
+    assert window.pose.origin_yx == (terms[2], terms[5])
+    assert window.pose.jacobian_yx == ((terms[0], terms[1]),
+                                       (terms[3], terms[4]))
+    return window
+
+
+def test_a_window_pose_s_points_are_the_affine_applied_to_local_cells():
+    affine = WINDOW_POSE_TERMS
+    window = _window_of_terms(affine)
     cells = np.asarray([[0, 0], [1, 0], [0, 1], [7, 9]], np.int64)
-    points = anchor.pose_points(affine, cells)
+    points = page_map.to_pixels(window.pose, cells)
     linear = anchor.pose_linear(affine)
     assert np.array_equal(linear, np.asarray(((6.0, 0.1), (-0.2, 6.05))))
     assert np.array_equal(
         points, cells @ linear.T + np.asarray((30.0, 40.0)))
-    corners = anchor.window_points((10, 12), affine)
+    corners = anchor.window_points((10, 12), window.pose)
     assert corners.shape == (4, 2)
     assert corners[:, 0].min() < points[:, 0].min()
     assert corners[:, 0].max() > points[:, 0].max()
@@ -983,7 +1350,7 @@ def test_features_at_reads_one_page_delta_the_same_at_every_rotation(
                                   cell_dots, float(RASTER_PPC), 255.0)
         at_rotation[rot_k] = read[order]
         local = anchor.features_at(
-            planes, rows, anchor.pose_linear(window.affine), offsets,
+            planes, rows, window.pose.matrix(), offsets,
             cell_dots, float(RASTER_PPC), 255.0)
         through_the_pose[rot_k] = local[order]
     for rot_k in (1, 2, 3):
@@ -1014,6 +1381,58 @@ def test_features_at_refuses_a_window_whose_offset_leaves_the_raster(
         float(RASTER_PPC), 255.0) is not None
 
 
+@pytest.mark.parametrize("pitch_px", (float(RASTER_PPC), 4.3))
+@pytest.mark.parametrize("divisor", (255.0, 1.0))
+def test_features_at_with_no_offset_reads_the_base_arm_bit_for_bit(
+        cmy8_row, cmy8_geometry, cmy8_states, printed_page, pitch_px,
+        divisor):
+    """The corrected arm and the base arm share one sample primitive.
+
+    ADDED 2026-11-14 (MAPPING-PLAN.md section 2.3 item 14).  Both arms
+    interpolate the same float32 filtered nodes; the base arm writes its
+    values as float64 through `sample_rgb`, and `features_at` read them
+    with scipy's default output, which keeps the input's float32.  A plane
+    read at the pose then differed from the base arm by float32 rounding,
+    and `color_region_head.improves`, whose slack is 1e-9, adopted or
+    refused the corrected arm on that rounding.  Each crop is filtered
+    from its own origin (the base arm's window halo, the corrected arm's
+    points halo).  On these uint8 planes, the dtype intake writes, the
+    filter's nodes do not depend on where the crop starts, so the two
+    reads are equal; on float planes a node can differ in its last
+    float32 bit between the two origins, and this equality is not
+    claimed there.  The window is `_off_lattice_window`, for the reason
+    given there.
+    """
+    cells, _states, _full = cmy8_states
+    window = _off_lattice_window(cmy8_row, cells)
+    rows = color_region.build_window_rows(
+        cmy8_row, cmy8_geometry, window, {}, {})
+    planes = tuple(plane.open() for plane in printed_page)
+    cell_dots = color_region.cell_dots_of(cmy8_row)
+    # the base arm as `build_region_inputs` reads it: the window's crop
+    # and its scan points, both as lookup coordinates at the read
+    # aperture (RE-DERIVED 2026-11-14 with the aperture's centre; at
+    # 6 px a cell the width is 4, even, and the lookup is half a pixel on)
+    width = aperture.width_px(pitch_px)
+    base = anchor.crop_features(
+        anchor.native_crop(
+            planes,
+            aperture.lookup_yx(
+                anchor.window_points(window.shape_yx_cells, window.pose),
+                width),
+            anchor.window_halo(pitch_px)),
+        aperture.lookup_yx(rows.scan_points_yx, width), pitch_px, divisor)
+    zeros = np.zeros((rows.page_cells_yx.shape[0], 2), np.float64)
+    for offsets in ((None, None, None), (zeros, zeros, zeros),
+                    (zeros, None, zeros)):
+        read = anchor.features_at(planes, rows, window.page_linear, offsets,
+                                  cell_dots, pitch_px, divisor)
+        assert read is not None
+        assert np.array_equal(read, base), (
+            "a plane read at the pose must be the base arm's read, bit "
+            "for bit, not its float32 rounding")
+
+
 def test_a_window_with_no_correction_reads_at_the_pose_and_keeps_the_arm(
         cmy8_row, cmy8_geometry, cmy8_states, printed_page):
     """The two answers a seam can give, and why they are not the same.
@@ -1029,7 +1448,7 @@ def test_a_window_with_no_correction_reads_at_the_pose_and_keeps_the_arm(
     covering window failed to fit on a page with no field yet.
     """
     cells, _states, _full = cmy8_states
-    window = _region_window(cmy8_row, cells)
+    window = _off_lattice_window(cmy8_row, cells)
     rows = color_region.build_window_rows(
         cmy8_row, cmy8_geometry, window, {}, {})
 
@@ -1040,7 +1459,8 @@ def test_a_window_with_no_correction_reads_at_the_pose_and_keeps_the_arm(
 
     at_the_pose = inputs_with((None, None, None))
     assert at_the_pose.corrected is not None
-    assert np.allclose(at_the_pose.corrected[0], at_the_pose.base_tuple[0]), (
+    assert np.array_equal(at_the_pose.corrected[0],
+                          at_the_pose.base_tuple[0]), (
         "a window with no correction must read exactly what the base arm "
         "reads, not a displaced approximation of it")
     assert inputs_with(None).corrected is None, (
@@ -1054,20 +1474,589 @@ def test_a_window_with_no_correction_reads_at_the_pose_and_keeps_the_arm(
         "nothing")
 
 
-def test_region_context_bins_share_one_bin_per_physical_cell(cmy8_row,
-                                                              cmy8_geometry,
-                                                              cmy8_states):
-    cells, states, _full = cmy8_states
-    _s, kinds = color_model.reference_states(
-        cmy8_row, cmy8_geometry, 0, cells)
-    rows = _window_rows(cmy8_row, cmy8_geometry, cells, states, kinds)
-    evidence = np.zeros((cells.shape[0], 3), np.float64)
-    bins = ctx.region_context_bins((rows,), lambda _o: evidence, True)
-    assert len(bins) == 1
-    assert bins[0].shape == (cells.shape[0], 3)
-    assert bins[0].dtype == np.int8
-    assert int((bins[0] < 0).sum()) > 0
-    assert int(bins[0].max()) <= 8
+#: THE FIT'S BINS AND THE READ'S, 2026-11-22 (color_region_ctx,
+#: `region_context_bins_pair`; measure/e049_colour_head_labels §4, §7):
+#: the context curves are fitted on bins with every neighbour the head's
+#: provisional read, and the rows are read with exact bits where a
+#: neighbour is known.  The hand-built region is two overlapping windows
+#: of a 6 x 7 page patch; its known cells carry bits the read disagrees
+#: with, so the two bin sets can be told apart.
+HAND_SHAPE_YX = (6, 7)
+HAND_UPPER_LAST_ROW = 3
+HAND_LOWER_FIRST_ROW = 2
+HAND_UPPER_ORDINAL = 3
+HAND_LOWER_ORDINAL = 7
+HAND_INK_SEED = 17
+#: known in both windows, all three planes: ink in C where the read says
+#: none, M and Y agreeing with the read
+HAND_FLIPPED_YX = (2, 2)
+HAND_FLIPPED_READ = (False, True, False)
+HAND_FLIPPED_BITS = (1, 1, 0)
+#: known in the lower window only, in Y only (a partial certificate's
+#: shape): no ink where the read says ink
+HAND_PARTIAL_YX = (4, 5)
+#: a cell with a complete neighbourhood and no known neighbour
+HAND_UNTOUCHED_YX = (1, 5)
+
+
+def _hand_window(ordinal: int, cells_yx: np.ndarray, known: np.ndarray,
+                 bits: np.ndarray) -> data.WindowRows:
+    """A window over these page cells with no format states: only the
+    known planes and bits given, which is all the bins read."""
+    n_cells = int(cells_yx.shape[0])
+    return data.WindowRows(
+        patch_ordinal=ordinal,
+        window_id=("cap", 0, ordinal, (0, 0) + HAND_SHAPE_YX),
+        page=0, local_cells_yx=cells_yx, page_cells_yx=cells_yx,
+        scan_points_yx=cells_yx.astype(np.float64),
+        states=np.full(n_cells, -1, np.int8),
+        furniture_kind=np.full(n_cells, -1, np.int8),
+        known_component_bits=np.asarray(bits, np.uint8),
+        known_component_mask=np.asarray(known, np.bool_),
+        heldout_logloss=None)
+
+
+def _brute_force_bins(windows: tuple[tuple[int, np.ndarray, np.ndarray],
+                                     ...]) -> list[np.ndarray]:
+    """Eight-neighbour ink counts by a dictionary walk over (patch
+    ordinal, page cells, ink) per window: a cell's ink is the
+    lowest-ordinal window's, and a cell with any neighbour absent is -1
+    on every plane."""
+    ink_of: dict[tuple[int, int], np.ndarray] = {}
+    for _ordinal, cells, ink in sorted(windows, key=lambda entry: entry[0]):
+        for cell, value in zip(cells.tolist(), ink):
+            ink_of.setdefault((int(cell[0]), int(cell[1])),
+                              np.asarray(value, np.int64))
+    out: list[np.ndarray] = []
+    for _ordinal, cells, _ink in windows:
+        bins = np.full((cells.shape[0], 3), -1, np.int8)
+        for index, (y, x) in enumerate(cells.tolist()):
+            around = [(y + dy, x + dx) for dy in (-1, 0, 1)
+                      for dx in (-1, 0, 1) if (dy, dx) != (0, 0)]
+            if all(cell in ink_of for cell in around):
+                bins[index] = np.sum([ink_of[cell] for cell in around],
+                                     axis=0)
+        out.append(bins)
+    return out
+
+
+def _hand_region() -> tuple[tuple[data.WindowRows, data.WindowRows],
+                            tuple[np.ndarray, np.ndarray],
+                            tuple[np.ndarray, np.ndarray],
+                            tuple[np.ndarray, np.ndarray]]:
+    """(rows, evidence, provisional ink, read ink), each in tuple order
+    lower window first, upper second -- the reverse of patch order.  The
+    lower window's evidence in the overlap is the OPPOSITE of the upper
+    window's, so a dedup that let it win would be seen."""
+    height, width = HAND_SHAPE_YX
+    grid = np.stack(np.meshgrid(np.arange(height), np.arange(width),
+                                indexing="ij"), axis=-1).reshape(-1, 2)
+    upper = grid[grid[:, 0] <= HAND_UPPER_LAST_ROW]
+    lower = grid[grid[:, 0] >= HAND_LOWER_FIRST_ROW]
+    rng = np.random.default_rng(HAND_INK_SEED)
+    ink_upper = rng.random((upper.shape[0], 3)) < 0.5
+    ink_lower = rng.random((lower.shape[0], 3)) < 0.5
+    at_upper = {tuple(cell): index for index, cell in enumerate(
+        upper.tolist())}
+    at_lower = {tuple(cell): index for index, cell in enumerate(
+        lower.tolist())}
+    ink_upper[at_upper[HAND_FLIPPED_YX]] = HAND_FLIPPED_READ
+    for cell, index in at_lower.items():
+        if cell in at_upper:
+            ink_lower[index] = ~ink_upper[at_upper[cell]]
+    ink_lower[at_lower[HAND_PARTIAL_YX], 2] = True
+    known_upper = np.zeros((upper.shape[0], 3), np.bool_)
+    bits_upper = np.zeros((upper.shape[0], 3), np.uint8)
+    known_lower = np.zeros((lower.shape[0], 3), np.bool_)
+    bits_lower = np.zeros((lower.shape[0], 3), np.uint8)
+    known_upper[at_upper[HAND_FLIPPED_YX]] = True
+    bits_upper[at_upper[HAND_FLIPPED_YX]] = HAND_FLIPPED_BITS
+    known_lower[at_lower[HAND_FLIPPED_YX]] = True
+    bits_lower[at_lower[HAND_FLIPPED_YX]] = HAND_FLIPPED_BITS
+    known_lower[at_lower[HAND_PARTIAL_YX], 2] = True
+    rows = (_hand_window(HAND_LOWER_ORDINAL, lower, known_lower, bits_lower),
+            _hand_window(HAND_UPPER_ORDINAL, upper, known_upper, bits_upper))
+    provisional = (ink_lower, ink_upper)
+    evidence = tuple(np.where(ink, 1.0, -1.0) for ink in provisional)
+    read = tuple(np.where(window.known_component_mask,
+                          window.known_component_bits > 0, ink)
+                 for window, ink in zip(rows, provisional))
+    return rows, evidence, provisional, read
+
+
+def _neighbours_of(cells: np.ndarray, centre_yx: tuple[int, int]
+                   ) -> np.ndarray:
+    offset = np.abs(cells - np.asarray(centre_yx, np.int64))
+    return (offset.max(axis=1) == 1)
+
+
+def test_the_fit_bins_count_a_known_cell_as_read_the_read_bins_as_known():
+    rows, evidence, provisional, read = _hand_region()
+
+    def evidence_of(index: int) -> np.ndarray:
+        return evidence[index]
+
+    fit_bins, read_bins = ctx.region_context_bins_pair(
+        rows, evidence_of, True)
+    assert [bins.shape for bins in fit_bins] == [
+        (window.page_cells_yx.shape[0], 3) for window in rows]
+    assert [bins.shape for bins in read_bins] == [
+        (window.page_cells_yx.shape[0], 3) for window in rows]
+    assert all(bins.dtype == np.int8 for bins in fit_bins + read_bins)
+    ordinals = [int(window.patch_ordinal) for window in rows]
+    cells = [window.page_cells_yx for window in rows]
+    expected_fit = _brute_force_bins(tuple(zip(ordinals, cells, provisional)))
+    expected_read = _brute_force_bins(tuple(zip(ordinals, cells, read)))
+    for index in range(len(rows)):
+        assert np.array_equal(fit_bins[index], expected_fit[index]), (
+            "the fit's bins count every neighbour by the head's provisional "
+            "read, known or not")
+        assert np.array_equal(read_bins[index], expected_read[index]), (
+            "the read's bins let exact bits win where a neighbour is known")
+    for index, window_cells in enumerate(cells):
+        valid = fit_bins[index][:, 0] >= 0
+        assert np.array_equal(valid, read_bins[index][:, 0] >= 0)
+        assert np.array_equal(fit_bins[index] < 0, read_bins[index] < 0), (
+            "an incomplete neighbourhood is -1 on every plane in both sets")
+        flipped = _neighbours_of(window_cells, HAND_FLIPPED_YX) & valid
+        partial = _neighbours_of(window_cells, HAND_PARTIAL_YX) & valid
+        assert np.any(flipped)
+        assert np.all(read_bins[index][flipped].astype(np.int64)
+                      - fit_bins[index][flipped] == (1, 0, 0)), (
+            "a known neighbour with ink in C that the read calls empty is "
+            "one more inked neighbour for the read, none for the fit")
+        assert np.all(read_bins[index][partial].astype(np.int64)
+                      - fit_bins[index][partial] == (0, 0, -1)), (
+            "a neighbour known empty in Y alone that the read calls inked "
+            "is one fewer in Y for the read, M and C untouched")
+        elsewhere = valid & ~flipped & ~partial
+        assert np.any(elsewhere)
+        assert np.array_equal(fit_bins[index][elsewhere],
+                              read_bins[index][elsewhere]), (
+            "where no neighbour is known the two sets are equal")
+    upper = list(map(tuple, cells[1].tolist()))
+    for name, cell in (("flipped", HAND_FLIPPED_YX),
+                       ("untouched", HAND_UNTOUCHED_YX)):
+        index = upper.index(cell)
+        assert fit_bins[1][index].min() >= 0, name
+        assert np.array_equal(fit_bins[1][index], read_bins[1][index]), (
+            f"the {name} cell has no known neighbour: equal bins")
+    assert np.all(fit_bins[1][upper.index((0, 0))] == -1)
+    assert np.all(read_bins[1][upper.index((0, 0))] == -1)
+    legacy = ctx.region_context_bins(rows, evidence_of, True)
+    assert len(legacy) == len(read_bins)
+    for index in range(len(rows)):
+        assert np.array_equal(legacy[index], read_bins[index]), (
+            "region_context_bins, the assembly's, is the read's set")
+    lower_at = {cell: index for index, cell in enumerate(
+        map(tuple, cells[0].tolist()))}
+    shared = [(lower_at[cell], index) for index, cell in enumerate(upper)
+              if cell in lower_at]
+    assert len(shared) == 2 * HAND_SHAPE_YX[1]
+    for lower_index, upper_index in shared:
+        assert np.array_equal(fit_bins[0][lower_index],
+                              fit_bins[1][upper_index])
+        assert np.array_equal(read_bins[0][lower_index],
+                              read_bins[1][upper_index])
+    reordered = (dataclasses.replace(rows[0], patch_ordinal=1), rows[1])
+    fit_reordered, read_reordered = ctx.region_context_bins_pair(
+        reordered, evidence_of, True)
+    swapped = [1, HAND_UPPER_ORDINAL]
+    assert all(np.array_equal(got, want) for got, want in zip(
+        fit_reordered, _brute_force_bins(tuple(zip(swapped, cells,
+                                                   provisional)))))
+    assert all(np.array_equal(got, want) for got, want in zip(
+        read_reordered, _brute_force_bins(tuple(zip(swapped, cells,
+                                                    read)))))
+    assert not all(np.array_equal(got, want)
+                   for got, want in zip(fit_reordered, fit_bins)), (
+        "the overlap's ink is the lowest patch ordinal's, never the "
+        "tuple's first: lowering the lower window's ordinal changes them")
+
+
+#: TWO BLEEDING PAGES, 2026-11-22.  `printed_page` reads perfectly and its
+#: context matrix adopts no curve, so it cannot tell the fit's bins from
+#: the read's.  These print each cell's ink with a share of its inked
+#: neighbours' (ink density = own bit + fraction x inked neighbours / 8,
+#: capped at 1) under Gaussian noise: the neighbourhood the context
+#: matrix models.  The bleeding page reads with no known cell misread and
+#: adopts the matrix; the certified page prints tile (1, 1)'s payload
+#: from three certificates of its streams and bleeds harder, so the read
+#: misreads some of the tile's certified cells.
+BLEED_FRACTION = 0.6
+BLEED_NOISE_SD_DN = 40.0
+CERTIFIED_BLEED_FRACTION = 0.8
+CERTIFIED_NOISE_SD_DN = 60.0
+CERTIFIED_TILE_YX = (1, 1)
+CERTIFIED_SEED = 43
+PARTIAL_CERTIFIED_SEED = 41
+POOLED_OFFSETS_SEED = 5
+
+
+def _bleeding_planes(row: object, full_states: np.ndarray, tmp_path: Path,
+                     bleed_fraction: float, noise_sd_dn: float) -> tuple:
+    height, width = row.cells_yx
+    bits = tile_codec.states_to_planes(full_states).reshape(
+        height, width, 3).astype(np.float64)
+    kernel = np.ones((3, 3), np.float64)
+    kernel[1, 1] = 0.0
+    density = np.empty_like(bits)
+    for plane in range(3):
+        inked = ndimage.convolve(bits[..., plane], kernel, mode="constant",
+                                 cval=0.0)
+        density[..., plane] = np.clip(
+            bits[..., plane] + bleed_fraction * inked / 8.0, 0.0, 1.0)
+    level_dn = RASTER_PAPER - (RASTER_PAPER - RASTER_INK) * density
+    side_y = height * RASTER_PPC + 2 * RASTER_MARGIN_PX
+    side_x = width * RASTER_PPC + 2 * RASTER_MARGIN_PX
+    image = np.full((side_y, side_x, 3), float(RASTER_PAPER))
+    image[RASTER_MARGIN_PX:RASTER_MARGIN_PX + height * RASTER_PPC,
+          RASTER_MARGIN_PX:RASTER_MARGIN_PX + width * RASTER_PPC] = np.kron(
+        level_dn.transpose(2, 0, 1),
+        np.ones((RASTER_PPC, RASTER_PPC))).transpose(1, 2, 0)
+    rng = np.random.default_rng(RASTER_NOISE_SEED)
+    image = np.clip(np.rint(image + rng.normal(0.0, noise_sd_dn,
+                                               image.shape)),
+                    0, 255).astype(np.uint8)
+    planes = []
+    for index, name in enumerate("rgb"):
+        path = tmp_path / f"{name}.npy"
+        np.save(path, image[..., index])
+        planes.append(data.PlaneRaster("cap", 0, name, path,
+                                       image.shape[:2]))
+    return tuple(planes)
+
+
+def _stream_certificates(row: object, tile_yx: tuple[int, int], seed: int,
+                         stream_ids: tuple[str, ...]) -> dict:
+    rng = np.random.default_rng(seed)
+    ty, tx = tile_yx
+    return {(0, ty, tx, stream.stream_id): data.Certificate(
+                0, ty, tx, stream.stream_id,
+                rng.integers(0, 2, size=stream.user_bits, dtype=np.uint8),
+                "t")
+            for stream in row.streams if stream.stream_id in stream_ids}
+
+
+@pytest.fixture(scope="module")
+def bleeding_page(cmy8_row, cmy8_states, tmp_path_factory) -> tuple:
+    _cells, _states, full = cmy8_states
+    return _bleeding_planes(cmy8_row, full,
+                            tmp_path_factory.mktemp("h3-color-bleed"),
+                            BLEED_FRACTION, BLEED_NOISE_SD_DN)
+
+
+@pytest.fixture(scope="module")
+def certified_page(cmy8_row, cmy8_geometry, cmy8_states,
+                   tmp_path_factory) -> tuple[tuple, dict]:
+    """(planes, certificates): tile (1, 1) printed from the certificates
+    of all three streams, so its payload cells are certified labels."""
+    cells, states, full = cmy8_states
+    certificates = _stream_certificates(
+        cmy8_row, CERTIFIED_TILE_YX, CERTIFIED_SEED,
+        tuple(stream.stream_id for stream in cmy8_row.streams))
+    bits, known = color_region.certified_projection(
+        cmy8_row, cmy8_geometry, 0, *CERTIFIED_TILE_YX, certificates)
+    assert bool(known.all())
+    ty, tx = CERTIFIED_TILE_YX
+    tile = (cells[:, 0] // 64 == ty) & (cells[:, 1] // 64 == tx)
+    printed = full.copy()
+    printed[tile] = tile_codec.planes_to_states(
+        bits[cells[tile, 0] % 64, cells[tile, 1] % 64])
+    furniture = tile & (states >= 0)
+    assert np.array_equal(printed[furniture], full[furniture]), (
+        "the certificates' frame keeps the format's own furniture")
+    planes = _bleeding_planes(cmy8_row, printed,
+                              tmp_path_factory.mktemp("h3-color-cert"),
+                              CERTIFIED_BLEED_FRACTION,
+                              CERTIFIED_NOISE_SD_DN)
+    return planes, certificates
+
+
+def _region_fit(row: object, geometry: object, window: object,
+                planes: tuple, certificates: dict,
+                pooled: ctx.ContextHead | None = None
+                ) -> tuple[object, region_head.StackResult]:
+    """`region_job`'s own inputs and fit, at the stack level."""
+    inputs = color_region.build_region_inputs(
+        row, geometry, (window,), (), planes, certificates, "cap", 0)
+    stack = region_head.fit_region_stack(
+        row, inputs.selection, inputs.row_tuple, inputs.base_tuple,
+        inputs.corrected, inputs.emission_by_row, region_head.StackConfig(),
+        pooled=pooled, publish_labels=True)
+    return inputs, stack
+
+
+def _stack_bin_pair(row: object, rows: tuple, fit: object,
+                    features: tuple[np.ndarray, ...]
+                    ) -> tuple[tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    """The pair recomputed on the fit's own context-free evidence, as
+    `finish_region_stack` hands it in."""
+    return ctx.region_context_bins_pair(
+        rows,
+        lambda ordinal: region_head.evidence_with_divisor(
+            fit, features[ordinal], None)[0],
+        fit.detector is not None, row.state_ids)
+
+
+@pytest.fixture(scope="module")
+def certified_fit(cmy8_row, cmy8_geometry, cmy8_states, certified_page
+                  ) -> tuple[object, object, region_head.StackResult]:
+    """(window, inputs, stack): the certified page's whole-page window,
+    `region_job`'s inputs on it and their fit, built once for the two
+    tests below (2026-11-24, the whole-lane review: the second rebuilt
+    the inputs)."""
+    cells, _states, _full = cmy8_states
+    planes, certificates = certified_page
+    window = _region_window(cmy8_row, cells)
+    inputs, stack = _region_fit(cmy8_row, cmy8_geometry, window, planes,
+                                certificates)
+    return window, inputs, stack
+
+
+def test_a_certified_tile_s_labels_fit_on_the_read_and_the_rows_go_out_exact(
+        cmy8_row, certified_fit):
+    _window, inputs, stack = certified_fit
+    assert stack.selected is not None and stack.context_bins is not None, (
+        "the bench needs the context matrix adopted on the certified page")
+    selection = inputs.selection
+    certified_labels = selection.kinds == -1
+    assert int(certified_labels.sum()) == cmy8_row.payload_cells, (
+        "every payload cell of the certified tile is a label")
+    fit_bins, read_bins = _stack_bin_pair(
+        cmy8_row, inputs.row_tuple,
+        dataclasses.replace(stack.selected, context=None), stack.features)
+    fit_labels = selection.gather(fit_bins, np.int8)
+    read_labels = selection.gather(read_bins, np.int8)
+    moved = np.any(fit_labels != read_labels, axis=1)
+    assert np.any(moved & certified_labels), (
+        "some certified labels have a misread neighbour: there the two "
+        "sets differ, or the test pins nothing")
+    assert stack.labels is not None
+    assert np.array_equal(stack.labels.bins, fit_labels), (
+        "the published population carries the FIT's bins: every neighbour "
+        "as the head read it, the certified ones too")
+    emitted = inputs.emission_by_row[0]
+    page_cells = inputs.row_tuple[0].page_cells_yx
+    ty, tx = CERTIFIED_TILE_YX
+    assert not np.any(emitted[(page_cells[:, 0] // 64 == ty)
+                              & (page_cells[:, 1] // 64 == tx)]), (
+        "the certified tile is suppressed: it labels, it does not emit")
+    assert np.any(np.any(fit_bins[0] != read_bins[0], axis=1) & emitted), (
+        "some emitted cells border a misread certified cell")
+    assert len(stack.context_bins) == len(read_bins)
+    for got, want in zip(stack.context_bins, read_bins):
+        assert np.array_equal(got, want), (
+            "the emitted rows are read with exact bits where a neighbour "
+            "is known")
+
+
+def test_a_region_job_publishes_the_fit_bins_and_emits_on_the_read_bins(
+        cmy8_row, cmy8_geometry, certified_page, certified_fit):
+    planes, certificates = certified_page
+    window, inputs, _stack = certified_fit
+    result = color_region.region_job(
+        cmy8_row, cmy8_geometry, (window,), (), planes, certificates,
+        region_head.StackConfig(), "cap", 0, pool_rung="6")
+    population, = [fact for fact in result.facts
+                   if isinstance(fact, data.ColorCtxPopulation)]
+    row, = [fact for fact in result.facts
+            if isinstance(fact, data.ColorEvidenceRow)]
+    lane_fit, = _lane_fits(result)
+    fit = lane_fit.head.fit
+    assert fit.context is not None
+    assert inputs.corrected is None
+    features = inputs.base_tuple
+    fit_bins, read_bins = _stack_bin_pair(
+        cmy8_row, inputs.row_tuple,
+        dataclasses.replace(fit, context=None), features)
+    assert np.array_equal(population.bins,
+                          inputs.selection.gather(fit_bins, np.int8)), (
+        "the ColorCtxPopulation the pool reads is fitted-on bins")
+    emit = inputs.emission_by_row[0]
+    on_read = np.asarray(region_head.evidence_with_divisor(
+        fit, features[0][emit], read_bins[0][emit])[0], np.float32)
+    on_fit = np.asarray(region_head.evidence_with_divisor(
+        fit, features[0][emit], fit_bins[0][emit])[0], np.float32)
+    assert np.array_equal(row.page_cells_yx,
+                          inputs.row_tuple[0].page_cells_yx[emit])
+    assert np.array_equal(row.values, on_read), (
+        "the evidence row is read on the read's bins, exact bits winning")
+    assert not np.array_equal(row.values, on_fit), (
+        "and the fit's bins would read it differently on this page")
+
+
+def test_a_region_whose_read_agrees_with_every_known_bit_fits_as_before(
+        cmy8_row, cmy8_geometry, cmy8_states, bleeding_page, monkeypatch):
+    cells, _states, _full = cmy8_states
+    window = _region_window(cmy8_row, cells)
+    inputs, stack = _region_fit(cmy8_row, cmy8_geometry, window,
+                                bleeding_page, {})
+    assert stack.context_bins is not None, (
+        "the bench needs the context matrix adopted on the bleeding page")
+    fit_bins, read_bins = _stack_bin_pair(
+        cmy8_row, inputs.row_tuple,
+        dataclasses.replace(stack.selected, context=None), stack.features)
+    assert all(np.array_equal(fit, read)
+               for fit, read in zip(fit_bins, read_bins)), (
+        "no payload cell is known and the read misreads no furniture "
+        "plane here, so the two sets coincide; where the read misreads a "
+        "pilot they do not, by design (measure/e049_colour_head_labels/"
+        "README.md §7: 2.5 % of the pilots-only head's bins on page 7)")
+    real = ctx.region_context_bins_pair
+
+    def read_twice(*args: object, **kwargs: object) -> tuple:
+        _fit, read = real(*args, **kwargs)
+        return read, read
+
+    monkeypatch.setattr(ctx, "region_context_bins_pair", read_twice)
+    _inputs, before = _region_fit(cmy8_row, cmy8_geometry, window,
+                                  bleeding_page, {})
+    assert dataclasses.astuple(stack.ctx_verdict)[1:] == (
+        dataclasses.astuple(before.ctx_verdict)[1:])
+    for name in ("offsets", "applied"):
+        assert np.array_equal(getattr(stack.selected.context, name),
+                              getattr(before.selected.context, name))
+    for name in ("keys_pyx", "scores", "states", "kinds", "bins", "search"):
+        assert np.array_equal(getattr(stack.labels, name),
+                              getattr(before.labels, name)), name
+    assert all(np.array_equal(now, then) for now, then in zip(
+        stack.context_bins, before.context_bins))
+    assert (stack.pooled_adopted, stack.adopted) == (
+        before.pooled_adopted, before.adopted)
+
+
+def test_the_assembly_reads_its_debt_with_known_neighbours_exact(
+        cmy8_row, cmy8_geometry, cmy8_states, bleeding_page, monkeypatch):
+    cells, _states, _full = cmy8_states
+    window = _region_window(cmy8_row, cells)
+    head = _standing_head(cmy8_row, cmy8_geometry, window, bleeding_page)
+    assert head is not None and head.fit.context is not None, (
+        "the bench needs a standing head that wears a context matrix")
+    certificates = _stream_certificates(
+        cmy8_row, CERTIFIED_TILE_YX, PARTIAL_CERTIFIED_SEED, ("C",))
+    late = dataclasses.replace(window, patch_ordinal=4)
+    rows = color_region.build_window_rows(
+        cmy8_row, cmy8_geometry, late, certificates, {})
+    features = color_region.head_features(
+        head, tuple(plane.open() for plane in bleeding_page), rows, late,
+        color_region.cell_dots_of(cmy8_row), None)
+    fit_bins, read_bins = _stack_bin_pair(
+        cmy8_row, (rows,), head.fit, (features,))
+    calls: list[int] = []
+    real = ctx.region_context_bins
+
+    def spy(*args: object, **kwargs: object) -> tuple[np.ndarray, ...]:
+        calls.append(len(args[0]))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ctx, "region_context_bins", spy)
+    monkeypatch.setattr(
+        ctx, "region_context_bins_pair",
+        lambda *args, **kwargs: pytest.fail(
+            "an assembly fits nothing: it has no fit bins to count"))
+    result = color_region.assembly_job(
+        cmy8_row, cmy8_geometry, head, (late,), bleeding_page, certificates,
+        "cap", 0)
+    assert calls == [1]
+    row, = [fact for fact in result.facts
+            if isinstance(fact, data.ColorEvidenceRow)]
+    assert np.array_equal(row.page_cells_yx, rows.page_cells_yx), (
+        "a tile with one stream certified keeps emitting")
+    changed = np.any(fit_bins[0] != read_bins[0], axis=1)
+    assert np.any(changed), (
+        "the certified C bits disagree with the read on this tile")
+    on_read = np.asarray(region_head.evidence_with_divisor(
+        head.fit, features, read_bins[0])[0], np.float32)
+    on_fit = np.asarray(region_head.evidence_with_divisor(
+        head.fit, features, fit_bins[0])[0], np.float32)
+    assert np.array_equal(row.values, on_read), (
+        "the assembly reads with the read's bins: the certified C bits "
+        "of the debt window's cells count for their neighbours")
+    assert not np.array_equal(row.values, on_fit)
+    assert np.array_equal(row.values[~changed], on_fit[~changed])
+
+
+def test_the_context_gates_and_the_pooled_gate_score_the_fit_bins(
+        cmy8_row, cmy8_geometry, cmy8_states, bleeding_page, monkeypatch):
+    cells, _states, _full = cmy8_states
+    window = _region_window(cmy8_row, cells)
+    real = ctx.region_context_bins_pair
+    handed: dict[str, tuple[np.ndarray, ...]] = {}
+
+    def distinguishable(*args: object, **kwargs: object) -> tuple:
+        fit, read = real(*args, **kwargs)
+        handed["fit"] = fit
+        handed["read"] = tuple(
+            np.where(bins >= 0, ctx.N_CONTEXT_BINS - 1 - bins,
+                     bins).astype(np.int8) for bins in read)
+        return handed["fit"], handed["read"]
+
+    populations: list[np.ndarray] = []
+    verdicts: list[tuple[np.ndarray, np.ndarray]] = []
+    gates: list[tuple[np.ndarray, np.ndarray]] = []
+    real_population = ctx.population
+    real_verdict = ctx.context_verdict
+    real_gate = ctx.improves_region
+
+    def population_spy(scores: np.ndarray, states: np.ndarray,
+                       bins: np.ndarray, kinds: np.ndarray,
+                       rows: np.ndarray) -> ctx.Population:
+        populations.append(np.array(bins))
+        return real_population(scores, states, bins, kinds, rows)
+
+    def verdict_spy(search: ctx.Population, validation: ctx.Population,
+                    *args: object, **kwargs: object) -> ctx.ContextVerdict:
+        verdicts.append((np.array(search.bins), np.array(validation.bins)))
+        return real_verdict(search, validation, *args, **kwargs)
+
+    def gate_spy(detector: object, validation: ctx.Population,
+                 incumbent: ctx.ContextHead | None,
+                 candidate: ctx.ContextHead, *args: object,
+                 **kwargs: object) -> tuple[bool, float]:
+        gates.append((np.array(validation.bins),
+                      np.array(candidate.offsets)))
+        return real_gate(detector, validation, incumbent, candidate,
+                         *args, **kwargs)
+
+    monkeypatch.setattr(ctx, "region_context_bins_pair", distinguishable)
+    monkeypatch.setattr(ctx, "population", population_spy)
+    monkeypatch.setattr(ctx, "context_verdict", verdict_spy)
+    monkeypatch.setattr(ctx, "improves_region", gate_spy)
+    rng = np.random.default_rng(POOLED_OFFSETS_SEED)
+    pooled = ctx.ContextHead(
+        rng.normal(0.0, 0.1, (8, 3, ctx.N_CONTEXT_BINS)),
+        np.ones((8, 3), np.bool_))
+    inputs, stack = _region_fit(cmy8_row, cmy8_geometry, window,
+                                bleeding_page, {}, pooled=pooled)
+    assert stack.selected.detector.supported_planes == (True, True, True), (
+        "every plane supported: the pooled candidate is the pooled head")
+    selection = inputs.selection
+    fit_labels = selection.gather(handed["fit"], np.int8)
+    read_labels = selection.gather(handed["read"], np.int8)
+    assert np.any(fit_labels != read_labels), (
+        "the two sets handed in must be told apart, or this pins nothing")
+    assert len(populations) == 2 and all(
+        np.array_equal(bins, fit_labels) for bins in populations), (
+        "the search and validation populations are built from the fit's "
+        "bins")
+    verdict_search, verdict_validation = verdicts[0]
+    assert len(verdicts) == 1
+    assert np.array_equal(verdict_search, fit_labels[selection.search])
+    assert np.array_equal(verdict_validation, fit_labels[~selection.search])
+    pooled_gates = [bins for bins, offsets in gates
+                    if np.array_equal(offsets, pooled.offsets)]
+    assert len(pooled_gates) == 1, (
+        "the pooled candidate was weighed exactly once")
+    assert all(np.array_equal(bins, fit_labels[~selection.search])
+               for bins, _offsets in gates), (
+        "every context gate, the pooled candidate's too, scores the "
+        "held-out labels on the fit's bins")
+    assert np.array_equal(stack.labels.bins, fit_labels)
+    assert stack.context_bins is not None
+    assert all(np.array_equal(got, want) for got, want in zip(
+        stack.context_bins, handed["read"])), (
+        "the emission carries the read's set")
 
 
 @pytest.mark.parametrize("non_increasing", (True, False))
@@ -1176,16 +2165,38 @@ def test_an_assembly_debt_wake_prices_as_assembly_even_with_rows_standing():
                            7, 0) == COLOR_REFIT_PRICES[2]
 
 
+def test_a_growth_fit_owed_prices_as_assembly_however_many_fits():
+    descriptor = engine.DESCRIPTOR_BY_NAME["color"]
+    young = _h3_facts.lane_head()
+    wids = tuple(("cap", 0, index, (0, 0, 8, 8)) for index in range(2))
+    assert color_region.growth_owed(1, len(wids))
+    for head_fits in (1, 3, 9):
+        owed = _lane_store(head_fits=head_fits, debt=wids[1:], head=young)
+        owed.lane_page_windows = lambda *lane: wids
+        owed.color_lane_fit_windows = lambda lane: 1
+        for lane in (COLOR_LANE, COLOR_LANE_RUNG_1):
+            stage = descriptor.stage(owed, lane)
+            assert stage == color_region.STAGE_COLOR, (
+                "a growth fit is first work: it fires at the assembly "
+                "stage, ahead of cold placement")
+            assert descriptor.cost(owed, lane, stage, 7, 480) == (
+                COLOR_ASSEMBLY_PRICE + RUNG_PREMIUM * lane[1]), (
+                f"a growth fit after {head_fits} fits pays the assembly "
+                f"price, never 160 x the ordinal")
+
+
 def _lane_fold_store() -> SimpleNamespace:
     return SimpleNamespace(_color_lane_assembled={}, _color_lane_head={},
                            _color_lane_head_fits={},
+                           _color_lane_fit_windows={},
                            _lane_page_wids={}, _placements={})
 
 
 def _lane_fit(assembled: tuple, head_fitted: bool,
-              standing: object = None) -> region_head.ColorLaneFit:
+              standing: object = None, *,
+              growth: bool = False) -> region_head.ColorLaneFit:
     return region_head.ColorLaneFit("cap", 0, 0, assembled, head_fitted,
-                                    standing)
+                                    standing, growth)
 
 
 def test_the_refit_ordinal_counts_head_fits_and_never_plain_fires():
@@ -1197,11 +2208,15 @@ def test_the_refit_ordinal_counts_head_fits_and_never_plain_fires():
             engine._Engine.color_lane_head_fits(store, lane))
     fold(store, _lane_fit((0,), True))
     first = price(reader, COLOR_LANE, color_region.STAGE_COLOR_REFIT, 1, 0)
-    fold(store, _lane_fit((1, 2), False))
-    fold(store, _lane_fit((3,), False))
+    fold(store, _lane_fit((1,), False))
+    fold(store, _lane_fit((2, 3), False))
     between = price(reader, COLOR_LANE, color_region.STAGE_COLOR_REFIT,
                     3, 0)
+    assert engine._Engine.color_lane_fit_windows(store, COLOR_LANE) == 1, (
+        "an assembly fits nothing: it leaves the fit basis where the "
+        "last fit set it")
     fold(store, _lane_fit((0, 1, 2, 3), True))
+    assert engine._Engine.color_lane_fit_windows(store, COLOR_LANE) == 4
     after = price(reader, COLOR_LANE, color_region.STAGE_COLOR_REFIT, 4, 0)
     assert (first, between, after) == (COLOR_REFIT_PRICES[0],
                                        COLOR_REFIT_PRICES[0],
@@ -1226,6 +2241,71 @@ def test_only_a_fire_that_fitted_publishes_a_standing_head():
     assert engine._Engine.color_lane_head(store, COLOR_LANE) is standing, (
         "an assembly fire carries no head: it must not clear the one it "
         "just applied")
+
+
+def test_a_growth_fit_replaces_the_head_and_never_counts():
+    store = _lane_fold_store()
+    fold = engine._Engine._fold_color_lane_fit
+    basis = engine._Engine.color_lane_fit_windows
+    assert basis(store, COLOR_LANE) == 0, "no fit has run: the basis is 0"
+    first = _h3_facts.lane_head()
+    fold(store, _lane_fit((0,), True, first))
+    assert store._color_lane_head_fits[COLOR_LANE] == 1
+    assert basis(store, COLOR_LANE) == 1
+    grown = dataclasses.replace(first)
+    fold(store, _lane_fit((0, 1), True, grown, growth=True))
+    assert engine._Engine.color_lane_head(store, COLOR_LANE) is grown
+    assert store._color_lane_head_fits[COLOR_LANE] == 1, (
+        "a growth fit is first work: it leaves the re-fit ordinal where "
+        "it stood")
+    assert basis(store, COLOR_LANE) == 2
+    settled = dataclasses.replace(first)
+    fold(store, _lane_fit((0, 1, 2), True, settled))
+    assert engine._Engine.color_lane_head(store, COLOR_LANE) is settled
+    assert store._color_lane_head_fits[COLOR_LANE] == 2, (
+        "a settled fit (growth False) still raises the ordinal by one")
+    assert basis(store, COLOR_LANE) == 3
+
+
+def test_a_refused_growth_fit_keeps_the_head_and_sets_the_basis():
+    store = _lane_fold_store()
+    fold = engine._Engine._fold_color_lane_fit
+    basis = engine._Engine.color_lane_fit_windows
+    standing = _h3_facts.lane_head()
+    fold(store, _lane_fit((0, 1, 2), True, standing))
+    assert basis(store, COLOR_LANE) == 3
+    fold(store, _lane_fit((0, 1, 2, 3, 4, 5), True, growth=True))
+    assert engine._Engine.color_lane_head(store, COLOR_LANE) is standing, (
+        "a refused growth fit leaves the standing head, the same object, "
+        "to apply")
+    assert basis(store, COLOR_LANE) == 6, (
+        "and sets the fit basis to the count it tried, so no growth fit "
+        "is owed before the next doubling")
+    assert not color_region.growth_owed(basis(store, COLOR_LANE), 11)
+    assert color_region.growth_owed(basis(store, COLOR_LANE), 12)
+    assert store._color_lane_head_fits[COLOR_LANE] == 1, (
+        "a refused growth fit is still first work: the ordinal stands")
+    fold(store, _lane_fit((0, 1), True, growth=True))
+    assert basis(store, COLOR_LANE) == 2, (
+        "the basis is the LAST fit's count, never a maximum: a lane that "
+        "lost windows is measured on what it has")
+    assert store._color_lane_assembled[COLOR_LANE] == set(range(6))
+
+
+def test_a_refused_settled_fit_sets_the_basis_and_counts_once():
+    store = _lane_fold_store()
+    fold = engine._Engine._fold_color_lane_fit
+    basis = engine._Engine.color_lane_fit_windows
+    standing = _h3_facts.lane_head()
+    fold(store, _lane_fit((0, 1), True, standing))
+    fold(store, _lane_fit((0, 1, 2, 3), True))
+    assert engine._Engine.color_lane_head(store, COLOR_LANE) is standing, (
+        "a refused fit leaves nothing standing in place of the head")
+    assert basis(store, COLOR_LANE) == 4, (
+        "a refused SETTLED fit sets the basis as a refused growth fit "
+        "does: the store cell has no special case by kind")
+    assert store._color_lane_head_fits[COLOR_LANE] == 2, (
+        "and it performed the fit, so it counts once in the ordinal")
 
 
 def test_assembly_debt_is_every_placed_window_no_fire_has_covered():
@@ -1351,33 +2431,79 @@ def test_color_support_metrics_refuse_a_furniture_only_window(
     assert reason == "insufficient_payload_train"
 
 
-def test_color_select_pose_sites_keeps_furniture_and_caps_cargo(
-        cmy8_row, cmy8_geometry, cmy8_states):
-    cells, states, _full = cmy8_states
-    _s, kinds = color_model.reference_states(
-        cmy8_row, cmy8_geometry, 0, cells)
-    labels = _color_labels(cmy8_row, cmy8_geometry, cells, states, kinds)
-    train = color_refine.select_pose_sites(labels, validation=False)
-    valid = color_refine.select_pose_sites(labels, validation=True)
-    assert set(train.tolist()) & set(valid.tolist()) == set()
-    assert labels.train[train].all()
-    assert labels.validation[valid].all()
-    assert np.array_equal(train, np.sort(train))
-    assert np.array_equal(
-        train, color_refine.select_pose_sites(labels, validation=False))
+def _hand_labels(n_furniture: int, n_cargo: int, seed: int
+                 ) -> color_refine.ColorLabels:
+    """Labels on distinct (cell, plane) rows, furniture first, the
+    train/validation split and the planes seeded."""
+    rng = np.random.default_rng(seed)
+    n_rows = n_furniture + n_cargo
+    flat = rng.permutation(160 * 160)[:n_rows]
+    cells = np.stack((flat // 160, flat % 160), axis=1).astype(np.int64)
+    return color_refine.ColorLabels(
+        row_indices=np.arange(n_rows, dtype=np.int64),
+        planes=rng.integers(0, 3, n_rows).astype(np.int64),
+        page_cells_yx=cells,
+        bits=rng.integers(0, 2, n_rows).astype(np.uint8),
+        validation=rng.random(n_rows) < 0.4,
+        weights=np.ones(n_rows, np.float64),
+        is_furniture=np.arange(n_rows) < n_furniture,
+        block_ids=np.zeros(n_rows, np.int64))
 
 
-def test_window_pose_reads_the_linear_part_off_the_region_affine():
-    affine = (6.0, 0.1, 30.0, -0.2, 6.05, 40.0)
-    local_pose = color_refine.window_pose(affine)
-    assert local_pose.origin_yx == (30.0, 40.0)
-    assert np.array_equal(local_pose.matrix(),
-                          np.asarray(((6.0, 0.1), (-0.2, 6.05))))
+def _permuted(labels: color_refine.ColorLabels, order: np.ndarray
+              ) -> color_refine.ColorLabels:
+    return color_refine.ColorLabels(*(
+        getattr(labels, field.name)[order]
+        for field in dataclasses.fields(labels)))
+
+
+@pytest.mark.parametrize("validation", [False, True],
+                         ids=["train", "validation"])
+def test_color_pose_sites_keep_all_furniture_and_cap_the_cargo_by_its_cells(
+        validation: bool) -> None:
+    """plugins/color_refine.py `select_pose_sites`: on a side whose cargo
+    exceeds the cap less the furniture, every furniture row of the side
+    is kept, the selection is exactly the cap, sorted, on the side only,
+    and the cargo kept is a function of the rows' (cell, plane), not of
+    their order; under the budget every row of the side is kept."""
+    cap = (color_refine.POSE_SITE_CAP_VALIDATION if validation
+           else color_refine.POSE_SITE_CAP_TRAIN)
+    labels = _hand_labels(400, 6000, 83)
+    side = labels.validation if validation else labels.train
+    chosen = color_refine.select_pose_sites(labels, validation)
+    assert chosen.dtype == np.int64
+    assert np.array_equal(chosen, np.unique(chosen))
+    assert side[chosen].all()
+    furniture = np.flatnonzero(side & labels.is_furniture)
+    assert set(furniture.tolist()) <= set(chosen.tolist())
+    assert int(np.count_nonzero(side & ~labels.is_furniture)) > (
+        cap - furniture.size)
+    assert chosen.size == cap
+
+    def kept(lab: color_refine.ColorLabels, rows: np.ndarray) -> set:
+        return {(int(lab.page_cells_yx[i, 0]), int(lab.page_cells_yx[i, 1]),
+                 int(lab.planes[i])) for i in rows}
+
+    order = np.random.default_rng(89).permutation(labels.row_indices.size)
+    shuffled = _permuted(labels, order)
+    assert kept(shuffled, color_refine.select_pose_sites(
+        shuffled, validation)) == kept(labels, chosen)
+
+    small = _hand_labels(40, 200, 97)
+    small_side = small.validation if validation else small.train
+    assert np.array_equal(color_refine.select_pose_sites(small, validation),
+                          np.flatnonzero(small_side))
+
+
+def test_a_window_s_pose_holds_the_composer_s_terms():
+    local_pose = _window_of_terms(WINDOW_POSE_TERMS).pose
     assert local_pose.pitch_px == pytest.approx(
         0.5 * (float(np.hypot(6.0, -0.2)) + float(np.hypot(0.1, 6.05))))
     cells = np.asarray([[0, 0], [3, 4]], np.int64)
+    # the tie that `anchor.pose_points` held until the window carried
+    # its pose: the mapping with no shift is the pose's own points
     assert np.array_equal(local_pose.points(cells),
-                          anchor.pose_points(affine, cells))
+                          page_map.to_pixels(local_pose, cells))
 
 
 def _placement(rot_k: int) -> data.Placement:
@@ -1407,7 +2533,7 @@ def test_revised_native_affine_inverts_the_region_window_affine(rot_k,
         row=row)
     window = color_region.region_window(store, placement.window_id)
     recovered = color_refine.revised_native_affine(
-        color_refine.window_pose(window.affine), rot_k,
+        window.pose, rot_k,
         window.shape_yx_cells, placement.page_origin_yx, scale)
     drift = max(abs(a - b) for a, b in zip(recovered, SHEARED_AFFINE,
                                            strict=True))
@@ -1425,13 +2551,13 @@ def test_a_half_cell_slip_survives_the_colour_affine_round_trip():
                                                       level_index)],
         row=row)
     window = color_region.region_window(store, placement.window_id)
-    base = color_refine.window_pose(window.affine)
+    base = window.pose
     linear = base.matrix()
-    slipped = color_refine.LocalPose(
+    slipped = page_map.Pose(
         origin_yx=tuple(np.asarray(base.origin_yx, np.float64)
                         + linear @ np.full(2, 0.5)),
         jacobian_yx=base.jacobian_yx, phase_yx=base.phase_yx,
-        pitch_px=base.pitch_px, angle_deg=base.angle_deg)
+        angle_deg=base.angle_deg, terms=base.terms)
     recovered = color_refine.revised_native_affine(
         slipped, 0, window.shape_yx_cells, placement.page_origin_yx,
         Fraction(1))

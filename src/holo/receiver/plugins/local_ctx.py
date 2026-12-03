@@ -56,7 +56,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Sequence
+from typing import Mapping, Sequence
 
 import numpy as np
 
@@ -154,13 +154,15 @@ class LanePlan:
 class ColorLanePlan:
     """Everything one lane's local COLOUR head needs, read once.
 
-    `windows` are the covering windows in `color_region`'s own geometry;
-    `ordinals` names them so the head's output rows can be matched back
-    to the window ids the tile cut orders by.
+    `windows` are the covering windows as the prepare captured them
+    (`color_region.placed_window`), which the job maps
+    (`color_region.region_job`, 2026-11-27); `ordinals` names them so the
+    head's output rows can be matched back to the window ids the tile cut
+    orders by.
     """
 
     lane: LaneKey
-    windows: tuple[object, ...]
+    windows: tuple[color_region.WindowSource, ...]
     ordinals: tuple[tuple[int, WindowId, int], ...]
     planes: tuple[PlaneRaster, PlaneRaster, PlaneRaster]
     plane_fields: tuple
@@ -530,7 +532,7 @@ def _color_lane_plans(store: object, page: int, ty: int, tx: int,
     plane_fields = store.page_plane_fields(page)
     for lane in store.cover_lanes(page, ty, tx, ppc):
         ordinals: list[tuple[int, WindowId, int]] = []
-        windows: list[object] = []
+        windows: list[color_region.PlacedWindow] = []
         for row_key in covering_color_rows(store, page, ty, tx, lane):
             patch_ordinal = int(row_key[3])
             wid = store.window_by_ordinal(lane[0], lane[1], patch_ordinal)
@@ -538,7 +540,7 @@ def _color_lane_plans(store: object, page: int, ty: int, tx: int,
             if store.placement(wid) is None or window is None:
                 continue
             ordinals.append((patch_ordinal, wid, int(window.region_index)))
-            windows.append(color_region.region_window(store, wid))
+            windows.append(color_region.placed_window(store, wid))
         if windows:
             plans.append(ColorLanePlan(lane, tuple(windows),
                                        tuple(ordinals),
@@ -549,7 +551,7 @@ def _color_lane_plans(store: object, page: int, ty: int, tx: int,
 
 def local_color_rows(plan: ColorLanePlan, row: FormatRow,
                      geometry: SiteGeometry,
-                     certificates: dict) -> dict[int, ColorEvidenceRow]:
+                     certificates: Mapping) -> dict[int, ColorEvidenceRow]:
     """Run the whole colour head over the covering windows alone.
 
     `color_region.region_job` is the standing head verbatim — same QDA,
@@ -619,7 +621,7 @@ def _k_components(row: FormatRow, geometry: SiteGeometry,
 
 
 def _color_components(row: FormatRow, geometry: SiteGeometry,
-                      plans: Sequence[ColorLanePlan], certificates: dict,
+                      plans: Sequence[ColorLanePlan], certificates: Mapping,
                       page: int, ty: int, tx: int) -> list[tiles.TileCut]:
     arity = tiles.evidence_arity(row)
     components: list[tiles.TileCut] = []
@@ -875,7 +877,7 @@ def _local_subjects(store: object, fact: object) -> tuple[Subject, ...]:
 #: dropping them loses no wake.
 #:
 #: THE POSES (2026-10-03, S9): the colour arm re-runs the colour head
-#: over `color_region.region_window`, which samples the raster through
+#: over `color_region.map_window`, which samples the raster through
 #: each covering window's `placement.native_affine` -- the same
 #: through-the-pose read `tiles.planek` and `tiles.swim` declare, so it
 #: is declared the same way.  Before, a pose revision reached this row

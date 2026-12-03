@@ -32,6 +32,15 @@ from analyzer.types import KnownFrame, Lane, TileFootprint
 PITCH_PX = 8.0
 CELL_DOTS = 2
 ORIGIN_Y, ORIGIN_X = 10.0, 12.0
+#: The page affine's offsets: cell (0, 0)'s edge in the pixel-centre frame
+#: a native affine maps into.  RE-DERIVED 2026-11-14 with the aperture's
+#: centre: the affine used to carry ORIGIN itself, and `_paint` laid its
+#: kernels half a pixel before the points that affine gives, which an
+#: even box aperture (6 px at 8 px a cell) hid because its filter's
+#: samples lie half a pixel early (`holo.receiver.lib.aperture`).  The
+#: painted raster is the same pixels as before; the affine now says
+#: where they are.
+EDGE_Y, EDGE_X = ORIGIN_Y - 0.5, ORIGIN_X - 0.5
 PAGE_CELLS = 128
 HALO = 32
 TILE = 64
@@ -71,11 +80,20 @@ def _dot_kernel(pitch: int) -> np.ndarray:
 KERNELS = {0: _dot_kernel, 1: _dot_kernel, 2: _dot_kernel, 3: _flat_kernel}
 
 
+def block_start(centre: float, size: int) -> int:
+    """The first pixel of a block of `size` pixels centred on `centre`.
+
+    Pixel `i` spans `i - 1/2` to `i + 1/2`, so the block's centre is its
+    first pixel plus `(size - 1)/2`.
+    """
+    return int(round(float(centre) - 0.5 * (size - 1)))
+
+
 def _paint(plane: np.ndarray, centres_yx: np.ndarray,
            kernel: np.ndarray) -> None:
-    half = kernel.shape[0] // 2
     for cy, cx in centres_yx:
-        y0, x0 = int(round(cy)) - half, int(round(cx)) - half
+        y0 = block_start(cy, kernel.shape[0])
+        x0 = block_start(cx, kernel.shape[1])
         plane[y0:y0 + kernel.shape[0], x0:x0 + kernel.shape[1]] -= kernel
 
 
@@ -96,7 +114,7 @@ def _state_raster(kernels, pitch_px: float, cells_yx_shape: tuple[int, int],
     bits = _bits(rng, shape, word_mask)
     pitch = int(round(pitch_px))
     if affine is None:
-        affine = (pitch_px, 0.0, ORIGIN_Y, 0.0, pitch_px, ORIGIN_X)
+        affine = (pitch_px, 0.0, EDGE_Y, 0.0, pitch_px, EDGE_X)
     matrix = np.asarray(affine, np.float64).reshape(2, 3)
     gy, gx = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]),
                          indexing="ij")
@@ -126,7 +144,7 @@ def _placement(shape: tuple[int, int],
     cy, cx = np.meshgrid(np.arange(height), np.arange(width), indexing="ij")
     local = np.stack((cy.ravel(), cx.ravel()), axis=1).astype(np.int64)
     if affine is None:
-        affine = (PITCH_PX, 0.0, ORIGIN_Y, 0.0, PITCH_PX, ORIGIN_X)
+        affine = (PITCH_PX, 0.0, EDGE_Y, 0.0, PITCH_PX, EDGE_X)
     return Placement(
         window_id=("cap0", 0, 0, (0, 0, height, width)), capture_id="cap0",
         level_index=0, region_index=0, patch_ordinal=0, page=0, rot_k=0,

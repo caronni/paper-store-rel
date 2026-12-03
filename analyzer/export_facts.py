@@ -32,8 +32,16 @@ fitted on.  The snapshot carries poses, not evidence (holo3 regenerates
 evidence from the rasters), so resuming with a different capture set
 either crashes in the survey fold (a dropped capture — ruled and
 accepted upstream) or re-poses against rasters the placements were never
-fitted to.  Export from the base snapshot of the run you intend to
-resume; never mix one run's snapshot with another run's ledger.
+fitted to.  The BASE snapshot must be the run you intend to resume (its
+poses bind to its scans); certificates may come from any run of the same
+volume, by ledger through this module or by snapshot through
+`merge_facts`, because a certificate carries no geometry.  Corrected
+2026-11-13: this paragraph said "never mix one run's snapshot with
+another run's ledger", which `export` never enforced (nothing here
+compares a ledger's `run_dir` with the snapshot) and which was wrong for
+certificates; that day another run's mint file was exported this way in a
+trial, and its certificates agreed with the snapshot route's
+(`merge_facts`).
 
 CONFLICTS ARE FATAL, never silently resolved.  Two ledgers that certify
 different user bits for one key, or a ledger that disagrees with the

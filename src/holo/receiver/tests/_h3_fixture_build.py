@@ -36,7 +36,8 @@ import pytest
 
 from holo.receiver import cli, data, engine, sched_trace
 from holo.receiver.tests import (_h3_sims, _h3_sims_cmy, _h3_sims_field,
-                                _h3_sims_p_axis, _h3_support)
+                                _h3_sims_p_axis, _h3_sims_steps,
+                                _h3_sims_steps_lists, _h3_support)
 
 _WORK_LOCK = threading.Lock()
 
@@ -46,12 +47,16 @@ def _cache_key() -> str:
     # EVERY stimulus module: `_h3_sims_field` carries the displaced page
     # and the confetti platen since the W6 split, `_h3_sims_p_axis` the
     # two p300 volumes since 2026-09-16, `_h3_sims_cmy` the cmy pages
-    # since 2026-10-12, and a key that hashed only the half they left
-    # would serve stale renders of them.
+    # since 2026-10-12, `_h3_sims_steps` the stepped pages since
+    # 2026-11-21, `_h3_sims_steps_lists` their line lists since the split
+    # at its cap later that day, and a key that hashed only the half they
+    # left would serve stale renders of them.
     digest.update(_h3_sims.SOURCE_DIGEST.encode())
     digest.update(_h3_sims_field.SOURCE_DIGEST.encode())
     digest.update(_h3_sims_p_axis.SOURCE_DIGEST.encode())
     digest.update(_h3_sims_cmy.SOURCE_DIGEST.encode())
+    digest.update(_h3_sims_steps.SOURCE_DIGEST.encode())
+    digest.update(_h3_sims_steps_lists.SOURCE_DIGEST.encode())
     digest.update(str(_h3_sims.RENDER_CACHE_VERSION).encode())
     digest.update(_h3_sims.K_FORMAT_REF.encode())
     digest.update(_h3_sims.COLOR_FORMAT_REF.encode())
@@ -85,6 +90,9 @@ def _cache_root() -> Path | None:
 DECODE_CACHE_VERSION = 1
 
 _PRODUCTION_ROOT = _h3_support.HOLO3_ROOT.parent
+#: The test packages under src/holo, which no decode imports: the
+#: receiver's own and the sawtooth tool's.
+_TEST_PACKAGES = (_h3_support.TESTS_DIR, _PRODUCTION_ROOT / "sawtooth" / "tests")
 
 
 def _env_tag() -> str:
@@ -96,14 +104,14 @@ def _env_tag() -> str:
 
 # The whole receiver and the format authority it may import: a decode is
 # a function of the production tree, so any edit under src/holo outside
-# this test package re-keys every cached decode.  The rows are read once
+# its test packages re-keys every cached decode.  The rows are read once
 # at import -- path as well as content digest, so a moved file moves the
 # key -- and the key is folded from them on every call, which is what
 # lets a test move one file's row and watch the key follow.
 def _read_holo_source_rows() -> tuple[tuple[str, str], ...]:
     rows = []
     for path in _h3_support.source_files(_PRODUCTION_ROOT):
-        if _h3_support.TESTS_DIR in path.parents:
+        if any(package in path.parents for package in _TEST_PACKAGES):
             continue
         rows.append((str(path.relative_to(_PRODUCTION_ROOT)),
                      hashlib.sha256(path.read_bytes()).hexdigest()))
@@ -166,7 +174,11 @@ def _decode_cache_dir(key: str) -> Path | None:
 
 
 @contextlib.contextmanager
-def _decode_lock(directory: Path) -> Iterator[None]:
+def _cache_entry_lock(directory: Path) -> Iterator[None]:
+    """One cache entry's cross-process lock, `<directory>.lock` beside it (fcntl, exclusive):
+    the decode cache's (`_decode_group`) and the render cache's (`_materialise`), so that the
+    xdist workers of one run, or two runs, build one entry once and the others wait and read
+    it."""
     directory.parent.mkdir(parents=True, exist_ok=True)
     handle = open(f"{directory}.lock", "w")
     try:
@@ -191,6 +203,13 @@ def _raise_on_mismatch(name: str, outdir: Path,
 
 def _materialise(name: str, builder: Callable[[Path], object],
                  expected: dict[str, str], fallback_root: Path) -> Path:
+    """The render group `name`, held to its frozen artefacts `expected`: read from the render
+    cache where it verifies, else built by `builder` into a staging directory, verified and moved
+    into place.  The build runs under the entry's cross-process lock (`_cache_entry_lock`,
+    2026-11-24; a threading lock and per-process staging until then, so several xdist workers
+    could build one group on a cold cache), so one build per cache holds across modules, workers
+    and runs: a worker that waited reads the entry the first one published.  With the cache off
+    (`_cache_root` None) the group is built under `fallback_root`, the caller's own."""
     root = _cache_root()
     if root is None:
         target = fallback_root / name
@@ -201,19 +220,22 @@ def _materialise(name: str, builder: Callable[[Path], object],
     target = root / name
     if _h3_sims.verify(target, expected) is None:
         return target
-    staging = root / f".{name}.{os.getpid()}"
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True, exist_ok=True)
-    builder(staging)
-    _raise_on_mismatch(name, staging, expected)
-    try:
-        os.replace(staging, target)
-    except OSError:
+    with _cache_entry_lock(target):
         if _h3_sims.verify(target, expected) is None:
-            shutil.rmtree(staging, ignore_errors=True)
-        else:
-            shutil.rmtree(target, ignore_errors=True)
+            return target
+        staging = root / f".{name}.{os.getpid()}"
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True, exist_ok=True)
+        builder(staging)
+        _raise_on_mismatch(name, staging, expected)
+        try:
             os.replace(staging, target)
+        except OSError:
+            if _h3_sims.verify(target, expected) is None:
+                shutil.rmtree(staging, ignore_errors=True)
+            else:
+                shutil.rmtree(target, ignore_errors=True)
+                os.replace(staging, target)
     return target
 
 
@@ -250,6 +272,13 @@ class DecodeRecord:
     attempt_outcomes: dict = dataclass_field(default_factory=dict)
     live_pages: tuple = ()
     engine: object | None = None
+    #: The pages the site geometry's scramble memo was built for by the end
+    #: of the run (`geometry._scramble`'s keys), so a page-domain test reads
+    #: them off a cached record instead of a kept engine (2026-11-24,
+    #: whole-lane review R2 B4-4).  None on a record cached before the field
+    #: existed: the cache key does not read this file, so a reader asserts
+    #: it is set.
+    scramble_pages: tuple | None = None
 
 
 # What the cache stores: every field of the record except the two paths,
@@ -383,10 +412,11 @@ def _decode_once(label: str, capture: _h3_sims.SimCapture, root: Path,
                  keep_engine: bool = False,
                  cache_tag: str = "",
                  keep_planes: bool = False,
-                 traced: bool = False) -> DecodeRecord:
+                 traced: bool = False,
+                 cache: bool = True) -> DecodeRecord:
     return _decode_group(label, (capture,), root, workers, extra_argv,
                          drop_rows, keep_engine, cache_tag, keep_planes,
-                         traced)
+                         traced, cache=cache)
 
 
 # Labels name run dirs under one session decode_root; a silent reuse is
@@ -439,11 +469,12 @@ def _decode_group(label: str, captures: tuple[_h3_sims.SimCapture, ...],
                   keep_engine: bool = False,
                   cache_tag: str = "",
                   keep_planes: bool = False,
-                  traced: bool = False) -> DecodeRecord:
+                  traced: bool = False,
+                  cache: bool = True) -> DecodeRecord:
     _h3_support.skip_unless_slow_lane(f"the {label} sim decode")
     return cached_decode(label, captures, root, workers, extra_argv,
                          drop_rows, keep_engine, cache_tag, keep_planes,
-                         traced)
+                         traced, cache=cache)
 
 
 # `_decode_group` without the receiver's slow-lane gate: the analyzer's
@@ -456,11 +487,15 @@ def cached_decode(label: str, captures: tuple[_h3_sims.SimCapture, ...],
                   keep_engine: bool = False,
                   cache_tag: str = "",
                   keep_planes: bool = False,
-                  traced: bool = False) -> DecodeRecord:
+                  traced: bool = False,
+                  cache: bool = True) -> DecodeRecord:
     refuse_non_default_adopt()
     _claim_decode_label(label, root)
-    # A decode that keeps its ENGINE is never cached: the finished store
-    # is one of that decode's outputs and it is live state, not data.
+    # `cache=False` runs the decode without reading or writing the cache:
+    # the caller whose argv names a per-session path (a file written under
+    # tmp_path) says so, since such an entry could never be hit again.
+    # `keep_engine` keeps the finished engine on the record; that store is
+    # live state, not data, so a decode that keeps it is not cached either.
     # Every other decode is a function of its inputs, so a worker that
     # misses takes the lock and decodes while its siblings WAIT on it.
     # `cache_tag` is how a fixture that decodes under a PATCH of
@@ -472,13 +507,13 @@ def cached_decode(label: str, captures: tuple[_h3_sims.SimCapture, ...],
     # `traced` declares a run under HOLO3_SCHED_TRACE (the caller sets the
     # variable); it is in the key, and publication refuses a run dir that
     # contradicts it (`_refuse_undeclared_trace`).
-    directory = (None if keep_engine else _decode_cache_dir(
+    directory = (None if keep_engine or not cache else _decode_cache_dir(
         _decode_key(label, captures, workers, extra_argv, drop_rows,
                     cache_tag, keep_planes, traced)))
     if directory is None:
         return _run_decode(label, captures, root, workers, extra_argv,
                            drop_rows, keep_engine)
-    with _decode_lock(directory):
+    with _cache_entry_lock(directory):
         loaded = _load_decode(directory, root / label / "payload.bin")
         if loaded is not None:
             return loaded
@@ -517,6 +552,8 @@ def _run_decode(label: str, captures: tuple[_h3_sims.SimCapture, ...],
             if key[0] == "tiles.union"))
         captured["attempt_outcomes"] = dict(instance._attempt_outcomes)
         captured["live_pages"] = tuple(sorted(instance.live_pages()))
+        captured["scramble_pages"] = tuple(sorted(
+            instance.geometry._scramble))
         if keep_engine:
             captured["engine"] = instance
         return result
@@ -569,4 +606,5 @@ def _run_decode(label: str, captures: tuple[_h3_sims.SimCapture, ...],
         union_subjects=captured.get("union_subjects", ()),
         attempt_outcomes=captured.get("attempt_outcomes", {}),
         live_pages=captured.get("live_pages", ()),
-        engine=captured.get("engine"))
+        engine=captured.get("engine"),
+        scramble_pages=captured.get("scramble_pages"))

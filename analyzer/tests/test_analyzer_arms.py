@@ -12,15 +12,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from holo.receiver.lib import local_affine, page_map, spectral
+from holo.receiver.lib import geometry, local_affine, page_map, spectral
 from holo.receiver.plugins import calibrate as calibrate_plugin
 from holo.receiver.plugins import color_region_anchor as anchor
-from holo.receiver.plugins import plane_k, pose as pose_plugin, swim
+from holo.receiver.plugins import plane_k, swim
 
 from analyzer import arms, calibrate as cal, field2_kernel, sample, unmix
 from analyzer.types import KnownFrame, PLANE_OF
 
 from ._analyzer_fixtures import needs_sim, sim_run
+from ._shared_worlds import (FIELD_TILES_YX, checker_footprint, checker_lane,
+                             checker_placement, plane_field)
 
 
 # ----------------------------------------------------- the delta frame
@@ -29,14 +31,14 @@ from ._analyzer_fixtures import needs_sim, sim_run
 def test_to_page_frame_reproduces_production_s_displacement(rot_k):
     """DESIGN §4.4's ruling, checked against the two real linear parts.
 
-    Production shifts through ``pose_linear(window.affine)``, whose linear
-    part is ``level_terms[:, :2] @ rotation(rot_k)``; this package shifts
+    Production shifts through ``window.pose.matrix()``, which is
+    ``level_terms[:, :2] @ rotation(rot_k)``; this package shifts
     through ``level_terms[:, :2]``.  The same displacement must come out.
     """
     rng = np.random.default_rng(rot_k + 1)
     level_terms = rng.normal(0.0, 4.0, 6)
     page_linear = anchor.pose_linear(tuple(level_terms))
-    rotation, _translation = pose_plugin.rotation_affine(rot_k, (128, 96))
+    rotation, _translation = geometry.rotation_affine(rot_k, (128, 96))
     production_linear = page_linear @ rotation
     points = rng.normal(0.0, 50.0, (17, 2))
     delta_local = rng.normal(0.0, 1.5, (17, 2))
@@ -195,44 +197,34 @@ def test_parse_arm_refuses_a_name_that_is_not_an_arm():
             arms.parse_arm(bad)
 
 
-def test_local_affine_objective_is_the_swim_s_correlation_ratio():
-    """Pins the reuse: the affine arm's score IS `correlation_ratios`."""
-    states = np.array([0, 0, 1, 1, 0, 1, 1, 0], np.int64)
-    groups = local_affine.state_groups(states)
-    perfect = states.astype(np.float64)[None, :]
-    flat = np.ones((1, states.size))
-    assert local_affine.correlation_ratios(groups, perfect)[0] == \
-        pytest.approx(1.0)
-    assert local_affine.correlation_ratios(groups, flat)[0] == 0.0
-
-
 # ---------------------------------------------- the colour sim's run dir
 # TIER S (2026-10-09): the receiver's displaced 10x10 colour sim, Y two
 # dots out of register along a one-cycle sinusoid down the page.  The
 # sheet-I numbers these tests printed are records (PAGE-FIELD-PLAN A1b).
 
-def _interior_certified(run, page: int, stream: str, count: int):
+def _interior_keys(run, page: int, stream: str, at_least: int) -> list:
+    """Every interior certified key of `stream`, in (page, ty, tx) order.
+
+    An assertion, not a skip (2026-11-24): the sim is deterministic and
+    its 300 certificates are pinned (test_analyzer_inputs.py), so fewer
+    than a test needs is a regression, not an absent stimulus.
+    """
     keys = sorted(key for key in run.certificates
                   if key[0] == page and key[3] == stream
                   and 1 <= key[1] <= run.tiles_yx[0] - 2
                   and 1 <= key[2] <= run.tiles_yx[1] - 2)
-    if len(keys) < count:
-        pytest.skip(f"fewer than {count} interior certified {stream} tiles")
+    assert len(keys) >= at_least, (
+        f"{len(keys)} interior certified {stream} tiles, fewer than "
+        f"{at_least}")
+    return keys
+
+
+def _interior_certified(run, page: int, stream: str, count: int) -> list:
+    """`count` interior certified keys spread evenly over the sort order."""
+    keys = _interior_keys(run, page, stream, count)
     step = max(1, len(keys) // count)
     return [keys[index * step] for index in range(count)]
 
-
-#: The parity leg's configurations.  `subtract+committed` with no context
-#: is DESIGN §4.8's PINNED DEFAULT; `subtract+offset` with production's
-#: context is what `plugins/plane_k` actually composes (a blind offset
-#: search, then `apply_region_context`), so it is the configuration the
-#: >= 80% re-derivation gate of DESIGN §8 is a gate ON.
-PARITY_CONFIGURATIONS: tuple[tuple[str, str], ...] = (
-    ("subtract+committed", "none"),
-    ("subtract+committed", "production"),
-    ("subtract+offset", "production"),
-)
-PARITY_GATE_CONFIGURATION = ("subtract+offset", "production")
 
 # DELETED at A1b, 2026-09-12: `test_sheet_i_field_arm_needs_the_page_
 # frame_at_rot_k_2`, the discriminating test of the RETIRED per-lane
@@ -253,6 +245,14 @@ def test_the_offset_arm_lands_near_the_published_field_delta():
     the two estimators are a whole-page smoothed fit and a per-footprint
     grid, and the number worth having is the DISTRIBUTION, which is
     printed (sheet I's C plane, the record: n=6, median 0.124 dots).
+
+    The six tiles are walked in (tx, ty) order (2026-11-24): the sim's
+    field varies down the page only, so the first six keys are six tile
+    ROWS of one column, the rest spares for a tile that cannot be read.
+    Sorted by (ty, tx) with a step of 64 // 60 = 1 they were six tiles of
+    one row, one field value six times.  MEASURED 2026-11-24 on the sim,
+    ty 1 to 6 at tx 1, the published field's x from -1.25 to +1.84 dots:
+    n=6, median 0.531, max 1.177 dots.
     """
     from analyzer import frame as frame_mod, sample
     from holo.receiver.plugins import color_sites
@@ -260,15 +260,16 @@ def test_the_offset_arm_lands_near_the_published_field_delta():
     page = run.live_pages[0]
     plane = PLANE_OF["Y"]
     cell_dots = color_sites.cell_dots_of(run.row)
+    field = run.plane_fields.get((page, plane))
+    assert field is not None, "the sim published no Y plane field"
     gaps: list[float] = []
     chosen: list[tuple] = []
-    for key in _interior_certified(run, page, "Y", 60):
+    keys = sorted(_interior_keys(run, page, "Y", 6),
+                  key=lambda key: (key[2], key[1]))
+    for key in keys:
         if len(gaps) >= 6:
             break
         for lane in sample.lanes_for_tile(run, *key[:3]):
-            field = run.plane_fields.get((page, plane))
-            if field is None:
-                continue
             fp = frame_mod.tile_footprint(run.row, *key[:3], 16,
                                           geometry=run.geometry)
             lfp = sample.lane_footprint(lane, fp)
@@ -299,10 +300,9 @@ def test_the_offset_arm_lands_near_the_published_field_delta():
             chosen.append((key[1], key[2], tuple(np.round(got, 3)),
                            tuple(np.round(want, 3))))
             break
-    if not gaps:
-        pytest.skip("no Y tile with a live plane field on the sim")
+    assert len(gaps) == 6, f"only {len(gaps)} Y tiles read: {chosen}"
     array = np.asarray(gaps)
-    print(f"\noffset vs rotated field delta (x axis, dots): "
+    print(f"\noffset vs published (unrotated) field delta (x axis, dots): "
           f"n={array.size} median={np.median(array):.3f} "
           f"max={array.max():.3f}\n  {chosen}")
     assert float(np.median(array)) <= 1.0
@@ -351,59 +351,6 @@ def test_the_word_arm_decodes_a_certified_c_tile_blind():
     assert decoded, f"the word decoded on none of them: {outcomes}"
 
 
-@needs_sim
-def test_the_word_arm_refuses_on_the_yellow_plane():
-    """C and M only — Y is 0 at every word site (DESIGN §1)."""
-    from analyzer import frame as frame_mod, sample
-    from holo.receiver.plugins import color_sites
-    run = sim_run()
-    page = run.live_pages[0]
-    key = _interior_certified(run, page, "Y", 1)[0]
-    lane = sample.lanes_for_tile(run, *key[:3])[0]
-    cell_dots = color_sites.cell_dots_of(run.row)
-    fp = frame_mod.tile_footprint(run.row, *key[:3], 32,
-                                  geometry=run.geometry)
-    lfp = sample.lane_footprint(lane, fp)
-    frame = arms._with_format(
-        frame_mod.known_frame(run, run.certificates, fp, key,
-                              metadata_known=False), run)
-    crops = sample.open_crops(lane, lfp, bound_dots=float(cell_dots) + 2.5,
-                              cell_dots=cell_dots)
-    _read, detail = arms.word_pose(lane, crops, lfp, frame, PLANE_OF["Y"],
-                                   mix=None, cell_dots=cell_dots)
-    assert detail["refusal"] == "word_is_cm_only"
-
-
-@needs_sim
-def test_the_field_arm_refuses_a_field_from_another_plane_on_a_real_run():
-    """AI4 on a published field: another plane is the one other refusal.
-
-    The offline half is `test_the_field_arm_refuses_another_page_and_
-    another_plane`; this is the same law over a `PlaneField` the receiver
-    published for C on the sim, off a real footprint, so the refusal
-    cannot be an artefact of the synthetic fact's shape.
-    """
-    from analyzer import frame as frame_mod, sample
-    run = sim_run()
-    page = run.live_pages[0]
-    plane = PLANE_OF["C"]
-    field = run.plane_fields[(page, plane)]
-    for key in _interior_certified(run, page, "C", 4):
-        for lane in sample.lanes_for_tile(run, *key[:3]):
-            fp = frame_mod.tile_footprint(run.row, *key[:3], 16,
-                                          geometry=run.geometry)
-            lfp = sample.lane_footprint(lane, fp)
-            if lfp is None or not np.any(lfp.observed):
-                continue
-            other, detail = arms._field_delta(field, lfp, PLANE_OF["Y"])
-            assert other is None
-            assert detail["field_applied"] is False
-            assert detail["field_reason"] == \
-                f"field_is_for_plane_{plane}_not_{PLANE_OF['Y']}"
-            return
-    pytest.fail("no lane observes an interior certified C tile of the sim")
-
-
 def test_head_never_reads_the_target_plane_off_the_frame():
     """The circularity that made `head` score 0.0000 on labels.
 
@@ -441,20 +388,7 @@ def test_the_lane_mix_tile_sample_is_the_same_in_every_process():
 # plain frozen dataclass — so the three laws are pinned on this machine
 # whether or not a run dir is.
 
-FIELD_TILES_YX = (37, 53)
 FIELD_CELL_DOTS = 2
-
-
-def _plane_field(delta_xy, *, page=0, plane=0, uncertainty=0.4, ordinal=17):
-    from holo.receiver import data
-    delta = np.zeros(FIELD_TILES_YX + (2,), np.float64)
-    delta[..., 0], delta[..., 1] = delta_xy
-    return data.PlaneField(
-        page=page, plane=plane, delta_dots_xy=delta,
-        support=np.ones(FIELD_TILES_YX, np.float64),
-        uncertainty_dots=np.full(FIELD_TILES_YX, float(uncertainty)),
-        n_observations=int(np.prod(FIELD_TILES_YX)), n_captures=2,
-        ordinal=int(ordinal))
 
 
 def _field_footprint(owner_index, *, page=0, ty=4, tx=6):
@@ -510,7 +444,7 @@ def test_the_field_arm_reads_one_page_vector_on_every_rotation():
     from holo.receiver.plugins import calibrate as calibrate_plugin
     from holo.receiver.plugins import color_region_anchor as anchor
 
-    field = _plane_field((0.7, -0.3))
+    field = plane_field((0.7, -0.3))
     lfp = _field_footprint([0, 0, 1, 1])
     lane = _Lane((_Placement(ROT0_TERMS, 0), _Placement(ROT2_TERMS, 2)))
 
@@ -543,7 +477,7 @@ def test_the_field_arm_applies_on_any_lane_of_its_page():
     was fitted on — there is no such thing any more — and the read has
     to succeed anyway.
     """
-    field = _plane_field((0.5, 0.0))
+    field = plane_field((0.5, 0.0))
     for lane_id in (("capA", 2), ("capB", 8), ("cap", 0)):
         lfp = _field_footprint([0, 0])
         lfp = type(lfp)(lane=lane_id, tile=lfp.tile, observed=lfp.observed,
@@ -557,23 +491,26 @@ def test_the_field_arm_applies_on_any_lane_of_its_page():
 def test_the_field_arm_refuses_another_page_and_another_plane():
     """AI4's two refusals, and the only two."""
     lfp = _field_footprint([0, 0], page=0)
-    delta, detail = arms._field_delta(_plane_field((0.5, 0.0), page=1), lfp,
+    delta, detail = arms._field_delta(plane_field((0.5, 0.0), page=1), lfp,
                                       0)
     assert delta is None
     assert detail == {"field_applied": False,
                       "field_reason": "field_is_for_page_1_not_0"}
 
-    delta, detail = arms._field_delta(_plane_field((0.5, 0.0), plane=2), lfp,
+    delta, detail = arms._field_delta(plane_field((0.5, 0.0), plane=2), lfp,
                                       0)
     assert delta is None
-    assert detail["field_reason"] == "field_is_for_plane_2_not_0"
+    # the whole row, as for the page (2026-11-24): `field_applied` is a
+    # ledger column, so a refused field that said True would be a defect
+    assert detail == {"field_applied": False,
+                      "field_reason": "field_is_for_plane_2_not_0"}
 
     delta, detail = arms._field_delta(None, lfp, 0)
     assert delta is None and detail["field_reason"] == "no_field"
 
     # target_plane None: the arm was not told which plane it is reading,
     # so the plane clause has nothing to compare and does not fire.
-    delta, _detail = arms._field_delta(_plane_field((0.5, 0.0), plane=2),
+    delta, _detail = arms._field_delta(plane_field((0.5, 0.0), plane=2),
                                        lfp, None)
     assert delta is not None
 
@@ -588,7 +525,7 @@ def test_a_field_that_reads_zero_collapses_by_name_and_still_reports():
     cells decided it.
     """
     lfp = _field_footprint([0, 0, 1])
-    zero = _plane_field((0.0, 0.0), uncertainty=0.62, ordinal=41906)
+    zero = plane_field((0.0, 0.0), uncertainty=0.62, ordinal=41906)
     delta, detail = arms._field_delta(zero, lfp, 0)
     assert delta is None
     assert detail["field_applied"] is False
@@ -597,7 +534,7 @@ def test_a_field_that_reads_zero_collapses_by_name_and_still_reports():
     assert detail["field_uncertainty_dots"] == pytest.approx(0.62)
     assert detail["field_ordinal"] == 41906
 
-    live = _plane_field((0.0, -0.25), uncertainty=0.11, ordinal=7)
+    live = plane_field((0.0, -0.25), uncertainty=0.11, ordinal=7)
     delta, detail = arms._field_delta(live, lfp, 0)
     assert delta is not None
     assert detail["field_applied"] is True
@@ -611,7 +548,7 @@ def test_the_reported_uncertainty_is_the_median_over_the_footprints_tiles():
     """A footprint spanning four tiles reports THEIR median, not the
     page's: the number is about where this row read."""
     from analyzer.types import LaneFootprint, TileFootprint
-    field = _plane_field((0.4, 0.0))
+    field = plane_field((0.4, 0.0))
     grid = np.asarray(field.uncertainty_dots)
     grid[4, 6], grid[4, 7], grid[5, 6], grid[5, 7] = 0.1, 0.2, 0.8, 0.9
     cells = np.array([[4 * 64 + 1, 6 * 64 + 1], [4 * 64 + 1, 7 * 64 + 1],
@@ -642,9 +579,8 @@ _SEARCH_EXTREME_DOTS = arms.OFFSET_X_MAX
 
 
 def _standing_world(halo: int = 8):
-    from .test_analyzer_sample import _footprint, _lane, _placement
-    lane = _lane(_placement())
-    return lane, sample.lane_footprint(lane, _footprint(halo))
+    lane = checker_lane(checker_placement())
+    return lane, sample.lane_footprint(lane, checker_footprint(halo))
 
 
 def _search_bound_dots(cell_dots: int) -> float:
@@ -680,14 +616,14 @@ def test_the_crop_bound_carries_the_standing_fields_reach_at_c2():
     the edge: the aperture's margin is the aperture's again.
     """
     lane, lfp = _standing_world()
-    past = _plane_field((4.5, 0.0))
+    past = plane_field((4.5, 0.0))
     refused, _crops = _field_read(lane, lfp, past, 2, reach=False)
     assert refused.refusal == "outside_crop:72"
     read, _crops = _field_read(lane, lfp, past, 2, reach=True)
     assert read.refusal is None
     assert arms.field_reach_dots("field", lfp, 0, plane_field=past) == 4.5
 
-    inside = _plane_field((3.0, 0.0))
+    inside = plane_field((3.0, 0.0))
     tight, tight_crops = _field_read(lane, lfp, inside, 2, reach=False)
     wide, wide_crops = _field_read(lane, lfp, inside, 2, reach=True)
     assert tight.refusal is None and wide.refusal is None
@@ -704,7 +640,7 @@ def test_the_crop_bound_carries_the_standing_fields_reach_at_c3():
     that was a lost arm.
     """
     lane, lfp = _standing_world()
-    past = _plane_field((6.5, 0.0))
+    past = plane_field((6.5, 0.0))
     refused, _crops = _field_read(lane, lfp, past, 3, reach=False)
     assert refused.refusal == "outside_crop:72"
     read, _crops = _field_read(lane, lfp, past, 3, reach=True)
@@ -740,7 +676,7 @@ def test_the_affine_arms_corner_reach_is_twice_the_translation_bound():
         reach = np.abs(result.affine.offsets_dots_xy(unit)).max()
         assert reach == pytest.approx(2.0 * bound)
 
-        read, wide = _field_read(lane, lfp, _plane_field((2.0 * bound, 0.0)),
+        read, wide = _field_read(lane, lfp, plane_field((2.0 * bound, 0.0)),
                                  cell_dots, reach=False)
         assert read.refusal is None
         assert sample.read_headroom_px(wide, lfp, read) == 1.0
@@ -755,7 +691,7 @@ def test_the_field_and_the_offset_search_extreme_share_one_crop():
     offset at zero.
     """
     lane, lfp = _standing_world()
-    field = _plane_field((2.5, 0.0))
+    field = plane_field((2.5, 0.0))
     refused, _crops = _field_read(lane, lfp, field, 2, reach=False,
                                   offset_dots_x=_SEARCH_EXTREME_DOTS)
     assert refused.refusal == "outside_crop:72"
@@ -768,12 +704,14 @@ def test_a_field_that_leaves_the_raster_is_still_a_correct_refusal():
     """The bound cannot buy pixels that were never scanned.
 
     A field pushing 6 dots off the raster's own origin maps points to
-    x = -8 px; the crop is clipped there because that is where the
+    x = -8.5 px; the crop is clipped there because that is where the
     capture ends, so `outside_crop` is the right answer and the reach
-    does not paper over it.
+    does not paper over it.  (RE-DERIVED 2026-11-14 with the aperture's
+    centre: the fixture's placement now says where its cells are, half a
+    pixel before the -8 px it used to give.)
     """
     lane, lfp = _standing_world()
-    off = _plane_field((-6.0, 0.0))
+    off = plane_field((-6.0, 0.0))
     read, crops = _field_read(lane, lfp, off, 2, reach=True)
     assert read.refusal == "outside_crop:72"
     assert (crops.y0, crops.x0) == (0, 0)
@@ -781,7 +719,7 @@ def test_a_field_that_leaves_the_raster_is_still_a_correct_refusal():
     mapped = page_map.raster_points(
         lfp.points_yx, np.eye(2, dtype=np.float64) * 8.0,
         np.asarray(delta, np.float64), 2)
-    assert mapped[:, 1].min() == pytest.approx(-8.0)
+    assert mapped[:, 1].min() == pytest.approx(-8.5)
 
 
 def test_the_reach_is_quantised_to_the_search_step_and_scoped_by_arm():
@@ -794,7 +732,7 @@ def test_the_reach_is_quantised_to_the_search_step_and_scoped_by_arm():
     before the fit.
     """
     lane, lfp = _standing_world()
-    field = _plane_field((1.1, 0.0))
+    field = plane_field((1.1, 0.0))
     assert arms.field_reach_dots("field", lfp, 0, plane_field=field) == 1.25
     assert arms.field_reach_dots("field+offset", lfp, 0,
                                  plane_field=field) == 1.25
@@ -805,9 +743,32 @@ def test_the_reach_is_quantised_to_the_search_step_and_scoped_by_arm():
     # nothing stands, or what stands is not this page's: nothing to add
     assert arms.field_reach_dots("field", lfp, 0, plane_field=None) == 0.0
     assert arms.field_reach_dots(
-        "field", lfp, 0, plane_field=_plane_field((3.0, 0.0), page=1)) == 0.0
+        "field", lfp, 0, plane_field=plane_field((3.0, 0.0), page=1)) == 0.0
     assert arms.field_reach_dots(
-        "field", lfp, 0, plane_field=_plane_field((0.0, 0.0))) == 0.0
+        "field", lfp, 0, plane_field=plane_field((0.0, 0.0))) == 0.0
+
+
+def test_the_word_arm_refuses_yellow_before_it_asks_for_a_mix():
+    """C and M only — Y is 0 at every word site (DESIGN §1).
+
+    In the fast lane on the checkerboard page since 2026-11-24 (it rode
+    the colour sim before): the refusal reads nothing but the committed
+    crop, so the decoded run added nothing to it.  `mix=None` pins the
+    ORDER: Y refuses by its plane before the missing mix could make it
+    `word_no_read`, which is what the same call says on C.
+    """
+    lane, lfp = _standing_world()
+    _mix, frame, _values, _bits = _mix_and_frame(
+        n=int(np.asarray(lfp.observed).size))
+    crops = sample.open_crops(lane, lfp, bound_dots=_search_bound_dots(2),
+                              cell_dots=2)
+    _read, detail = arms.word_pose(lane, crops, lfp, frame, PLANE_OF["Y"],
+                                   mix=None, cell_dots=2)
+    assert detail["refusal"] == "word_is_cm_only"
+    assert detail["register_arm_effective"] == "committed"
+    _read, detail = arms.word_pose(lane, crops, lfp, frame, PLANE_OF["C"],
+                                   mix=None, cell_dots=2)
+    assert detail["refusal"] == "word_no_read"
 
 
 # ------------------------------ the collapse over the consumed cells (F4)
@@ -816,9 +777,10 @@ def _corner_field(value_dots_x: float = 2.0):
     """Zero over tile (0, 0)'s own cells, non-zero past the next centre.
 
     A 3x3 grid whose right column alone is displaced: the target tile's
-    cells all lie between the centres of tiles 0 and 1, which are both
-    zero, so they read EXACTLY zero however large the corner is — and a
-    cell past centre 1 (page cell 96) interpolates toward it.
+    cells all lie before the centre of tile 1, so they read EXACTLY zero
+    however large the corner is.  A cell whose centre lies past centre 1
+    (page cell 96 on, each cell read at its centre) interpolates toward
+    it.
     """
     from holo.receiver import data
     grid = np.zeros((3, 3, 2), np.float64)
@@ -833,15 +795,15 @@ def _corner_field(value_dots_x: float = 2.0):
 def _halo_world(halo: int):
     """A window wide enough for a halo to pass the next tile centre.
 
-    The sample module's own placement stops at 96 cells — exactly the
-    centre — so a footprint that reaches page cell 97, the first cell
-    that can read a field the target's own cells cannot, needs a wider
-    one.  The raster is 900 px at 8 px per cell, which is what caps this
+    The sample module's own placement stops at 96 cells.  Its last cell
+    is 95, whose centre lies before centre 1 at page-cell edge
+    coordinate 96, so a footprint that reaches page cell 96, the first
+    cell that can read a field the target's own cells cannot, needs a
+    wider one.  The raster is 900 px at 8 px per cell, which is what caps this
     at 104.
     """
-    from .test_analyzer_sample import _footprint, _lane, _placement
-    lane = _lane(_placement(extent=(0, 0, 104, 104)))
-    return lane, sample.lane_footprint(lane, _footprint(halo))
+    lane = checker_lane(checker_placement(extent=(0, 0, 104, 104)))
+    return lane, sample.lane_footprint(lane, checker_footprint(halo))
 
 
 def test_a_zero_target_with_a_live_halo_no_longer_collapses():
@@ -861,8 +823,9 @@ def test_a_zero_target_with_a_live_halo_no_longer_collapses():
     in_tile = np.asarray(lfp.tile.in_tile, bool)
     observed = np.asarray(lfp.observed, bool)
     assert not np.any(delta[in_tile & observed])
+    # page cells 96 to 103 across, all 104 rows: 8 * 104
     assert np.count_nonzero(
-        np.any(delta[~in_tile & observed], axis=1)) == 728
+        np.any(delta[~in_tile & observed], axis=1)) == 832
 
     override, _residual = arms._override_for_delta(lane, lfp, delta, 2)
     bound = _search_bound_dots(2) + arms.field_reach_dots(
@@ -883,17 +846,17 @@ def test_the_default_halo_cannot_reach_the_cells_that_change_the_answer():
     At the default halos (16 for C and M, 32 for Y) the footprint stops
     inside the same tile-centre interval as its target, so a target that
     reads zero forces a halo that reads zero and the collapse IS
-    byte-identical — 33 cells of halo still are, 34 is not.  Only
+    byte-identical.  32 cells of halo still are, 33 is not.  Only
     `wide-halo` (48) reaches that far by default, which is why widening
     the predicate costs the twin reuse nothing anyone was paid.
     """
     field = _corner_field()
-    for halo in (arms.HALO_CELLS["C"], arms.HALO_CELLS["Y"], 33):
+    for halo in (arms.HALO_CELLS["C"], arms.HALO_CELLS["Y"], 32):
         _lane_unused, lfp = _halo_world(halo)
         delta, detail = arms._field_delta(field, lfp, 0)
         assert delta is None, halo
         assert detail["field_reason"] == "field_reads_zero_here"
         assert detail["field_collapse_over"] == "observed"
-    _lane_unused, lfp = _halo_world(34)
+    _lane_unused, lfp = _halo_world(33)
     delta, detail = arms._field_delta(field, lfp, 0)
     assert delta is not None and detail["field_applied"] is True

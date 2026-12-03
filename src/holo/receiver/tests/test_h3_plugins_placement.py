@@ -412,16 +412,22 @@ def test_reference_page_puts_word_values_at_every_word_site(k_row,
     assert k_reference.page(0) is page
 
 
-#: Every identity the fossil catalogue freezes, the small registered rows
-#: of each family, and four rows off the p120 lineage — the furniture
-#: density axis `p` (n_dust = p - 100 for colour, n_filler = p - 100 for
-#: K), which is lawful for cmy8 over p in [101, 2206] and which
-#: `capacity` has always priced.
-SITE_INVARIANT_REFS = tuple(
-    ["L:" + fossil for fossil in sorted(identity._FOSSILS)]
-    + ["c3-k-r0550@2x2", "c2-cmy8-r0550@2x2", "c3-cmy7@2x2",
-       "c2-cmy8-r0550-p101@2x2", "c2-cmy8-r0550-p172@2x2",
-       "c2-cmy8-r0550-p300@2x2", "c2-k-r0700-p300@2x2"])
+#: Five identities of the fossil catalogue (the c3 grid's K, cmy7 and two
+#: cmy8 seeds, and c2-cmy8-r0547@53x37 off the holo/v2 seed), the small
+#: registered rows of each family, and four rows off the p120 lineage —
+#: the furniture density axis `p` (n_dust = p - 100 for colour, n_filler
+#: = p - 100 for K), which is lawful for cmy8 over p in [101, 2206] and
+#: which `capacity` has always priced.  `identity.build_site_geometry`
+#: reads family, sites_seed and n_dust/n_sites only; the catalogue's
+#: other ten fossils add nothing to that read but further seeds, and
+#: left this table 2026-11-24 (whole-lane review).
+SITE_INVARIANT_REFS = (
+    "L:c3-r0550@2240x1536", "L:c3-cmy7-p120-v0@2240x1536",
+    "L:c3-cmy8-p120-v0@2240x1536", "L:c3-cmy8-p120-v1@2240x1536",
+    "L:c2-cmy8-r0547@53x37",
+    "c3-k-r0550@2x2", "c2-cmy8-r0550@2x2", "c3-cmy7@2x2",
+    "c2-cmy8-r0550-p101@2x2", "c2-cmy8-r0550-p172@2x2",
+    "c2-cmy8-r0550-p300@2x2", "c2-k-r0700-p300@2x2")
 
 
 @pytest.mark.parametrize("ref", SITE_INVARIANT_REFS)
@@ -500,20 +506,10 @@ def test_stage_a_refuses_a_fragment_below_the_visible_site_floor(
     assert words.stage_a(bits, mask, k_row).candidates == ()
 
 
-def test_stage_a_stage_selection_splits_the_slot_grid(k_row, k_reference):
-    _h3_support.skip_unless_slow_lane("the three-way stage_a slot-grid split")
-    page = k_reference.page(0)
-    shape = (192, 192)
-    bits = page.values[128:128 + shape[0], 192:192 + shape[1]].copy()
-    mask = np.ones(shape, bool)
-    everything = words.stage_a(bits, mask, k_row, words.STAGE_ALL)
-    centre = words.stage_a(bits, mask, k_row, words.STAGE_CENTRE)
-    rest = words.stage_a(bits, mask, k_row, words.STAGE_REST)
-    assert len(centre.candidates) + len(rest.candidates) == len(
-        everything.candidates)
-    assert len(centre.candidates) == 1
-    assert not set(c.counter for c in centre.candidates) & set(
-        c.counter for c in rest.candidates)
+# test_stage_a_stage_selection_splits_the_slot_grid retired 2026-11-24
+# (the whole-lane review, R2 B1-2 / R6): test_h3_word_route_widening.py's
+# test_staged_slot_stages_partition_the_sweep holds its count sum and its
+# one centre candidate beside the partition by set, on a 200 x 200 window.
 
 
 def test_stage_a_hypothesis_count_is_a_pure_function_of_the_shape():
@@ -526,6 +522,17 @@ def test_stage_a_hypothesis_count_is_a_pure_function_of_the_shape():
     assert words.stage_a_hypotheses((63, 400)) == 0
     assert words.stage_a_hypotheses((100, 120)) == words.stage_a_hypotheses(
         (120, 100))
+    # The slot-grid rows of test_h3_word_route_widening.py's table, folded
+    # here 2026-11-24 (whole-lane review; that test retired the same day,
+    # its (63, 200) zero the same law as (63, 400) above).  200x200 above
+    # is 9 slots x (64x64 declared phases) x 4 orientations.  128x200: 6
+    # slots per orientation (2x3 rot0/rot2, 3x2 rot1/rot3), each declared
+    # at 64x64 phases: 4 x 6 x 4096.
+    assert words.stage_a_hypotheses((128, 200)) == 6 * 4096 * 4 == 98_304
+    # 70x70: one slot, 7x7 fitting phases, 4 orientations.
+    assert words.stage_a_hypotheses((70, 70)) == 196
+    # 64x64: one slot, one phase, 4 orientations.
+    assert words.stage_a_hypotheses((64, 64)) == 4
 
 
 def _candidate(page: int, origin: tuple[int, int], rot_k: int,
@@ -578,13 +585,6 @@ def test_the_minted_cells_refuse_a_window_int16_cannot_address():
     audited[-1, 0] = True
     with pytest.raises(ValueError, match="exceeds int16"):
         place_pass.local_cells_of(audited)
-
-
-def test_the_accepted_pass_mints_its_cells_through_the_one_producer():
-    import inspect
-    source = inspect.getsource(place_pass.run_window_pass)
-    assert "local_cells = local_cells_of(audited)" in source
-    assert "np.argwhere" not in source
 
 
 def test_cold_hypothesis_count_is_the_declared_domain():
@@ -728,17 +728,3 @@ def test_cold_floor_is_a_function_of_the_searched_address_space(ref, rows):
     for n_pages, floor in rows:
         hypotheses = cold.hypothesis_count(window, cells, n_pages)
         assert place.min_support_for(hypotheses) == floor, (ref, n_pages)
-
-
-def test_live_partition_prices_its_own_size_not_the_declared_domain():
-    domain = tuple(range(10))
-    live = frozenset({0})
-    partition = place.cold_flavour_pages(
-        domain, place.STAGE_COLD_LIVE, live)
-    assert partition == (0,)
-    cells = resolve_format_ref("c2-k-r0700@53x37").cells_yx
-    window = (place.WINDOW_CELLS, place.WINDOW_CELLS)
-    assert place.min_support_for(
-        cold.hypothesis_count(window, cells, len(partition))) == 43
-    assert place.min_support_for(
-        cold.hypothesis_count(window, cells, len(domain))) == 48

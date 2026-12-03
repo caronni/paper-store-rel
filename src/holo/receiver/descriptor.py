@@ -66,6 +66,9 @@ TERMINAL_FACTS: tuple[tuple[str, str], ...] = (
     ("Capture", "declares a capture; births `survey` by type"),
     ("CaptureSurvey", "mints the frames and the window plan; births "
                       "`place` through the Window facts it ingests"),
+    ("CaptureSteps", "the capture's profile, written once, at the start "
+                     "of a run or first from a snapshot: it mints nothing, "
+                     "and `place` reads it at prepare, so none is woken"),
     ("Window", "births the `place` row; no standing row reads a window"),
     ("ColorLaneFit", "the colour row's own output -- the debt it clears "
                      "and the head it publishes belong to the job that "

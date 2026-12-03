@@ -1,32 +1,32 @@
 {
  "qr-a": {
-  "decode": "zxingcpp 3.1.1: 826 B, equal to the input",
+  "decode": "zxingcpp 3.1.1: 764 B, equal to the input",
   "encoder": "segno 1.6.6",
   "error": "L",
-  "input_bytes": 826,
-  "input_sha256": "720330aa996e0a5a21628e7086884f1ad0379b4d7c83401067b59e6afa4c8436",
-  "mask": 3,
+  "input_bytes": 764,
+  "input_sha256": "6372c4953e03037243e0a8ca90d6bd80ff43c75be1fc16a75c23d2bee726c21b",
+  "mask": 2,
   "mode": "byte",
-  "modules": 97,
+  "modules": 93,
   "name": "qr-a",
-  "pbm_sha256": "e7ee2c2231ab9ba1ea373070b51109f38a0464cb1af4f6305dfd3ea4df85c909",
+  "pbm_sha256": "916add1c491fcbfb4b10195beee411fc427c5541de17cc479e2bfe8ccdc5002f",
   "source": "build/sheets/stage1/upper/a.py",
-  "source_sha256": "720330aa996e0a5a21628e7086884f1ad0379b4d7c83401067b59e6afa4c8436",
-  "version": 20
+  "source_sha256": "6372c4953e03037243e0a8ca90d6bd80ff43c75be1fc16a75c23d2bee726c21b",
+  "version": 19
  },
  "qr-d": {
-  "decode": "zxingcpp 3.1.1: 2608 B, equal to the input",
+  "decode": "zxingcpp 3.1.1: 2034 B, equal to the input",
   "encoder": "segno 1.6.6",
   "error": "L",
-  "input_bytes": 2608,
-  "input_sha256": "fd3ac80e5348be72ab1e65be6e3f2560440bda01a27972a27586e84c912fb241",
-  "mask": 7,
+  "input_bytes": 2034,
+  "input_sha256": "3a002bf3815c910f5b8558392e7a9d3f2518bd7ab1aef13f021103b8ba78f664",
+  "mask": 4,
   "mode": "byte",
-  "modules": 169,
+  "modules": 149,
   "name": "qr-d",
-  "pbm_sha256": "6e7bd3cf16c9bcce4b9b0be9fd75b31234e2bf68843b88f5299a9e94ebcc7154",
+  "pbm_sha256": "a82e06b810c19d0b6ff2c1cebcbfe3d198c1564a5b54c095726989ff0e9d08b7",
   "source": "build/sheets/stage1/upper/data.txt",
-  "source_sha256": "b29bc54970fc549876be0597d3e0f8da2158d472a29d45875bbc56c7b181d2e5",
-  "version": 38
+  "source_sha256": "a85742c0fcd893aea54506fad90cd382b14130012cb15cac40333af5cbbcc358",
+  "version": 33
  }
 }

@@ -8,6 +8,10 @@ check, the ring list and n (the comb alone rejects the timing crossings);
 every variant and the format of record in two renderings.  Nothing here
 changes the format of record; none of it is ruled.
 
+Amended 2026-11-06: gen/gen_variant.py and measure/e2e_fr.py are retired as the format round's harness of 2026-10 (r2/gen.py prints R2-FORMAT v2), kept as the record; run, each prints its note and exits 2.
+
+Amended 2026-11-09: measure/e2e_fr.py left for the attic (card 25 of bootstrap/PIPELINE-REVIEW-2026-11-08.md; bootstrap/ARCHIVE-INDEX-2026-11-09.md), its text in git at 9747a156; gen/gen_variant.py stays, retired, the record of the variants' generator. measure/sizes_fr.py's stage-1 column ran r2reader/changeset/size_stage1.py, which left the same day (broken since 2026-11-08); its numbers are in RESULTS-2026-10-22.md.
+
 This section is the generator side (gen/).  The reader side is reader/,
 the measurements measure/.
 

@@ -7,6 +7,7 @@ import pytest
 
 from holo.receiver.format import fountain, keystream
 
+from holo.receiver.tests import _h3_format_fixtures as fixtures
 from holo.receiver.tests import _h3_support
 
 # hand-copied second copy of tests/holo/test_holo_fountain.py
@@ -142,11 +143,6 @@ def test_dropping_one_stream_leaves_the_remaining_quotas_partitioning():
     assert int(without_y.min()) > 0
 
 
-def _source(k: int, s_bits: int, seed: int) -> np.ndarray:
-    return np.random.default_rng(seed).integers(
-        0, 2, size=(k, s_bits)).astype(np.uint8)
-
-
 def _generator_row(code: fountain.VolumeCode, esi: int) -> np.ndarray:
     block, row = code.block_row_of(esi)
     k_block = code.k_per_block[block]
@@ -172,49 +168,12 @@ def _symbol(code: fountain.VolumeCode, source: np.ndarray,
     return np.bitwise_xor.reduce(rows[coefficients], axis=0).astype(np.uint8)
 
 
-def _naive_ge(rows: list[np.ndarray], values: list[np.ndarray],
-              k: int) -> tuple[int, np.ndarray | None]:
-    masks = [int("".join(str(int(b)) for b in row[::-1]), 2) for row in rows]
-    vals = [value.copy() for value in values]
-    pivot_of: dict[int, int] = {}
-    for index in range(len(masks)):
-        row = masks[index]
-        value = vals[index]
-        while row:
-            pivot = (row & -row).bit_length() - 1
-            if pivot not in pivot_of:
-                pivot_of[pivot] = index
-                masks[index] = row
-                vals[index] = value
-                break
-            other = pivot_of[pivot]
-            row ^= masks[other]
-            value = value ^ vals[other]
-        else:
-            masks[index] = 0
-            vals[index] = value
-    rank = len(pivot_of)
-    if rank < k:
-        return rank, None
-    out = np.zeros((k, values[0].size), dtype=np.uint8)
-    for column in range(k - 1, -1, -1):
-        index = pivot_of[column]
-        accumulated = vals[index].copy()
-        mask = masks[index] & ~(1 << column)
-        while mask:
-            bit = (mask & -mask).bit_length() - 1
-            accumulated ^= out[bit]
-            mask &= mask - 1
-        out[column] = accumulated
-    return rank, out
-
-
 @pytest.mark.parametrize("dropped", [(), (0,), (0, 5, 17), (3, 4, 5, 6)])
 def test_try_solve_agrees_with_a_naive_ge_oracle(dropped: tuple):
     k, s_bits, tiles_per_page = 100, 17, 64
     code = fountain.VolumeCode(k, s_bits, SEED, tiles_per_page)
     assert code.n_blocks == 1
-    source = _source(k, s_bits, 20260829)
+    source = fixtures.random_source(k, s_bits, 20260829)
     esis = [esi for esi in range(150)
             if code.block_row_of(esi)[1] not in dropped]
     decoder = fountain.Decoder(code)
@@ -226,7 +185,7 @@ def test_try_solve_agrees_with_a_naive_ge_oracle(dropped: tuple):
         rows.append(_generator_row(code, esi))
         values.append(symbol)
     solved = decoder.try_solve()
-    rank, oracle = _naive_ge(rows, values, k)
+    rank, oracle = fixtures.naive_ge(rows, values, k)
     assert rank == k
     assert oracle is not None and np.array_equal(oracle, source)
     assert solved is not None and np.array_equal(solved, source)
@@ -240,7 +199,7 @@ def test_try_solve_agrees_with_a_naive_ge_oracle(dropped: tuple):
 def test_a_rank_deficient_set_reports_its_shortfall_and_solves_nothing():
     k, s_bits, tiles_per_page = 100, 17, 64
     code = fountain.VolumeCode(k, s_bits, SEED, tiles_per_page)
-    source = _source(k, s_bits, 4242)
+    source = fixtures.random_source(k, s_bits, 4242)
     decoder = fountain.Decoder(code)
     esis = list(range(60))
     for esi in esis:
@@ -253,7 +212,7 @@ def test_a_rank_deficient_set_reports_its_shortfall_and_solves_nothing():
     assert status.short == k - len(esis) and status.groups_open == 1
     assert (status.group_rows, status.group_rank, status.group_solved) == (
         (len(esis),), (None,), (False,))
-    oracle_rank, oracle = _naive_ge(
+    oracle_rank, oracle = fixtures.naive_ge(
         [_generator_row(code, esi) for esi in esis],
         [_symbol(code, source, esi) for esi in esis], k)
     assert oracle is None and oracle_rank == status.rows
@@ -263,7 +222,7 @@ def test_the_systematic_fast_path_never_invokes_gaussian_elimination(
         monkeypatch):
     k, s_bits = 64, 24
     code = fountain.VolumeCode(k, s_bits, SEED, tiles_per_page=k)
-    source = _source(k, s_bits, 7)
+    source = fixtures.random_source(k, s_bits, 7)
 
     def forbidden(*_args, **_kwargs):
         raise AssertionError("GE must not run on the systematic fast path")
@@ -296,7 +255,7 @@ def test_repair_rows_come_from_the_fountain_row_keystream():
 
 def test_a_conflicting_symbol_at_one_esi_is_fatal():
     code = fountain.VolumeCode(64, 24, SEED, tiles_per_page=64)
-    source = _source(64, 24, 8)
+    source = fixtures.random_source(64, 24, 8)
     decoder = fountain.Decoder(code)
     symbol = _symbol(code, source, 3)
     assert decoder.add_symbol(3, symbol) is True
@@ -312,7 +271,7 @@ def test_a_conflicting_symbol_at_one_esi_is_fatal():
 def test_block_status_counts_arrivals_per_block():
     code = fountain.VolumeCode(20000, 16, SEED, tiles_per_page=64)
     assert code.n_blocks == 2
-    source = _source(20000, 16, 9)
+    source = fixtures.random_source(20000, 16, 9)
     decoder = fountain.Decoder(code)
     for esi in range(128):
         decoder.add_symbol(esi, _symbol(code, source, esi))

@@ -11,11 +11,11 @@ The decoder pops them in forward order (slot = x % s; y = slot >= p0;
 x = x // s * p_y + slot - cum_y) and ends with x == 0.  No window, no
 renormalisation, no probability clamp: x is one Python int, the printed
 number itself.
-Model (cm2's, unchanged in its counts): for every bit, one counter pair per
+Model (cm2's; its counting rule 2497 since 2026-12-01, 1142 until then): for every bit, one counter pair per
 order k in the tuple, keyed by (the last k bytes as one integer, the partial
-byte u with its leading 1); weights p_y = 1 + sum over the orders (index w)
-of count_y << (w + [count_other == 0]); update count_y += 1, count_other =
-min(count_other, count_other // 4 + 2).  With tag=True the key adds 256**k,
+byte u with its leading 1); weights p_y = 2 + sum over the orders (index w)
+of count_y << (w + [count_other == 0]); update count_y += 4, count_other =
+min(count_other, count_other // 9 + 7).  With tag=True the key adds 256**k,
 so the orders never share a counter (with tag=False an order-k key equals an
 order-j key while the last k - j bytes are 0, e.g. at the start, and the
 shared counter is updated once per order that names it -- mirrored here).
@@ -42,12 +42,12 @@ def model(data, primer, orders, tag=False):
         hs = [h % q + (q if tag else 0) for q in z]
         for j in range(8):
             g = [t.setdefault((c, u), [0, 0]) for c in hs]
-            p = [1 + sum(c[y] << w + (c[1 - y] < 1) for w, c in enumerate(g)) for y in (0, 1)]
+            p = [2 + sum(c[y] << w + (c[1 - y] < 1) for w, c in enumerate(g)) for y in (0, 1)]
             y = byte >> 7 - j & 1
             if i >= m:
                 out.append((y, p[0], p[1]))
             for c in g:
-                c[y], c[1 - y] = c[y] + 1, min(c[1 - y], c[1 - y] // 4 + 2)
+                c[y], c[1 - y] = c[y] + 4, min(c[1 - y], c[1 - y] // 9 + 7)
             u = 2 * u + y
         h = (h << 8 | byte) % top
     return out

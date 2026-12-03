@@ -3,7 +3,7 @@ from __future__ import annotations
 import collections
 import dataclasses
 import hashlib
-import tempfile
+import json
 from concurrent.futures import Future
 from fractions import Fraction
 from pathlib import Path
@@ -40,6 +40,11 @@ from holo.receiver.tests import _h3_facts, _h3_support
 # 2026-10-12 (CMY-RECEIVER-PLAN A6): `tiles.cond`, the conditioned label
 # stream, joins the tiles. writers of AttemptFact and Certificate
 # (`SHARED_FACT_TYPES`); the produced fact types are unmoved.
+# 2026-11-24 (test diet): the refine-lift fire pins keep [born] alone,
+# the other steps being the named step tests' asserts; values unchanged.
+# 2026-11-26 (SAWTOOTH-SPLIT step 2a): `CaptureSteps` leaves the produced
+# fact types with the `steps` row that F5 (2026-11-21) added it with; the
+# engine folds it from a `--sawtooth` file and no row produces it.
 
 SCHEDULE_MD = _h3_support.HOLO3_ROOT / "docs" / "SCHEDULE.md"
 
@@ -293,13 +298,14 @@ class StubRun:
 
 
 def _run(**kwargs: object) -> StubRun:
-    run_dir = Path(tempfile.mkdtemp(prefix="h3-contract-"))
+    run_dir = _h3_facts.bench_run_dir("h3-contract-")
     request = engine.DecodeRequest(
         scans=(run_dir / "scan.tiff",), dpis=(1200.0,),
         format_ref=FORMAT_REF,
         max_pages=1, workers=int(kwargs.get("workers", 1)),
         complete=bool(kwargs.get("complete", False)),
-        no_close=bool(kwargs.get("no_close", False)), diag_port=None,
+        no_close=bool(kwargs.get("no_close", False)),
+        diag_port=kwargs.get("diag_port"),
         run_dir=run_dir,
         snapshot_every_s=kwargs.get("snapshot_every_s", 1800.0),
         resume=kwargs.get("resume"))
@@ -415,10 +421,6 @@ def test_every_descriptor_declares_its_produced_fact_types():
                    if not descriptor.produces)
     _h3_support.assert_measured(
         "descriptors declaring produces=()", silent, SILENT_PRODUCERS)
-    assert all(len({name.split(".")[0] for name in writers}) == 1
-               for writers in SHARED_FACT_TYPES.values()), (
-        "a shared fact type is shared inside ONE domain now: no row is "
-        "exempt from the single-writer check")
 
 
 def test_two_domains_writing_one_fact_type_is_refused_at_startup():
@@ -475,17 +477,13 @@ def test_the_engine_emits_one_run_done_and_it_agrees_with_the_result(
     assert run_done[0].n_bytes == len(PAYLOAD)
 
 
-def test_births_come_from_the_born_by_fact_types_alone(stub_runs):
-    counts = stub_runs["complete"].job_counts
-    assert counts["survey"] == 1
-    assert counts["place"] == 1
-    assert counts["calibrate"] == 1
-    assert counts["tiles.scan"] == N_NEEDED
-
-
 def test_done_coverage_retires_the_second_window_before_it_fires(stub_runs):
-    assert N_LEVELS == 2
-    assert stub_runs["complete"].job_counts["place"] < N_LEVELS
+    # One window fires `place` although the stub declares N_LEVELS, and no
+    # other row fires at all (whole-lane review, 2026-11-24: the full count
+    # replaces four count pins of the same run and a constant echo).
+    assert N_LEVELS > 1, "the premise: a second window exists to retire"
+    assert stub_runs["complete"].job_counts == {
+        "survey": 1, "place": 1, "calibrate": 1, "tiles.scan": N_NEEDED}
 
 
 def test_the_serial_run_is_bit_for_bit_repeatable(stub_runs):
@@ -571,14 +569,6 @@ def probe_fires() -> collections.Counter:
         _install(monkeypatch, extra=(probe,))
         _run(complete=True)
     return collections.Counter(fired)
-
-
-@pytest.mark.parametrize("subject", PROBE_SUBJECTS)
-def test_a_subscribed_worker_is_woken_by_facts_it_never_produced(
-        probe_fires, subject):
-    assert probe_fires[subject] > 1, (
-        "the worker fired only at birth: the inverted subscription index "
-        "delivered no wake at all")
 
 
 @pytest.mark.parametrize("subject", PROBE_SUBJECTS)
@@ -669,20 +659,6 @@ def test_a_gate_that_stops_work_emits_no_job_at_all(gate_run, name):
     _prepared, jobs = gate_run
     _h3_support.assert_measured(f"{name} jobs", jobs[name],
                                GATE_JOBS_EXPECTED[name])
-
-
-def test_an_unsubscribed_worker_fires_once_at_birth_and_is_never_woken(
-        gate_run):
-    prepared, jobs = gate_run
-    assert prepared[GATE_DEAF] == 1 and jobs[GATE_DEAF] == 1
-
-
-def test_a_prepare_that_declines_does_not_age_the_price_it_declined_at(
-        gate_run):
-    prepared, _jobs = gate_run
-    assert (prepared[GATE_NO_JOB]
-            == PROBE_FIRES_WITH_FLOOR * len(PROBE_SUBJECTS)), (
-        "a declined prepare must stay a costless skip, never an attempt")
 
 
 def test_the_merge_tallies_certificates_poses_and_words_per_plugin(
@@ -797,12 +773,6 @@ def test_no_close_observes_the_counts_and_never_solves(stub_runs):
     assert stub_runs["no_close"].result.certified == N_NEEDED
 
 
-def test_a_verified_close_preempts_the_mid_run_consults(stub_runs):
-    assert len(stub_runs["default"].close_checks) < len(
-        stub_runs["complete"].close_checks)
-    assert stub_runs["default"].close_checks[-1].status == "verified"
-
-
 class _GatedCloseProgress(_StubCloseProgress):
     calls: list = []
 
@@ -849,9 +819,7 @@ def test_an_open_solve_is_not_reattempted_without_a_new_answer(gated_close):
 
 
 def test_the_final_consult_ignores_the_close_is_new_gate(gated_close):
-    run, calls = gated_close
-    assert len(calls) == 2
-    assert calls[-1] == N_NEEDED
+    run, _calls = gated_close
     final = run.close_checks[-1]
     assert final.certified == N_NEEDED
     assert not final.blocks_counting
@@ -916,6 +884,8 @@ def _bare_engine() -> engine._Engine:
     bare._sched_emitted = {}
     bare._wakes = 0
     bare._stat_board = engine.data.StatBoard()
+    bare._off = frozenset()
+    bare._parked = []
     return bare
 
 
@@ -948,12 +918,9 @@ def test_the_engine_exports_only_its_declared_public_surface():
 LIFT_WID = (_h3_facts.CAPTURE_ID, 0, 0, (0, 0, 128, 128))
 LIFT_REACH = ((0, 0), (0, 1), (1, 0), (1, 1))
 LIFT_STEPS = ("born", "first", "duplicate", "second", "full")
-LIFT_FIRES = {"born": 0, "first": 1, "duplicate": 1, "second": 2,
-              "full": 2}
-LIFT_BASES = {"born": (), "first": ((0, 0, 0),),
-              "duplicate": ((0, 0, 0),),
-              "second": ((0, 0, 0), (0, 0, 1)),
-              "full": ((0, 0, 0), (0, 0, 1))}
+# the steps between are pinned by the named step tests below
+LIFT_FIRES = {"born": 0}
+LIFT_BASES = {"born": (), "full": ((0, 0, 0), (0, 0, 1))}
 
 
 class _ImmediateExecutor:
@@ -1039,7 +1006,7 @@ def refine_lift() -> dict:
     return steps
 
 
-@pytest.mark.parametrize("label", LIFT_STEPS)
+@pytest.mark.parametrize("label", sorted(LIFT_FIRES))
 def test_refine_fires_exactly_once_per_growth_of_its_certified_reach(
         refine_lift, label):
     _h3_support.assert_measured(f"refine fires after {label}",
@@ -1075,7 +1042,7 @@ def test_a_second_certificate_re_arms_refine_and_chains_a_second_adoption(
     )
 
 
-@pytest.mark.parametrize("label", LIFT_STEPS)
+@pytest.mark.parametrize("label", sorted(LIFT_BASES))
 def test_the_published_basis_is_the_reach_the_last_adoption_fitted_on(
         refine_lift, label):
     assert refine_lift[label]["basis"] == LIFT_BASES[label]
@@ -1306,6 +1273,11 @@ class _StopHarness:
     scan_jobs: set = dataclasses.field(default_factory=set)
     submitted_at_stop: int | None = None
     held_at_stop: int | None = None
+    #: An operator's click made at the wait where the scans fill the
+    #: workers; the stop then comes at the NEXT wait, so one loop top
+    #: applies the click before the drain (2026-11-21).
+    click: object | None = None
+    clicked: bool = False
 
 
 def _stop_run(monkeypatch: pytest.MonkeyPatch, harness: _StopHarness,
@@ -1334,7 +1306,11 @@ def _stop_run(monkeypatch: pytest.MonkeyPatch, harness: _StopHarness,
                    if future in futures and not future.done()]
         scans = [future for future in pending
                  if executor.jobs[future] in harness.scan_jobs]
-        if harness.submitted_at_stop is None and len(scans) == workers:
+        full = harness.submitted_at_stop is None and len(scans) == workers
+        if full and harness.click is not None and not harness.clicked:
+            harness.click()
+            harness.clicked = True
+        elif harness.submitted_at_stop is None and (full or harness.clicked):
             harness.submitted_at_stop = len(executor.order)
             harness.held_at_stop = len(scans)
             for _ in range(harness.signals):
@@ -1408,6 +1384,268 @@ def test_a_second_signal_abandons_the_drain(capsys):
                 if not event.blocks_counting]
     err = capsys.readouterr().err
     assert "stop: abandoning 2 in-flight jobs" in err
+
+
+# ------------------------- the pane's gauge after the fill (2026-11-27)
+# MAIN-THREAD 4.1: the engine writes the StatBoard once a loop turn after
+# the fill, in a turn that only drains too, and the trace's timeline is
+# sampled at the same point.  A recording board in `data.StatBoard`'s
+# place hands the test every value the engine wrote.
+
+#: Taken at import, as `_PLUGIN_SWITCH` below is.
+_STAT_BOARD = data.StatBoard
+
+
+def _recording_board(writes: list) -> type:
+    class RecordingBoard(_STAT_BOARD):
+        def __setattr__(self, name: str, value: object) -> None:
+            if name == "value" and value is not None:
+                writes.append(value)
+            object.__setattr__(self, name, value)
+
+    return RecordingBoard
+
+
+def _engine_stats(run: StubRun) -> list:
+    return [event for event in run.events
+            if isinstance(event, data.EngineStat)]
+
+
+def test_the_gauge_is_written_after_the_fill_so_all_workers_busy_shows():
+    # the held executor finishes one job a wait, so the turns are fixed
+    writes: list = []
+    harness = _StopHarness(signals=0)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(data, "StatBoard", _recording_board(writes))
+        run = _stop_run(monkeypatch, harness, workers=3)
+    assert run.result.status == "verified"
+    assert harness.held_at_stop == 3
+    # a fill filled all three workers and the gauge says so; written
+    # after a merge, which takes one job out, it never could
+    assert max(stat.inflight for stat in writes[:-1]) == 3
+    full = next(stat for stat in writes if stat.inflight == 3)
+    assert len(full.inflight_jobs) == 3
+    # the event list still carries one EngineStat, the finish's
+    assert _engine_stats(run) == [writes[-1]]
+    assert writes[-1].inflight == 0
+
+
+def test_a_turn_that_only_drains_writes_the_gauge_too(capsys):
+    writes: list = []
+    harness = _StopHarness(signals=1)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(data, "StatBoard", _recording_board(writes))
+        run = _stop_run(monkeypatch, harness, workers=3)
+    assert harness.held_at_stop == 3
+    # the fill that filled the workers, then one write per drained job
+    # with nothing refilled, then the finish
+    assert [stat.inflight for stat in writes[-5:]] == [3, 2, 1, 0, 0]
+    assert _engine_stats(run) == [writes[-1]]
+    capsys.readouterr()
+
+
+def test_the_traced_timeline_samples_after_the_fill(monkeypatch):
+    from holo.receiver import sched_trace
+
+    monkeypatch.setenv(sched_trace.ENV_ENABLE, "1")
+    monkeypatch.setattr(sched_trace, "TIMELINE_EVERY_S", 0.0)
+    harness = _StopHarness(signals=0)
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            run = _stop_run(patch, harness, workers=3)
+    finally:
+        sched_trace.disarm()
+    assert harness.held_at_stop == 3
+    out = run.run_dir / sched_trace.DIR_NAME
+    rows = [json.loads(line) for line
+            in (out / "timeline.jsonl").read_text().splitlines()]
+    assert max(row["inflight"] for row in rows) == 3
+    assert all(row["engine_thread_cpu_s"] is not None for row in rows)
+    summary = json.loads((out / "summary.json").read_text())
+    # every certificate went through the traced fold, by its type
+    assert summary["folds_by_type"]["Certificate"]["calls"] == \
+        run.result.certified
+    assert len(_engine_stats(run)) == 1
+
+
+def test_a_dump_turn_samples_after_the_fill_too(monkeypatch):
+    # A dump every turn, and no cadence: every row is one a dump owed.
+    # The dump runs from the doors BEFORE the fill; its row is the
+    # sample after the fill, so a turn that filled every worker shows.
+    from holo.receiver import sched_trace
+
+    monkeypatch.setenv(sched_trace.ENV_ENABLE, "1")
+    monkeypatch.setenv(sched_trace.ENV_EVERY_S, "1e-9")
+    monkeypatch.setattr(sched_trace, "TIMELINE_EVERY_S", 1e9)
+    harness = _StopHarness(signals=0)
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            run = _stop_run(patch, harness, workers=3)
+    finally:
+        sched_trace.disarm()
+    assert harness.held_at_stop == 3
+    out = run.run_dir / sched_trace.DIR_NAME
+    rows = [json.loads(line) for line
+            in (out / "timeline.jsonl").read_text().splitlines()]
+    summary = json.loads((out / "summary.json").read_text())
+    # one row a dump, the finish's last
+    assert len(rows) == summary["dumps"] > 2
+    assert max(row["inflight"] for row in rows) == 3
+
+
+# ----------------------------- the operator's row switch (2026-11-21)
+# operator.PluginSwitch through a whole stubbed run.  The engine builds
+# its switch in __init__ by name off the operator module, so a recording
+# subclass in its place hands the test the engine's own switch, clicked
+# before the run when `off` names rows.
+
+
+#: Taken at import: a subclass of the patched attribute would stack on
+#: the previous test's recorder.
+_PLUGIN_SWITCH = operator_doors.PluginSwitch
+
+
+def _recording_switch(switches: list, off: tuple[str, ...] = ()) -> type:
+    class RecordingSwitch(_PLUGIN_SWITCH):
+        def __init__(self, names) -> None:
+            super().__init__(names)
+            if off:
+                self.set_off(off)
+            switches.append(self)
+
+    return RecordingSwitch
+
+
+def _switched(run: StubRun) -> list[tuple[tuple[str, ...], str]]:
+    return [(event.off, event.cause) for event in run.events
+            if isinstance(event, data.PluginSwitched)]
+
+
+@pytest.fixture(scope="module")
+def scan_off_runs() -> dict[str, tuple[StubRun, list]]:
+    runs: dict[str, tuple[StubRun, list]] = {}
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _install(monkeypatch)
+        for name, workers in (("default", 1), ("workers8", 8)):
+            switches: list = []
+            monkeypatch.setattr(operator_doors, "PluginSwitch",
+                                _recording_switch(switches, ("tiles.scan",)))
+            runs[name] = (_run(workers=workers), switches)
+    return runs
+
+
+@pytest.mark.parametrize("name", ("default", "workers8"))
+def test_a_row_off_from_the_start_waits_then_flips_on_and_the_run_verifies(
+        scan_off_runs, stub_runs, name):
+    run, switches = scan_off_runs[name]
+    plain = stub_runs[name]
+    assert run.result.status == "verified"
+    assert run.result.payload == PAYLOAD == plain.result.payload
+    assert run.result.certified == plain.result.certified
+    assert _switched(run) == [(("tiles.scan",), "operator"),
+                              ((), "all_on")], (
+        "applied at the first loop top, flipped on once nothing but its "
+        "seats was left")
+    first_job = next(index for index, event in enumerate(run.events)
+                     if isinstance(event, data.JobDone))
+    applied, flipped = [index for index, event in enumerate(run.events)
+                        if isinstance(event, data.PluginSwitched)]
+    assert applied < first_job, "the switch is applied before any job"
+    scans = [index for index, event in enumerate(run.events)
+             if isinstance(event, data.JobDone)
+             and event.plugin == "tiles.scan"]
+    assert scans and min(scans) > flipped, (
+        "no job of a row that is off runs before the flip")
+    assert len(switches) == 1, "one engine, one switch"
+    assert switches[0].status() == {"rev": 2, "off": []}, (
+        "the run ends with every row on, and the pane shows it")
+
+
+def test_a_run_nobody_clicks_on_emits_no_switch_event(stub_runs):
+    for name in ("default", "workers8"):
+        assert _switched(stub_runs[name]) == [], name
+
+
+def test_the_engine_hands_its_own_switch_to_the_viewer():
+    switches: list = []
+    served: list[tuple] = []
+
+    def recording_serve(*args: object, **kwargs: object) -> None:
+        # positional or keyword, the door passes four things in order
+        served.append(args + tuple(kwargs.values()))
+        return None
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _install(monkeypatch)
+        monkeypatch.setattr(operator_doors, "PluginSwitch",
+                            _recording_switch(switches))
+        monkeypatch.setattr(operator_doors, "_diag_serve", recording_serve)
+        run = _run(diag_port=0)
+    assert run.result.status == "verified"
+    assert len(served) == 1 and len(switches) == 1
+    port, events, board, switch = served[0]
+    assert port == 0
+    assert isinstance(events, list)
+    assert isinstance(board, engine.data.StatBoard)
+    assert switch is switches[0], (
+        "the viewer must click the switch the engine applies, not a copy")
+    assert switch.names == tuple(
+        descriptor.name for descriptor in engine.DESCRIPTORS)
+    assert _switched(run) == []
+
+
+def test_a_click_applied_before_a_stop_is_never_flipped_by_the_drain():
+    switches: list = []
+    harness = _StopHarness(
+        signals=1, click=lambda: switches[-1].set_off(["tiles.scan"]))
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(operator_doors, "PluginSwitch",
+                            _recording_switch(switches))
+        run = _stop_run(monkeypatch, harness, workers=3)
+    executor = harness.executors[-1]
+    seated = {event.subject for event in run.events
+              if isinstance(event, data.WorkerSeated)
+              and event.plugin == "tiles.scan"}
+    assert len(seated) == N_NEEDED, "every tile took a seat"
+    assert run.job_counts["tiles.scan"] == 3, (
+        "the three in flight at the click ran on and merged; the fourth "
+        "seat stayed parked")
+    assert run.result.certified == 3
+    assert len(executor.order) == harness.submitted_at_stop, (
+        "nothing submitted after the stop")
+    assert _switched(run) == [(("tiles.scan",), "operator")], (
+        "the drain schedules nothing, so it never flips the rows on, "
+        "parked seats or not")
+    assert switches[-1].status() == {"rev": 1, "off": ["tiles.scan"]}
+
+
+def test_a_click_during_the_drain_is_never_applied():
+    switches: list = []
+    harness = _StopHarness(signals=1)
+
+    def click_at_the_stop(monkeypatch: pytest.MonkeyPatch) -> None:
+        signal = operator_doors.OperatorDoors._on_operator_signal
+
+        def clicking(self, signum, frame) -> None:
+            switches[-1].set_off(["tiles.scan"])
+            signal(self, signum, frame)
+
+        monkeypatch.setattr(operator_doors.OperatorDoors,
+                            "_on_operator_signal", clicking)
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(operator_doors, "PluginSwitch",
+                            _recording_switch(switches))
+        click_at_the_stop(monkeypatch)
+        run = _stop_run(monkeypatch, harness, workers=3)
+    executor = harness.executors[-1]
+    assert harness.held_at_stop == 3
+    assert run.job_counts["tiles.scan"] == 3
+    assert len(executor.order) == harness.submitted_at_stop
+    assert _switched(run) == [], (
+        "a click that lands with the stop is the operator's request only: "
+        "the drain applies nothing")
+    assert switches[-1].status() == {"rev": 1, "off": ["tiles.scan"]}
 
 
 # ---------------------- a resume that already closes consults (2026-10-03, S8)

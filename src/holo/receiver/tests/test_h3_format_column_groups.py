@@ -5,14 +5,20 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
+# the slot-map and encoder equivalence against the format authority, held
+# fast here and nowhere else; a plain import (not importorskip) so a missing
+# or renamed holo.core module is a collection error, never a silent skip
+# (whole-lane review B6, 2026-11-24)
+from holo.core import column_groups as v1_law
+from holo.core import fountain as v1
 from holo.receiver.format import close, fountain, identity, keystream, metadata
-from holo.receiver.tests.test_h3_format_close import (
-    TILES_PER_PAGE, TILES_YX, Row, Stream, _bit, _cert, _source_rows, _word)
-from holo.receiver.tests.test_h3_format_fountain import _naive_ge, _source
+from holo.receiver.tests import _h3_format_fixtures as fixtures
+from holo.receiver.tests._h3_format_fixtures import (
+    WIDTHS,
+    TILES_PER_PAGE, TILES_YX, Row, Stream)
 
 # hand-copied second copy of tests/holo/test_column_groups.py's law table
 SEED = b"h3/column-groups"
-WIDTHS = (40, 40, 30)
 LADDER_TABLE = [
     ((3367, 3367, 3047), 21, (21, 21, 19), Fraction(2, 3)),
     ((2727, 2727, 2087), 17, (17, 17, 13), Fraction(28, 17)),
@@ -26,26 +32,6 @@ def _mixed_code(k_meta: int = 43, seed: bytes = SEED) -> fountain.VolumeCode:
     return fountain.VolumeCode(3 * k_meta, 40, seed, TILES_PER_PAGE,
                                n_streams=3,
                                groups=fountain.column_groups(WIDTHS))
-
-
-def _tile_bits(code: fountain.VolumeCode, source: np.ndarray,
-               esi: int) -> np.ndarray:
-    tile = code.tile_slots(esi)
-    offset = code.block_offsets[tile.block]
-    k_block = code.k_per_block[tile.block]
-    if tile.repair_row is None:
-        rows = {r: source[offset + r] for r in tile.source_rows}
-    else:
-        coefficients = keystream.fountain_rows_bits(
-            code.seed, tile.block, [tile.repair_row], k_block)[0]
-        picked = source[offset:offset + k_block][coefficients.astype(bool)]
-        rows = {-1: (np.bitwise_xor.reduce(picked, axis=0)
-                     if picked.size else np.zeros(code.s_bits, np.uint8))}
-    out = np.zeros(code.groups.widths[esi % code.n_streams], np.uint8)
-    for g, r, lo, hi in zip(tile.groups, tile.source_rows, tile.edges,
-                            tile.edges[1:]):
-        out[lo:hi] = rows[r][code.groups.bounds[g]:code.groups.bounds[g + 1]]
-    return out
 
 
 @pytest.mark.parametrize("widths,z,carried,spare", LADDER_TABLE)
@@ -63,8 +49,6 @@ def test_equal_widths_are_one_group():
 
 
 def test_the_law_and_the_slot_map_agree_with_src_holo():
-    v1 = pytest.importorskip("holo.core.fountain")
-    v1_law = pytest.importorskip("holo.core.column_groups")
     for widths, *_rest in LADDER_TABLE + [(WIDTHS,)]:
         ours, theirs = (fountain.column_groups(widths),
                         v1_law.column_groups(widths))
@@ -84,8 +68,6 @@ def test_the_law_and_the_slot_map_agree_with_src_holo():
 
 
 def test_src_holo_encodes_what_the_decoder_solves():
-    v1 = pytest.importorskip("holo.core.fountain")
-    v1_law = pytest.importorskip("holo.core.column_groups")
     code = _mixed_code()
     k = code.k_total
     rng = np.random.default_rng(20260904)
@@ -99,7 +81,7 @@ def test_src_holo_encodes_what_the_decoder_solves():
     for esi in esis:
         width = WIDTHS[int(esi) % 3]
         np.testing.assert_array_equal(symbols[esi, :width],
-                                      _tile_bits(code, source, int(esi)))
+                                      fixtures.tile_bits(code, source, int(esi)))
         assert not symbols[esi, width:].any()
         decoder.add_symbol(int(esi), symbols[esi, :width])
     solved = decoder.try_solve()
@@ -120,12 +102,12 @@ def test_a_mixed_pool_solves_per_group_and_agrees_with_a_naive_oracle(
         dropped_every: int):
     code = _mixed_code()
     k = code.k_total
-    source = _source(k, 40, 20260904)
+    source = fixtures.random_source(k, 40, 20260904)
     esis = [esi for esi in range(2 * code.symbols_per_page)
             if not dropped_every or esi % dropped_every]
     decoder = fountain.Decoder(code)
     for esi in esis:
-        assert decoder.add_symbol(esi, _tile_bits(code, source, esi))
+        assert decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     solved = decoder.try_solve()
     assert solved is not None and np.array_equal(solved, source)
     z = code.groups.n_groups
@@ -145,8 +127,8 @@ def test_a_mixed_pool_solves_per_group_and_agrees_with_a_naive_oracle(
                     row = keystream.fountain_rows_bits(
                         SEED, 0, [row_index], k)[0]
                 rows.append(row)
-                values.append(_tile_bits(code, source, esi)[lo:hi])
-        rank, oracle = _naive_ge(rows, values, k)
+                values.append(fixtures.tile_bits(code, source, esi)[lo:hi])
+        rank, oracle = fixtures.naive_ge(rows, values, k)
         assert rank == k
         lo, hi = code.groups.bounds[group], code.groups.bounds[group + 1]
         assert np.array_equal(oracle, source[:, lo:hi])
@@ -160,16 +142,16 @@ def test_a_mixed_pool_solves_per_group_and_agrees_with_a_naive_oracle(
 def test_a_dead_narrow_stream_still_solves_and_the_shortfall_is_per_group():
     code = _mixed_code()
     k = code.k_total
-    source = _source(k, 40, 77)
+    source = fixtures.random_source(k, 40, 77)
     alive = [esi for esi in range(2 * code.symbols_per_page) if esi % 3 != 2]
     decoder = fountain.Decoder(code)
     for esi in alive:
-        decoder.add_symbol(esi, _tile_bits(code, source, esi))
+        decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     solved = decoder.try_solve()
     assert solved is not None and np.array_equal(solved, source)
     starved = fountain.Decoder(code)
     for esi in alive[:k - 5]:
-        starved.add_symbol(esi, _tile_bits(code, source, esi))
+        starved.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     assert starved.try_solve() is None
     (status,) = starved.block_status()
     assert (status.block, status.needed, status.have, status.solved) == (
@@ -180,11 +162,11 @@ def test_a_dead_narrow_stream_still_solves_and_the_shortfall_is_per_group():
 
 def test_the_straddling_tile_carries_zero_bits_after_its_source_chunks():
     code = _mixed_code()
-    source = _source(code.k_total, 40, 5)
+    source = fixtures.random_source(code.k_total, 40, 5)
     straddler = next(esi for esi in range(code.symbols_per_page)
                      if esi % 3 == 2 and code.tile_slots(esi).repair_row is None
                      and code.tile_slots(esi).edges[-1] < 30)
-    bits = _tile_bits(code, source, straddler)
+    bits = fixtures.tile_bits(code, source, straddler)
     assert bits.size == 30 and not bits[10:].any()
     assert np.array_equal(bits[:10], source[128][30:40])
 
@@ -192,7 +174,7 @@ def test_the_straddling_tile_carries_zero_bits_after_its_source_chunks():
 def test_a_uniform_pool_is_the_one_group_case_of_the_general_decoder():
     code = fountain.VolumeCode(129, 40, SEED, TILES_PER_PAGE, n_streams=3)
     assert code.groups.uniform
-    source = _source(129, 40, 9)
+    source = fixtures.random_source(129, 40, 9)
     decoder = fountain.Decoder(code)
     for esi in range(2 * code.symbols_per_page):
         tile = code.tile_slots(esi)
@@ -200,39 +182,17 @@ def test_a_uniform_pool_is_the_one_group_case_of_the_general_decoder():
         assert tile.edges == (0, 40) and tile.groups == (0,)
         assert (tile.source_rows, tile.repair_row) == (
             ((row,), None) if row < 129 else ((-1,), row))
-        decoder.add_symbol(esi, _tile_bits(code, source, esi))
+        decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     solved = decoder.try_solve()
     assert solved is not None and np.array_equal(solved, source)
 
 
 # ----------------------------------------------------------------- close
 
-def _mixed_volume(payload: bytes, seed: bytes = b"h3/close/groups",
-                  n_pages: int = 3):
-    k_meta = close.source_symbol_count(len(payload), 3 * 40)
-    k_total = 3 * k_meta
-    rows = _source_rows(payload, k_total, 40)
-    code = fountain.VolumeCode(k_total, 40, seed, TILES_PER_PAGE, n_streams=3,
-                               groups=fountain.column_groups(WIDTHS))
-    word = _word(0, k_meta)
-    max_index = metadata.max_equation_index(3)
-    stream_of = {0: "C", 1: "M", 2: "Y"}
-    certs = []
-    for esi in range(n_pages * code.symbols_per_page):
-        counter, index = divmod(esi, 3)
-        certs.append(_cert(counter, stream_of[index],
-                           _bit(word, esi, max_index),
-                           _tile_bits(code, rows, esi)))
-    row_fact = Row(seed, TILES_YX,
-                   (Stream("C", 40, 1), Stream("M", 40, 2),
-                    Stream("Y", 30, 3)), True)
-    return k_meta, k_total, code, certs, row_fact
-
-
 def test_a_mixed_volume_closes_verified_from_its_own_widths():
     payload = np.random.default_rng(31).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    k_meta, k_total, code, certs, row = _mixed_volume(payload)
+    k_meta, k_total, code, certs, row = fixtures.mixed_volume(payload)
     assert code.k_total > 2 * TILES_PER_PAGE          # Y holds source chunks
     assert {c.user_bits.size for c in certs} == {41, 31}
     result = close.close_volume(certs, row)
@@ -245,7 +205,7 @@ def test_a_mixed_volume_closes_verified_from_its_own_widths():
 def test_a_mixed_volume_survives_its_narrow_plane_dying():
     payload = np.random.default_rng(32).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, k_total, _code, certs, row = _mixed_volume(payload)
+    _k_meta, k_total, _code, certs, row = fixtures.mixed_volume(payload)
     alive = [cert for cert in certs if cert.stream_id != "Y"]
     result = close.close_volume(alive, row)
     assert result.status == "verified" and result.payload == payload
@@ -257,7 +217,7 @@ def test_a_mixed_volume_survives_its_narrow_plane_dying():
 def test_the_count_gate_counts_the_binding_group():
     payload = np.random.default_rng(33).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, k_total, code, certs, row = _mixed_volume(payload, n_pages=1)
+    _k_meta, k_total, code, certs, row = fixtures.mixed_volume(payload, n_pages=1)
     # the first 40 sites: C and M give every group 40 rows, Y 30 — no
     # group reaches K = 129, so the gate says not ready and the close
     # stays open with the binding group's shortfall
@@ -289,18 +249,18 @@ def _pair_volume(payload: bytes, widths: tuple[int, int] = (40, 34),
                  seed: bytes = b"h3/close/pair", n_pages: int = 3):
     k_meta = close.source_symbol_count(len(payload), 2 * widths[0])
     k_total = 2 * k_meta
-    rows = _source_rows(payload, k_total, widths[0])
+    rows = fixtures.source_rows(payload, k_total, widths[0])
     code = fountain.VolumeCode(k_total, widths[0], seed, TILES_PER_PAGE,
                                n_streams=2,
                                groups=fountain.column_groups(widths))
-    word = _word(0, k_meta)
+    word = fixtures.word(0, k_meta)
     max_index = metadata.max_equation_index(2)
     certs = []
     for esi in range(n_pages * code.symbols_per_page):
         counter, index = divmod(esi, 2)
-        certs.append(_cert(counter, ("hi", "lo")[index],
-                           _bit(word, esi, max_index),
-                           _tile_bits(code, rows, esi)))
+        certs.append(fixtures.cert(counter, ("hi", "lo")[index],
+                                   fixtures.bit(word, esi, max_index),
+                                   fixtures.tile_bits(code, rows, esi)))
     row_fact = Row(seed, TILES_YX,
                    (Stream("hi", widths[0], 1), Stream("lo", widths[1], 2)),
                    True)
@@ -344,7 +304,7 @@ def test_an_uneven_pair_reports_the_decoders_rows_per_group():
 def test_a_conflicting_narrow_tile_is_fatal_never_voted():
     payload = np.random.default_rng(34).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, _k_total, _code, certs, row = _mixed_volume(payload)
+    _k_meta, _k_total, _code, certs, row = fixtures.mixed_volume(payload)
     twisted = next(c for c in certs if c.stream_id == "Y")
     bits = twisted.user_bits.copy()
     bits[5] ^= 1
@@ -356,7 +316,6 @@ def test_a_conflicting_narrow_tile_is_fatal_never_voted():
 
 
 def test_page_scale_source_chunks_reach_the_narrow_plane_and_straddle():
-    v1 = pytest.importorskip("holo.core.fountain")
     row = identity.resolve_format_ref("c3-cmy8-r0700x0700x0547@10x10")
     widths = tuple(s.symbol_bits for s in row.streams)
     groups = fountain.column_groups(widths)
@@ -393,7 +352,7 @@ def test_the_progress_object_solves_incrementally_and_names_the_shortness(
         monkeypatch):
     payload = np.random.default_rng(35).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, k_total, code, certs, row = _mixed_volume(payload, n_pages=2)
+    _k_meta, k_total, code, certs, row = fixtures.mixed_volume(payload, n_pages=2)
     # page 0's first C row is withheld throughout: those eight source
     # symbols must come from repair rows, so the close has to eliminate
     keyed = {(c.page, c.ty, c.tx, c.stream_id): c for c in certs
@@ -430,11 +389,10 @@ def test_the_progress_object_solves_incrementally_and_names_the_shortness(
     assert eliminations == []                  # solved groups persist
 
 
-def test_status_names_the_scarcest_group_and_forgets_a_stale_rank(
-        monkeypatch):
+def test_status_names_the_scarcest_group(monkeypatch):
     code = _mixed_code()
     k = code.k_total
-    source = _source(k, 40, 11)
+    source = fixtures.random_source(k, 40, 11)
     decoder = fountain.Decoder(code)
     # every C and M tile of two pages, no Y at all: groups 0..3 each hold
     # 256 rows, all reach K, and the shortcut cannot fire for the eight
@@ -444,7 +402,7 @@ def test_status_names_the_scarcest_group_and_forgets_a_stale_rank(
                 and code.tile_slots(esi).source_rows[0] < 8}
     for esi in range(2 * code.symbols_per_page):
         if esi % 3 != 2 and esi not in withheld:
-            decoder.add_symbol(esi, _tile_bits(code, source, esi))
+            decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     assert decoder.try_solve() is not None
     # a fresh decoder where group 3 is starved: page 0's C tiles minus
     # the eight withheld ones (56 rows in every group) plus, from two
@@ -457,7 +415,7 @@ def test_status_names_the_scarcest_group_and_forgets_a_stale_rank(
         if esi in withheld:
             continue
         if page0_c or (esi % 3 == 2 and 3 not in tile.groups):
-            starved.add_symbol(esi, _tile_bits(code, source, esi))
+            starved.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     assert starved.try_solve() is None
     (status,) = starved.block_status()
     assert status.rows == 56 and status.rank is None
@@ -467,7 +425,7 @@ def test_status_names_the_scarcest_group_and_forgets_a_stale_rank(
     # solves on its dense rows; group 3 holds 120 < 129 and stays open.
     # A second attempt with nothing new must not re-run anything.
     for esi in range(1, code.symbols_per_page, 3):
-        starved.add_symbol(esi, _tile_bits(code, source, esi))
+        starved.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     eliminations = []
     real = fountain._ge_solve_gf2
     monkeypatch.setattr(fountain, "_ge_solve_gf2",
@@ -481,33 +439,39 @@ def test_status_names_the_scarcest_group_and_forgets_a_stale_rank(
     assert status.short == 9 and status.groups_open == 1
 
 
-def test_an_eliminated_group_reports_its_rank_until_new_rows_arrive():
+def test_an_eliminated_group_reports_its_rank_until_new_rows_arrive(
+        monkeypatch):
     code = _mixed_code()
     k = code.k_total
-    source = _source(k, 40, 12)
+    source = fixtures.random_source(k, 40, 12)
     decoder = fountain.Decoder(code)
     # C and M tiles of page 0 (64 rows per group each) plus every Y
-    # tile of page 0 for groups 0..2 only: those groups reach K with
-    # dependent rows (page 0 alone spans 129 source symbols only
-    # through Y's 65th source symbol), group 3 stays short
+    # tile of page 0 for groups 0..2 only: those groups reach K and would
+    # solve, so their solve is forced to fail at rank K-1 to leave a rank
+    # on record; group 3 (128 < K rows) is never eliminated
+    monkeypatch.setattr(fountain.Decoder, "_solve_group",
+                        lambda *_: (k - 1, None))
     for esi in range(code.symbols_per_page):
         tile = code.tile_slots(esi)
         if esi % 3 != 2 or 3 not in tile.groups:
-            decoder.add_symbol(esi, _tile_bits(code, source, esi))
+            decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     assert decoder.try_solve() is None
     (status,) = decoder.block_status()
-    assert status.rank is None or status.rank <= k
-    assert status.short >= 1
-    # the group with the largest deficit is the one reported, and a new
-    # row in a rank-deficient group clears its stale rank
+    # every open group ties at deficit 1 here (groups 0..2 forced to rank
+    # K-1, group 3 at 128 rows), so which group is named is max()'s
+    # tie-break and stays unpinned; the scarcest-group law is held where
+    # one group binds alone (test_status_names_the_scarcest_group)
+    assert status.short == 1 and status.groups_open == 4
+    # a new row in a rank-deficient group clears its stale rank
     eliminated = [key for key in decoder._rank]
+    assert eliminated == [(0, 0), (0, 1), (0, 2)]
     for key in eliminated:
         assert decoder._rank[key] < k
     y_missing_3 = next(esi for esi in range(code.symbols_per_page,
                                             2 * code.symbols_per_page)
                        if esi % 3 == 2
                        and 3 not in code.tile_slots(esi).groups)
-    decoder.add_symbol(y_missing_3, _tile_bits(code, source, y_missing_3))
+    decoder.add_symbol(y_missing_3, fixtures.tile_bits(code, source, y_missing_3))
     touched = set(code.tile_slots(y_missing_3).groups)
     assert all((0, g) not in decoder._rank for g in touched)
 
@@ -519,7 +483,7 @@ def test_a_symbol_of_the_wrong_width_is_an_integrity_failure():
         decoder.add_symbol(2, np.zeros(20, np.uint8))
     payload = np.random.default_rng(36).integers(
         0, 256, 600, dtype=np.uint8).tobytes()
-    _k_meta, _k_total, _code, certs, row = _mixed_volume(payload)
+    _k_meta, _k_total, _code, certs, row = fixtures.mixed_volume(payload)
     from dataclasses import replace
     narrow = replace(certs[2], user_bits=certs[2].user_bits[:21])
     result = close.close_volume(certs + [narrow], row)
@@ -534,24 +498,24 @@ def test_the_count_gate_reads_the_fewest_rows_not_the_scarcest_by_deficit(
     gate must read the fewest rows (second review pass, design doc §10)."""
     code = _mixed_code()
     k = code.k_total
-    source = _source(k, 40, 3)
+    source = fixtures.random_source(k, 40, 3)
     decoder = fountain.Decoder(code)
     withheld = {esi for esi in range(code.symbols_per_page)
                 if esi % 3 == 0 and code.tile_slots(esi).source_rows[0] < 8}
     for esi in range(code.symbols_per_page):
         if esi % 3 != 2 and esi not in withheld:
-            decoder.add_symbol(esi, _tile_bits(code, source, esi))
+            decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     for esi in range(2, 2 * code.symbols_per_page, 3):
         if len(decoder._items[(0, 0)]) >= k:
             break
         if 0 in code.tile_slots(esi).groups:
-            decoder.add_symbol(esi, _tile_bits(code, source, esi))
+            decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     for esi in range(2, 2 * code.symbols_per_page, 3):
         if len(decoder._items[(0, 3)]) >= k - 1:
             break
         if (esi not in decoder._symbols
                 and code.tile_slots(esi).groups == (1, 2, 3)):
-            decoder.add_symbol(esi, _tile_bits(code, source, esi))
+            decoder.add_symbol(esi, fixtures.tile_bits(code, source, esi))
     rows = {g: len(decoder._items[(0, g)]) for g in range(4)}
     assert rows[0] >= k and rows[3] == k - 1
     monkeypatch.setattr(fountain, "_ge_solve_gf2",

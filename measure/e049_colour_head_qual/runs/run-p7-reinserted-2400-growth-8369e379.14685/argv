@@ -1,0 +1,1 @@
+scratch/e049-qual/trees/head/src/holo/receiver/__main__.py decode --format 1i300-cmy8-r0775x0850x0700-p120-v1@52x36 --workers 8 --diag 8023 --max-pages 7 --dpi-force 2400 --run-dir scratch/e049-qual/run-p7-reinserted-2400-growth-8369e379 --out scratch/e049-qual/out-p7-reinserted-2400-growth-8369e379.tar scratch/typed-11-11/stage5-cmy8-2400-p7-reinserted.tiff

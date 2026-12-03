@@ -1,0 +1,1817 @@
+{
+ "measured_files": {
+  "cmy": {
+   "print_pdf": 63612029,
+   "print_duplex_ps": 130241856,
+   "ps_pages": [
+    14471643,
+    14473107,
+    14471008,
+    14471889,
+    14470964,
+    14471505,
+    14471054,
+    14470381,
+    14471874
+   ],
+   "ps_pages_sum": 130243425,
+   "n_pages": 9,
+   "print_pdf_images": {
+    "count": 36,
+    "total": 63598937,
+    "big": [
+     2346617,
+     2344675,
+     2369797,
+     2347158,
+     2341695,
+     2373710,
+     2347259,
+     2343280,
+     2370845,
+     2345646,
+     2342022,
+     2373324,
+     2344945,
+     2341888,
+     2372073,
+     2346292,
+     2344334,
+     2371852,
+     2346596,
+     2342688,
+     2370567,
+     2349141,
+     2342786,
+     2369872,
+     2346726,
+     2341578,
+     2371891
+    ],
+    "small": [
+     5518,
+     5518,
+     5520,
+     5536,
+     5506,
+     5520,
+     5503,
+     5532,
+     5527
+    ],
+    "filters": [
+     "/CCITTFaxDecode"
+    ]
+   }
+  },
+  "cmy8": {
+   "print_pdf": 30292163,
+   "print_duplex_ps": 217035192,
+   "ps_pages": [
+    31005205,
+    31005205,
+    31005205,
+    31005205,
+    31005205,
+    31005205,
+    31005205
+   ],
+   "ps_pages_sum": 217036435,
+   "n_pages": 7,
+   "print_pdf_images": {
+    "count": 14,
+    "total": 30285213,
+    "big": [
+     4320293,
+     4320669,
+     4319926,
+     4319848,
+     4320648,
+     4320316,
+     4320939
+    ],
+    "small": [
+     6083,
+     6083,
+     6084,
+     6101,
+     6071,
+     6084,
+     6068
+    ],
+    "filters": [
+     "/CCITTFaxDecode",
+     "/FlateDecode"
+    ]
+   }
+  },
+  "k": {
+   "print_pdf": 49603355,
+   "print_duplex_ps": 140797166,
+   "ps_pages": [
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247,
+    7822247
+   ],
+   "ps_pages_sum": 140800446,
+   "n_pages": 18,
+   "print_pdf_images": {
+    "count": 36,
+    "total": 49586921,
+    "big": [
+     2748730,
+     2748283,
+     2749941,
+     2751069,
+     2750006,
+     2749470,
+     2748178,
+     2748015,
+     2749931,
+     2749517,
+     2747993,
+     2748383,
+     2749753,
+     2749797,
+     2750194,
+     2749822,
+     2749702,
+     2749417
+    ],
+    "small": [
+     5457,
+     5458,
+     5459,
+     5475,
+     5445,
+     5459,
+     5442,
+     5471,
+     5466,
+     5521,
+     5506,
+     5507,
+     5508,
+     5524,
+     5499,
+     5511,
+     5492,
+     5520
+    ],
+    "filters": [
+     "/CCITTFaxDecode"
+    ]
+   }
+  }
+ },
+ "rows": {
+  "cmy": {
+   "row": "cmy-r0850-q07",
+   "n_pages": 9,
+   "page000_ps_bytes": 14471643,
+   "blocks": [
+    {
+     "block": 0,
+     "plane": "0.000000 0.690196 1.000000 setrgbcolor",
+     "w": 4608,
+     "h": 6656,
+     "ink": 7819472,
+     "ink_frac": 0.25495,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "a85",
+     "ps_data_bytes": 4795097,
+     "exact_at_300": true
+    },
+    {
+     "block": 1,
+     "plane": "0.941176 0.000000 0.752941 setrgbcolor",
+     "w": 4608,
+     "h": 6656,
+     "ink": 7600812,
+     "ink_frac": 0.24782,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "a85",
+     "ps_data_bytes": 4790954,
+     "exact_at_300": true
+    },
+    {
+     "block": 2,
+     "plane": "1.000000 1.000000 0.000000 setrgbcolor",
+     "w": 4608,
+     "h": 6656,
+     "ink": 7627432,
+     "ink_frac": 0.24869,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "a85",
+     "ps_data_bytes": 4790561,
+     "exact_at_300": true
+    },
+    {
+     "block": 3,
+     "plane": "0.000 0.000 0.000 1.000 setcmykcolor",
+     "w": 56,
+     "h": 6656,
+     "ink": 33376,
+     "ink_frac": 0.08954,
+     "nonuniform_2x2": 4521,
+     "translate": [
+      "13.200000",
+      "21.600000"
+     ],
+     "scale": [
+      "6.720000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": 93912,
+     "nonuniform_bbox_cells_xy": [
+      0,
+      2,
+      27,
+      3325
+     ],
+     "exact_at_300": false
+    }
+   ],
+   "strip": {
+    "colour": "0.000 0.000 0.000 1.000 setcmykcolor",
+    "translate": [
+     "13.200000",
+     "21.600000"
+    ],
+    "ps_block_bytes": 94102,
+    "raw_bytes": 46592,
+    "nonuniform_2x2": 4521
+   },
+   "gt_equal_planes": [
+    true,
+    true,
+    true
+   ],
+   "overlap_dots": {
+    "CM": 0,
+    "CY": 0,
+    "MY": 0
+   },
+   "raw": [
+    {
+     "plane": "0.000000 0.690196 1.000000 setrgbcolor",
+     "raw600": 3833856,
+     "zlib600": 991796,
+     "png600": 866748,
+     "raw300": 958464,
+     "zlib300": 808965,
+     "png300": 795514
+    },
+    {
+     "plane": "0.941176 0.000000 0.752941 setrgbcolor",
+     "raw600": 3833856,
+     "zlib600": 980691,
+     "png600": 860806,
+     "raw300": 958464,
+     "zlib300": 800837,
+     "png300": 784549
+    },
+    {
+     "plane": "1.000000 1.000000 0.000000 setrgbcolor",
+     "raw600": 3833856,
+     "zlib600": 982357,
+     "png600": 861747,
+     "raw300": 958464,
+     "zlib300": 801835,
+     "png300": 785176
+    },
+    {
+     "plane": "strip",
+     "raw600": 46592,
+     "zlib600": 2439,
+     "png600": 2919
+    }
+   ],
+   "composite": {
+    "bps": 2,
+    "indices_used": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "600": {
+     "raw": 7667712,
+     "zlib": 2287375,
+     "png": 1972002,
+     "png_bitdepth": 2
+    },
+    "300": {
+     "raw": 1916928,
+     "zlib": 1917519,
+     "png": 1922975,
+     "png_bitdepth": 2
+    }
+   },
+   "rendered_palette": {
+    "0": [
+     255,
+     255,
+     255
+    ],
+    "1": [
+     0,
+     176,
+     255
+    ],
+    "2": [
+     240,
+     0,
+     192
+    ],
+    "3": [
+     255,
+     255,
+     0
+    ]
+   }
+  },
+  "cmy8": {
+   "row": "cmy8-r0775x0850x0700-q07",
+   "n_pages": 7,
+   "page000_ps_bytes": 31005205,
+   "blocks": [
+    {
+     "block": 0,
+     "plane": "C",
+     "w": 4608,
+     "h": 6656,
+     "ink": 15359452,
+     "ink_frac": 0.50078,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": null,
+     "exact_at_300": true
+    },
+    {
+     "block": 0,
+     "plane": "M",
+     "w": 4608,
+     "h": 6656,
+     "ink": 15352476,
+     "ink_frac": 0.50056,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": null,
+     "exact_at_300": true
+    },
+    {
+     "block": 0,
+     "plane": "Y",
+     "w": 4608,
+     "h": 6656,
+     "ink": 14986984,
+     "ink_frac": 0.48864,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": null,
+     "exact_at_300": true
+    },
+    {
+     "block": 0,
+     "plane": "K",
+     "w": 4608,
+     "h": 6656,
+     "ink": 0,
+     "ink_frac": 0.0,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": null,
+     "exact_at_300": true
+    },
+    {
+     "block": 1,
+     "plane": "0.000 0.000 0.000 1.000 setcmykcolor",
+     "w": 56,
+     "h": 6656,
+     "ink": 38664,
+     "ink_frac": 0.10373,
+     "nonuniform_2x2": 5237,
+     "translate": [
+      "13.200000",
+      "21.600000"
+     ],
+     "scale": [
+      "6.720000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": 93912,
+     "nonuniform_bbox_cells_xy": [
+      0,
+      2,
+      27,
+      3325
+     ],
+     "exact_at_300": false
+    }
+   ],
+   "strip": {
+    "colour": "0.000 0.000 0.000 1.000 setcmykcolor",
+    "translate": [
+     "13.200000",
+     "21.600000"
+    ],
+    "ps_block_bytes": 94102,
+    "raw_bytes": 46592,
+    "nonuniform_2x2": 5237
+   },
+   "gt_equal_planes": [
+    true,
+    true,
+    true
+   ],
+   "K_ink": 0,
+   "raw": [
+    {
+     "plane": "C",
+     "raw600": 3833856,
+     "zlib600": 1153112,
+     "png600": 991524,
+     "raw300": 958464,
+     "zlib300": 958765,
+     "png300": 963150
+    },
+    {
+     "plane": "M",
+     "raw600": 3833856,
+     "zlib600": 1153240,
+     "png600": 991531,
+     "raw300": 958464,
+     "zlib300": 958765,
+     "png300": 963149
+    },
+    {
+     "plane": "Y",
+     "raw600": 3833856,
+     "zlib600": 1152957,
+     "png600": 990624,
+     "raw300": 958464,
+     "zlib300": 958765,
+     "png300": 963154
+    },
+    {
+     "plane": "K",
+     "raw600": 3833856,
+     "zlib600": 3737,
+     "png600": 3801,
+     "raw300": 958464,
+     "zlib300": 951,
+     "png300": 1011
+    },
+    {
+     "plane": "strip",
+     "raw600": 46592,
+     "zlib600": 2556,
+     "png600": 3088
+    }
+   ],
+   "composite": {
+    "bps": 4,
+    "indices_used": [
+     0,
+     2,
+     4,
+     6,
+     8,
+     10,
+     12,
+     14
+    ],
+    "600": {
+     "raw": 15335424,
+     "zlib": 3512145,
+     "png": 3095064,
+     "png_bitdepth": 4
+    },
+    "index_bytes_equal_cmyk_samples": true,
+    "300": {
+     "raw": 3833856,
+     "zlib": 2908467,
+     "png": 3388203,
+     "png_bitdepth": 4
+    }
+   },
+   "rendered_palette": {
+    "0": [
+     255,
+     255,
+     255
+    ],
+    "2": [
+     255,
+     242,
+     0
+    ],
+    "4": [
+     236,
+     0,
+     140
+    ],
+    "6": [
+     237,
+     28,
+     36
+    ],
+    "8": [
+     0,
+     174,
+     239
+    ],
+    "10": [
+     0,
+     166,
+     80
+    ],
+    "12": [
+     46,
+     48,
+     146
+    ],
+    "14": [
+     54,
+     54,
+     57
+    ]
+   }
+  },
+  "k": {
+   "row": "k-r0850-q07",
+   "n_pages": 18,
+   "page000_ps_bytes": 7822247,
+   "blocks": [
+    {
+     "block": 0,
+     "plane": "0.000 0.000 0.000 1.000 setcmykcolor",
+     "w": 4608,
+     "h": 6656,
+     "ink": 15336288,
+     "ink_frac": 0.50003,
+     "nonuniform_2x2": 0,
+     "translate": [
+      "21.120000",
+      "21.600000"
+     ],
+     "scale": [
+      "552.960000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": 7727616,
+     "exact_at_300": true
+    },
+    {
+     "block": 1,
+     "plane": "0.000 0.000 0.000 1.000 setcmykcolor",
+     "w": 56,
+     "h": 6656,
+     "ink": 32964,
+     "ink_frac": 0.08844,
+     "nonuniform_2x2": 4460,
+     "translate": [
+      "13.200000",
+      "21.600000"
+     ],
+     "scale": [
+      "6.720000",
+      "798.720000"
+     ],
+     "enc": "hex",
+     "ps_data_bytes": 93912,
+     "nonuniform_bbox_cells_xy": [
+      0,
+      2,
+      27,
+      3325
+     ],
+     "exact_at_300": false
+    }
+   ],
+   "strip": {
+    "colour": "0.000 0.000 0.000 1.000 setcmykcolor",
+    "translate": [
+     "13.200000",
+     "21.600000"
+    ],
+    "ps_block_bytes": 94102,
+    "raw_bytes": 46592,
+    "nonuniform_2x2": 4460
+   },
+   "gt_equal_planes": [
+    true
+   ],
+   "raw": [
+    {
+     "plane": "0.000 0.000 0.000 1.000 setcmykcolor",
+     "raw600": 3833856,
+     "zlib600": 1152979,
+     "png600": 991513,
+     "raw300": 958464,
+     "zlib300": 958765,
+     "png300": 963149
+    },
+    {
+     "plane": "strip",
+     "raw600": 46592,
+     "zlib600": 2443,
+     "png600": 2947
+    }
+   ]
+  }
+ },
+ "table": [
+  {
+   "row": "cmy",
+   "variant": "print.pdf now, whole file (measured)",
+   "bytes_per_page": 7068003,
+   "whole": 63612029,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "9 pages; images ['/CCITTFaxDecode']"
+  },
+  {
+   "row": "cmy",
+   "variant": "print-duplex.ps now, whole file (measured)",
+   "bytes_per_page": 14471317,
+   "whole": 130241856,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "LanguageLevel 2"
+  },
+  {
+   "row": "cmy",
+   "variant": "ps page000 now (measured)",
+   "bytes_per_page": 14471643,
+   "whole": 130243425,
+   "whole_kind": "measured sum of ps/pageNNN.ps",
+   "dots": "reference",
+   "note": ""
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf masks600 ccitt (as sheets_e)",
+   "bytes_per_page": 7068702,
+   "whole": 63618318,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 5518 B; 4608x6656 /CCITTFaxDecode mask bpc1 2346617 B; 4608x6656 /CCITTFaxDecode mask bpc1 2344675 B; 4608x6656 /CCITTFaxDecode mask bpc1 2369797 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 5518,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 2346617,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 2344675,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 2369797,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf masks600 flate",
+   "bytes_per_page": 3819453,
+   "whole": 34375077,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3844 B; 4608x6656 /FlateDecode mask bpc1 1266870 B; 4608x6656 /FlateDecode mask bpc1 1264705 B; 4608x6656 /FlateDecode mask bpc1 1281888 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3844,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 1266870,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 1264705,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 1281888,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf masks300 ccitt",
+   "bytes_per_page": 5542722,
+   "whole": 49884498,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 5518 B; 2304x3328 /CCITTFaxDecode mask bpc1 1840188 B; 2304x3328 /CCITTFaxDecode mask bpc1 1840271 B; 2304x3328 /CCITTFaxDecode mask bpc1 1854650 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 5518,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 1840188,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 1840271,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 1854650,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf masks300 flate",
+   "bytes_per_page": 2830516,
+   "whole": 25474644,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3844 B; 2304x3328 /FlateDecode mask bpc1 940771 B; 2304x3328 /FlateDecode mask bpc1 940646 B; 2304x3328 /FlateDecode mask bpc1 943112 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3844,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 940771,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 940646,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 943112,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf idx600 flate",
+   "bytes_per_page": 2293025,
+   "whole": 20637225,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3844 B; 4608x6656 /FlateDecode 7 0 R bpc2 2287375 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3844,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 2287375,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "7 0 R",
+     "bpc": "2"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "pdf idx300 flate",
+   "bytes_per_page": 1923169,
+   "whole": 17308521,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3844 B; 2304x3328 /FlateDecode 7 0 R bpc2 1917519 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3844,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 1917519,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "7 0 R",
+     "bpc": "2"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps masks300 a85 (LL2)",
+   "bytes_per_page": 3717172,
+   "whole": 33454548,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps masks600 a85g4 (LL2)",
+   "bytes_per_page": 8342478,
+   "whole": 75082302,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps masks300 a85g4 (LL2)",
+   "bytes_per_page": 6760716,
+   "whole": 60846444,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps masks600 a85flate (LL3)",
+   "bytes_per_page": 3726838,
+   "whole": 33541542,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps masks300 a85flate (LL3)",
+   "bytes_per_page": 3042525,
+   "whole": 27382725,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps idx600 a85 (LL2)",
+   "bytes_per_page": 9754199,
+   "whole": 87787791,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 2 bit",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps idx300 a85 (LL2)",
+   "bytes_per_page": 2509663,
+   "whole": 22586967,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 2 bit",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps idx600 a85flate (LL3)",
+   "bytes_per_page": 2885579,
+   "whole": 25970211,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 2 bit",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "ps idx300 a85flate (LL3)",
+   "bytes_per_page": 2419647,
+   "whole": 21776823,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 2 bit",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 0.000000 0.690196 1.000000 setrgbcolor 600: zlib9 / PNG",
+   "bytes_per_page": 991796,
+   "whole": 8926164,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 866748 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 0.000000 0.690196 1.000000 setrgbcolor 300: zlib9 / PNG",
+   "bytes_per_page": 808965,
+   "whole": 7280685,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 795514 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 0.941176 0.000000 0.752941 setrgbcolor 600: zlib9 / PNG",
+   "bytes_per_page": 980691,
+   "whole": 8826219,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 860806 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 0.941176 0.000000 0.752941 setrgbcolor 300: zlib9 / PNG",
+   "bytes_per_page": 800837,
+   "whole": 7207533,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 784549 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 1.000000 1.000000 0.000000 setrgbcolor 600: zlib9 / PNG",
+   "bytes_per_page": 982357,
+   "whole": 8841213,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 861747 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw 1.000000 1.000000 0.000000 setrgbcolor 300: zlib9 / PNG",
+   "bytes_per_page": 801835,
+   "whole": 7216515,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 785176 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw strip 600: zlib9 / PNG",
+   "bytes_per_page": 2439,
+   "whole": 21951,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 46592 B; PNG 2919 B"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw composite 600: zlib9 / PNG",
+   "bytes_per_page": 2287375,
+   "whole": 20586375,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked)",
+   "note": "2 bit index; raw 7667712 B; PNG 1972002 B (bit depth 2)"
+  },
+  {
+   "row": "cmy",
+   "variant": "raw composite 300: zlib9 / PNG",
+   "bytes_per_page": 1917519,
+   "whole": 17257671,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked)",
+   "note": "2 bit index; raw 1916928 B; PNG 1922975 B (bit depth 2)"
+  },
+  {
+   "row": "cmy8",
+   "variant": "print.pdf now, whole file (measured)",
+   "bytes_per_page": 4327452,
+   "whole": 30292163,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "7 pages; images ['/CCITTFaxDecode', '/FlateDecode']"
+  },
+  {
+   "row": "cmy8",
+   "variant": "print-duplex.ps now, whole file (measured)",
+   "bytes_per_page": 31005027,
+   "whole": 217035192,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "LanguageLevel 2"
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps page000 now (measured)",
+   "bytes_per_page": 31005205,
+   "whole": 217036435,
+   "whole_kind": "measured sum of ps/pageNNN.ps",
+   "dots": "reference",
+   "note": ""
+  },
+  {
+   "row": "cmy8",
+   "variant": "pdf cmyk600 (as sheets_e)",
+   "bytes_per_page": 4327996,
+   "whole": 30295972,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 6083 B; 4608x6656 /FlateDecode /DeviceCMYK bpc1 4320293 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 6083,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 4320293,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "/DeviceCMYK",
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "pdf cmyk600 flate",
+   "bytes_per_page": 4328028,
+   "whole": 30296196,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 6083 B; 4608x6656 /FlateDecode /DeviceCMYK bpc1 4320293 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 6083,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 4320293,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "/DeviceCMYK",
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "pdf cmyk300 flate",
+   "bytes_per_page": 3262543,
+   "whole": 22837801,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 6083 B; 2304x3328 /FlateDecode /DeviceCMYK bpc1 3254808 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 6083,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 3254808,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "/DeviceCMYK",
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "pdf idxrgb600 flate",
+   "bytes_per_page": 3520134,
+   "whole": 24640938,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 6083 B; 4608x6656 /FlateDecode 7 0 R bpc4 3512146 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 6083,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 3512146,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "7 0 R",
+     "bpc": "4"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "pdf idxrgb300 flate",
+   "bytes_per_page": 2916455,
+   "whole": 20415185,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 6083 B; 2304x3328 /FlateDecode 7 0 R bpc4 2908467 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 6083,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 2908467,
+     "filter": "/FlateDecode",
+     "imagemask": null,
+     "colorspace": "7 0 R",
+     "bpc": "4"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps cmyk300 hex (LL2)",
+   "bytes_per_page": 7822384,
+   "whole": 54756688,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "DeviceCMYK 4 x 1 bit, as now",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps cmyk600 a85 (LL2)",
+   "bytes_per_page": 19408970,
+   "whole": 135862790,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "DeviceCMYK 4 x 1 bit, as now",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps cmyk300 a85 (LL2)",
+   "bytes_per_page": 4924527,
+   "whole": 34471689,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "DeviceCMYK 4 x 1 bit, as now",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps cmyk600 a85flate (LL3)",
+   "bytes_per_page": 4428634,
+   "whole": 31000438,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "DeviceCMYK 4 x 1 bit, as now",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps cmyk300 a85flate (LL3)",
+   "bytes_per_page": 3668140,
+   "whole": 25676980,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "DeviceCMYK 4 x 1 bit, as now",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps idxrgb600 a85 (LL2)",
+   "bytes_per_page": 19409071,
+   "whole": 135863497,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 4 bit, colours from the render (input to the PDF)",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "ps idxrgb300 a85 (LL2)",
+   "bytes_per_page": 4924628,
+   "whole": 34472396,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "Indexed DeviceRGB 4 bit, colours from the render (input to the PDF)",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw C 600: zlib9 / PNG",
+   "bytes_per_page": 1153112,
+   "whole": 8071784,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 991524 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw C 300: zlib9 / PNG",
+   "bytes_per_page": 958765,
+   "whole": 6711355,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 963150 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw M 600: zlib9 / PNG",
+   "bytes_per_page": 1153240,
+   "whole": 8072680,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 991531 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw M 300: zlib9 / PNG",
+   "bytes_per_page": 958765,
+   "whole": 6711355,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 963149 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw Y 600: zlib9 / PNG",
+   "bytes_per_page": 1152957,
+   "whole": 8070699,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 990624 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw Y 300: zlib9 / PNG",
+   "bytes_per_page": 958765,
+   "whole": 6711355,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 963154 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw K 600: zlib9 / PNG",
+   "bytes_per_page": 3737,
+   "whole": 26159,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 3801 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw K 300: zlib9 / PNG",
+   "bytes_per_page": 951,
+   "whole": 6657,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 1011 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw strip 600: zlib9 / PNG",
+   "bytes_per_page": 2556,
+   "whole": 17892,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 46592 B; PNG 3088 B"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw composite 600: zlib9 / PNG",
+   "bytes_per_page": 3512145,
+   "whole": 24585015,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked)",
+   "note": "4 bit index; raw 15335424 B; PNG 3095064 B (bit depth 4)"
+  },
+  {
+   "row": "cmy8",
+   "variant": "raw composite 300: zlib9 / PNG",
+   "bytes_per_page": 2908467,
+   "whole": 20359269,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked)",
+   "note": "4 bit index; raw 3833856 B; PNG 3388203 B (bit depth 4)"
+  },
+  {
+   "row": "k",
+   "variant": "print.pdf now, whole file (measured)",
+   "bytes_per_page": 2755742,
+   "whole": 49603355,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "18 pages; images ['/CCITTFaxDecode']"
+  },
+  {
+   "row": "k",
+   "variant": "print-duplex.ps now, whole file (measured)",
+   "bytes_per_page": 7822065,
+   "whole": 140797166,
+   "whole_kind": "measured",
+   "dots": "reference",
+   "note": "LanguageLevel 2"
+  },
+  {
+   "row": "k",
+   "variant": "ps page000 now (measured)",
+   "bytes_per_page": 7822247,
+   "whole": 140800446,
+   "whole_kind": "measured sum of ps/pageNNN.ps",
+   "dots": "reference",
+   "note": ""
+  },
+  {
+   "row": "k",
+   "variant": "pdf masks600 ccitt (as sheets_e)",
+   "bytes_per_page": 2755777,
+   "whole": 49603986,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 5457 B; 4608x6656 /CCITTFaxDecode mask bpc1 2748730 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 5457,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 2748730,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "pdf masks600 flate",
+   "bytes_per_page": 1493065,
+   "whole": 26875170,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3866 B; 4608x6656 /FlateDecode mask bpc1 1487568 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3866,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 4608,
+     "h": 6656,
+     "length": 1487568,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "pdf masks300 ccitt",
+   "bytes_per_page": 2025439,
+   "whole": 36457902,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /CCITTFaxDecode mask bpc1 5457 B; 2304x3328 /CCITTFaxDecode mask bpc1 2018392 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 5457,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 2018392,
+     "filter": "/CCITTFaxDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "pdf masks300 flate",
+   "bytes_per_page": 964676,
+   "whole": 17364168,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "56x6656 /FlateDecode mask bpc1 3866 B; 2304x3328 /FlateDecode mask bpc1 959181 B",
+   "images": [
+    {
+     "w": 56,
+     "h": 6656,
+     "length": 3866,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    },
+    {
+     "w": 2304,
+     "h": 3328,
+     "length": 959181,
+     "filter": "/FlateDecode",
+     "imagemask": "true",
+     "colorspace": null,
+     "bpc": "1"
+    }
+   ],
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks300 hex (LL2)",
+   "bytes_per_page": 2026574,
+   "whole": 36478332,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks600 a85 (LL2)",
+   "bytes_per_page": 4924381,
+   "whole": 88638858,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks300 a85 (LL2)",
+   "bytes_per_page": 1302109,
+   "whole": 23437962,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks600 a85g4 (LL2)",
+   "bytes_per_page": 3469243,
+   "whole": 62446374,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks300 a85g4 (LL2)",
+   "bytes_per_page": 2549352,
+   "whole": 45888336,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks600 a85flate (LL3)",
+   "bytes_per_page": 1456397,
+   "whole": 26215146,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "ps masks300 a85flate (LL3)",
+   "bytes_per_page": 1211733,
+   "whole": 21811194,
+   "whole_kind": "extrapolation (page000 x pages)",
+   "dots": "yes (0)",
+   "note": "",
+   "gate": {
+    "n": 0
+   }
+  },
+  {
+   "row": "k",
+   "variant": "raw 0.000 0.000 0.000 1.000 setcmykcolor 600: zlib9 / PNG",
+   "bytes_per_page": 1152979,
+   "whole": 20753622,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 3833856 B; PNG 991513 B"
+  },
+  {
+   "row": "k",
+   "variant": "raw 0.000 0.000 0.000 1.000 setcmykcolor 300: zlib9 / PNG",
+   "bytes_per_page": 958765,
+   "whole": 17257770,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 958464 B; PNG 963149 B"
+  },
+  {
+   "row": "k",
+   "variant": "raw strip 600: zlib9 / PNG",
+   "bytes_per_page": 2443,
+   "whole": 43974,
+   "whole_kind": "extrapolation",
+   "dots": "lossless (PNG roundtrip checked; zlib exact)",
+   "note": "raw 46592 B; PNG 2947 B"
+  }
+ ]
+}

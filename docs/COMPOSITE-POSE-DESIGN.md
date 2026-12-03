@@ -11,6 +11,17 @@
 > including the pose-writer negative (−5 certificates, +2.1 pp), stay as
 > the record.
 
+> **2026-11-13 — revived against holo3.** The receiver workplan is
+> `src/holo/receiver/docs/MAPPING-PLAN.md`, on branch
+> `composite-pose`. It re-rules this design's WHERE (§8, Appendix A) for
+> holo3, as the status paragraph below asks of any revival. Two points of
+> the model are written out there. The plane-common part of the print
+> gets its own letter: it is §4.1's "the slot exists". The scanner term
+> is keyed by capture, not by scanner, because the owner admits no
+> scanner identifiers. In today's words (docs/GLOSSARY.md) this design's
+> composite is the mapping, and its scanner field is the scanner term.
+> The text below is unchanged.
+
 # The composite pose — printer field ∘ paper pose ∘ scanner field
 
 Version 0.1 — 2026-08-22. Status: DESIGN (INDEPENDENT-PLANES §6 P4), not

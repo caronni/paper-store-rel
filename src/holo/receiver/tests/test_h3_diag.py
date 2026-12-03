@@ -33,8 +33,11 @@ WKEY_A = (CAP_A, 0, EXTENT)
 # every settle is a REFUSAL that leaves the window live; suppression is
 # not a settle (done-geometry retires at the scheduler door and arrives
 # as a WorkerRetired carrying its cause)
+# 2026-11-26 (SAWTOOTH-SPLIT step 4): `terms_refused` joins, a window
+# whose lines or joints could not be applied to its fitted pose, settled
+# as `pose_refused` is under its own name.
 SETTLED_VOCABULARY = frozenset({
-    "pose_refused", "insufficient_support", "nothing_to_try",
+    "pose_refused", "terms_refused", "insufficient_support", "nothing_to_try",
     "wide_refused", "consult_refused", "straddle_audit_refused",
     "cold_refused_cold_live", "cold_refused_cold_rest",
     "no_word_candidate_centre", "no_word_candidate_rest"})
@@ -50,7 +53,10 @@ STATUS_KEYS = frozenset({
     # the address-word alarm's counter (ruling D1, 2026-09-04); the row
     # and the deep-red chips are exercised in test_h3_contradiction.py
     "contradictions",
-    "fold_errors"})
+    "fold_errors",
+    # 2026-11-27 (SAWTOOTH-SPLIT step 6): whether any capture has a
+    # `--sawtooth` file's event; the page shows pane A's switch only then
+    "sawtooth"})
 SCHEDULER_KEYS = frozenset({"plugins", "attempts_hist", "stale_skips",
                             "wakes", "available", "churn",
                             "consult_cpu_s", "retired", "retire_causes"})
@@ -335,7 +341,7 @@ def test_unavailable_facts_are_named_never_printed_as_zero(model_pre):
     assert "regions unavailable before survey" in rows[1]
     assert "support unavailable before survey" in rows[1]
     assert "calibrated unavailable before calibrate" in rows[1]
-    assert rows[2] == "frontier unavailable before the first merge"
+    assert rows[2] == "frontier unavailable before the scheduler's first turn"
     assert rows[3] == "work     unavailable before the first completed job"
     assert rows[5] == "close    unavailable before the first close consult"
 
@@ -928,6 +934,63 @@ def test_page_selectors_are_live_union_the_zero_prior():
     assert diag_readout.page_selectors(clipped) == (0,)
 
 
+def _field_solved(page: int) -> data.FieldSolved:
+    return data.FieldSolved(page=page, planes=(), residual_by_capture_plane=(),
+                            tiles_yx=(3, 3), block_tiles_yx=(1, 1),
+                            revision=0, passes=1, converged=True)
+
+
+def test_a_resume_s_replayed_pages_are_listed_with_no_pose():
+    """2026-11-27 (the owner: "provide pages links for all 'known'
+    pages, not only 0 ... currently new logical pages only get added at
+    placement. this is a bad trigger for resumes"): a replayed placement
+    emits no `PoseCommitted`, so the replay event names its pages."""
+    resumed = _fold((_run(pages=133), _capture(CAP_A),
+                     data.SnapshotReplayed(facts=(("Placement", 2),),
+                                           certified=0, pages=(0, 3, 7))))
+    assert diag_readout.page_selectors(resumed) == (0, 3, 7)
+    assert diag_readout.status(resumed)["panes"]["page"] == [0, 3, 7]
+    clipped = _fold((_run(pages=4),
+                     data.SnapshotReplayed(facts=(), certified=0,
+                                           pages=(3, 7))))
+    assert diag_readout.page_selectors(clipped) == (0, 3)
+
+
+def test_a_tile_outcome_and_a_field_solve_make_their_pages_known():
+    model = _fold((_run(pages=133),
+                   _tile("K", 0, 0, tiles_plugin.OUTCOME_CERTIFIED, page=4),
+                   _field_solved(9)))
+    assert diag_readout.page_selectors(model) == (0, 4, 9)
+    refused = _fold((_run(pages=133), _pose(page=5, accepted=False)))
+    assert diag_readout.page_selectors(refused) == (0,)
+
+
+def test_the_tile_counts_run_over_the_known_pages():
+    """The tiles row's denominator is the known pages' tiles (2026-11-27):
+    a resume's replayed pages count as unknown tiles from the replay on,
+    and an outcome on a page with no pose is counted on a page that is in
+    the denominator, so UNKNOWN cannot fall below zero."""
+    one = _fold((_run(pages=133),))
+    assert diag_readout._tile_counts(one) == (9, 0, 0, 0, 0)
+    resumed = _fold((_run(pages=133),
+                     data.SnapshotReplayed(facts=(("Placement", 2),),
+                                           certified=0, pages=(3, 7))))
+    assert diag_readout._tile_counts(resumed) == (27, 0, 0, 0, 0)
+    unposed = _fold((_run(pages=133),
+                     _tile("K", 0, 0, tiles_plugin.OUTCOME_CERTIFIED,
+                           page=4)))
+    assert diag_readout._tile_counts(unposed) == (17, 0, 0, 0, 1)
+
+
+def test_the_fold_s_copy_carries_the_known_pages_and_leaves_its_input():
+    first = _fold((_run(pages=133), _pose(page=2)))
+    later = diag_model.fold(first, (_run(pages=133), _pose(page=2),
+                                    _tile("K", 0, 0, "attempted_failed",
+                                          page=6)))
+    assert later.known_pages == {2, 6}
+    assert first.known_pages == {2}
+
+
 def test_the_pane_index_lists_every_valid_selector(model_rows):
     status = diag_readout.status(model_rows)
     assert status["captures"] == [{"ordinal": 0, "sha12": CAP_A[:12]}]
@@ -959,6 +1022,20 @@ SERIAL_EVENTS: tuple = (
     data.AddressCoverage(page=0, tiles=((1, 1, _packed(range(8))),)),
     _pose(),
     _tile("K", 0, 0, tiles_plugin.OUTCOME_CERTIFIED),
+    # 2026-11-22: the step profile's event, its polylines arrays;
+    # 2026-11-26: trimmed to what pane A draws from a file, per region the
+    # file's words and sizes (None where it gives none)
+    data.StepsMeasured(
+        capture=CAP_A, measured=True, reason="", k=3,
+        rows=data.StepsAxisMark(
+            axis="rows", measured=True, reason="",
+            regions=((0, True, "", "schedule", 8.0, 7.84),),
+            lines_yx=(np.zeros((5, 2), np.float32),),
+            line_sign=(1,), line_region=(0,), joints=((40.5, 8.0),)),
+        cols=data.StepsAxisMark(
+            axis="cols", measured=True, reason="",
+            regions=((0, True, "", "no schedule", 8.0, None),),
+            lines_yx=(), line_sign=(), line_region=(), joints=())),
 )
 
 
@@ -976,6 +1053,12 @@ def test_events_jsonl_writes_parseable_lines_for_bytes_and_arrays(
     coverage = next(line for line in lines
                     if line["type"] == "AddressCoverage")
     assert coverage["tiles"][0] == [1, 1, _packed(range(8)).hex()]
+    steps = next(line for line in lines if line["type"] == "StepsMeasured")
+    assert steps["rows"]["lines_yx"] == [{"shape": [5, 2], "dtype": "float32"}]
+    assert steps["rows"]["joints"] == [[40.5, 8.0]]
+    assert steps["cols"]["lines_yx"] == []
+    assert steps["rows"]["regions"] == [[0, True, "", "schedule", 8.0, 7.84]]
+    assert steps["cols"]["regions"] == [[0, True, "", "no schedule", 8.0, None]]
 
 
 def test_the_report_round_trips_through_json(tmp_path: Path, model_rows):

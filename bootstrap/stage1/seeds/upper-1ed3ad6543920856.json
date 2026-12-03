@@ -1,0 +1,60 @@
+{
+ "case": "upper",
+ "edits": [
+  "byte-shift",
+  "key-order",
+  "head-KAP",
+  "enum-paren",
+  "out-is-num",
+  "slot-cmp",
+  "init-perm-0132",
+  "pos-times"
+ ],
+ "letters": {
+  "Dec": "d",
+  "State": "a",
+  "Primer": "z",
+  "Orders": "r",
+  "Len": "m",
+  "Hist": "q",
+  "Table": "i",
+  "Pos": "c",
+  "Bit": "p",
+  "Pairs": "b",
+  "Order": "y",
+  "Weights": "k",
+  "Pair": "x",
+  "Index": "k",
+  "Yc": "i",
+  "Y": "x",
+  "Sum": "y",
+  "Slot": "t",
+  "PairU": "s",
+  "Prog": "z",
+  "Num": "i",
+  "Alpha": "m",
+  "Line": "n",
+  "Check": "f",
+  "Seed": "t",
+  "Text": "i",
+  "Byte": "x",
+  "Shift": "s",
+  "Td": "t",
+  "Typed": "s",
+  "Ok": "h",
+  "Glyph": "r",
+  "Out": "y"
+ },
+ "source": "git show d4848ba0:bootstrap/stage1/frozen_upper.json",
+ "record": {
+  "final_exact": 2735,
+  "search_tuple": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   6
+  ]
+ }
+}

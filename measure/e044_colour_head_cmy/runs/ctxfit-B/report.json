@@ -1,0 +1,514 @@
+{
+  "capture_facts": [
+    {
+      "calibrate": {
+        "adopted": 4,
+        "refusals": {},
+        "seen": 4
+      },
+      "capture": "aeeca25cfab0d9d55ac2abe77e354deee7f7222464472b6fb3d62b7c8300309b",
+      "channels": 3,
+      "dpi": 2400.0,
+      "levels_ppc": [
+        "2",
+        "4",
+        "6",
+        "12"
+      ],
+      "live_windows": 16,
+      "ordinal": 0,
+      "pitch_fallback": {
+        "declared_pitch_in": "1/200",
+        "n_regions": 1,
+        "pitch_px": 12.0
+      },
+      "placements": {
+        "0": 412
+      },
+      "regions": [
+        {
+          "origin_yx": [
+            130,
+            590
+          ],
+          "pitch_px": 12.0,
+          "region_index": 0,
+          "shape_cells": [
+            2270,
+            1540
+          ],
+          "step_px": 12,
+          "support_cells": 3448804
+        }
+      ],
+      "settled_causes": {
+        "cold_refused_cold_live": 7,
+        "consult_refused": 129,
+        "no_word_candidate_centre": 12,
+        "no_word_candidate_rest": 7,
+        "wide_refused": 7
+      },
+      "shape_yx": [
+        28064,
+        20416
+      ]
+    },
+    {
+      "calibrate": {
+        "adopted": 4,
+        "refusals": {},
+        "seen": 4
+      },
+      "capture": "5dd6ff30b2bf2beded281e3bb23abf1675944144fa6ce01ab3e4be8809f00a3e",
+      "channels": 3,
+      "dpi": 2400.0,
+      "levels_ppc": [
+        "2",
+        "4",
+        "6",
+        "12"
+      ],
+      "live_windows": 101,
+      "ordinal": 1,
+      "pitch_fallback": null,
+      "placements": {
+        "0": 468
+      },
+      "regions": [
+        {
+          "origin_yx": [
+            602,
+            706
+          ],
+          "pitch_px": 11.975789105736531,
+          "region_index": 0,
+          "shape_cells": [
+            2272,
+            1562
+          ],
+          "step_px": 12,
+          "support_cells": 3449375
+        }
+      ],
+      "settled_causes": {
+        "cold_refused_cold_live": 104,
+        "consult_refused": 980,
+        "no_word_candidate_centre": 127,
+        "no_word_candidate_rest": 105,
+        "wide_refused": 105
+      },
+      "shape_yx": [
+        28064,
+        20416
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "ordinal": 0,
+      "sha12": "aeeca25cfab0"
+    },
+    {
+      "ordinal": 1,
+      "sha12": "5dd6ff30b2bf"
+    }
+  ],
+  "close": {
+    "blocks": [
+      {
+        "block": 0,
+        "groups": [
+          {
+            "group": 0,
+            "needed": 1328,
+            "rank": 1328,
+            "rows": 1680,
+            "solved": true
+          }
+        ],
+        "groups_open": 0,
+        "have": 1680,
+        "n_groups": 1,
+        "needed": 1328,
+        "rank": 1328,
+        "short": 0,
+        "solved": true,
+        "stream_id": null
+      }
+    ],
+    "certified": 1680,
+    "consulted": true,
+    "counting": false,
+    "k_total": 1328,
+    "metadata_n_unique": 1680,
+    "metadata_rank": 24,
+    "status": "verified",
+    "symbols_used": 1680,
+    "verified": {
+      "n_bytes": 558886,
+      "sha16": "3310f2171e2e79ee"
+    }
+  },
+  "contradictions": 2,
+  "fold_errors": 0,
+  "ladder_isolation": null,
+  "last": "color.pooled_ctx \u00b7 (0, 12) \u00b7 +0 certs \u00b7 0.7s",
+  "now": [],
+  "pages": [
+    0
+  ],
+  "pane_revs": {
+    "capture": 51198,
+    "field": 1788,
+    "page": 1778,
+    "payload": 43847,
+    "pose": 881
+  },
+  "panes": {
+    "capture": [
+      0,
+      1
+    ],
+    "field": [
+      0
+    ],
+    "page": [
+      0
+    ],
+    "payload": [
+      0
+    ],
+    "pose": [
+      0
+    ]
+  },
+  "plane_certs": [
+    [
+      "hi",
+      840
+    ],
+    [
+      "lo",
+      840
+    ]
+  ],
+  "plane_fields": [
+    {
+      "block_tiles_yx": [
+        2,
+        1
+      ],
+      "converged": true,
+      "page": 0,
+      "passes": 30,
+      "planes": [
+        {
+          "held": true,
+          "known": true,
+          "median_delta_dots": 0.0,
+          "median_uncertainty_dots": 0.0,
+          "n_captures": 2,
+          "n_observations": 1678,
+          "plane": 0,
+          "plane_name": "C",
+          "support_tiles": 840
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 1.4419775525049772,
+          "median_uncertainty_dots": 1.7482605477265323,
+          "n_captures": 2,
+          "n_observations": 1667,
+          "plane": 1,
+          "plane_name": "M",
+          "support_tiles": 839
+        },
+        {
+          "held": false,
+          "known": true,
+          "median_delta_dots": 1.3231434155071997,
+          "median_uncertainty_dots": 1.7477772761299137,
+          "n_captures": 2,
+          "n_observations": 1678,
+          "plane": 2,
+          "plane_name": "Y",
+          "support_tiles": 840
+        }
+      ],
+      "residual_by_capture_plane": [
+        {
+          "capture": "5dd6ff30b2bf2beded281e3bb23abf1675944144fa6ce01ab3e4be8809f00a3e",
+          "capture_label": "1",
+          "energy": 115.49701941436689,
+          "expected": 98.30125728733509,
+          "n_observations": 840,
+          "plane": 0,
+          "plane_name": "C"
+        },
+        {
+          "capture": "5dd6ff30b2bf2beded281e3bb23abf1675944144fa6ce01ab3e4be8809f00a3e",
+          "capture_label": "1",
+          "energy": 47.155079018937656,
+          "expected": 99.30279468255688,
+          "n_observations": 838,
+          "plane": 1,
+          "plane_name": "M"
+        },
+        {
+          "capture": "5dd6ff30b2bf2beded281e3bb23abf1675944144fa6ce01ab3e4be8809f00a3e",
+          "capture_label": "1",
+          "energy": 55.82868034507061,
+          "expected": 99.52385968969608,
+          "n_observations": 840,
+          "plane": 2,
+          "plane_name": "Y"
+        },
+        {
+          "capture": "aeeca25cfab0d9d55ac2abe77e354deee7f7222464472b6fb3d62b7c8300309b",
+          "capture_label": "0",
+          "energy": 156.43434715539414,
+          "expected": 97.93399320343622,
+          "n_observations": 838,
+          "plane": 0,
+          "plane_name": "C"
+        },
+        {
+          "capture": "aeeca25cfab0d9d55ac2abe77e354deee7f7222464472b6fb3d62b7c8300309b",
+          "capture_label": "0",
+          "energy": 55.84864377764387,
+          "expected": 98.05361524200964,
+          "n_observations": 829,
+          "plane": 1,
+          "plane_name": "M"
+        },
+        {
+          "capture": "aeeca25cfab0d9d55ac2abe77e354deee7f7222464472b6fb3d62b7c8300309b",
+          "capture_label": "0",
+          "energy": 64.05493146185987,
+          "expected": 99.2012373447745,
+          "n_observations": 838,
+          "plane": 2,
+          "plane_name": "Y"
+        }
+      ],
+      "revision": 4265,
+      "tiles_yx": [
+        35,
+        24
+      ]
+    }
+  ],
+  "replayed": null,
+  "revision": 138305,
+  "rows": [
+    "format   c3-cmy-r0850@35x24 \u00b7 35x24 tiles \u00b7 1 possible \u00b7 streams hi,lo \u00b7 PROVISIONAL",
+    "capture  2 ingested \u00b7 5dd6ff30b2bf\u2026 \u00b7 regions 2 \u00b7 support 6898179 cells \u00b7 calibrated 12/12",
+    "frontier queued 0 [-] \u00b7 in flight 0 \u00b7 workers 18",
+    "work     jobs 31786 \u00b7 cpu 8869.0s \u00b7 certs by plugin [color:0 \u00b7 color.pooled_ctx:0 \u00b7 fields:0 \u00b7 fields.collect:0 \u00b7 place:0 \u00b7 refine.color:0 \u00b7 survey:0 \u00b7 tiles.cond:146 \u00b7 tiles.local:23 \u00b7 tiles.planek:672 \u00b7 tiles.retry:0 \u00b7 tiles.scan:522 \u00b7 tiles.swim:296 \u00b7 tiles.union:21]",
+    "tiles    UNKNOWN 0 \u00b7 ADDRESSED 0 \u00b7 FLOOR 0 \u00b7 ATTEMPTED 0 \u00b7 CERTIFIED 1680 [hi 840 \u00b7 lo 840]",
+    "close    VERIFIED sha 3310f2171e2e79ee\u2026 \u00b7 K 1680/1328 \u00b7 metadata rank 24/24 \u00b7 equations 1680/48 \u00b7 blocks 1/1",
+    "fields   page 0 \u2014 C 0 (gauge) M 1.44\u00b11.75 Y 1.32\u00b11.75 dots, support 100% \u00b7 rev 4265 \u00b7 passes 30 \u00b7 worst C 1.60x",
+    "conflict 2 address contradictions \u00b7 latest window 0.0.0 page 0 tile 2,17 vs standing window 0.0.0 page 0 tile 2,17 \u00b7 quarantine is not built \u2014 the payload is unaffected"
+  ],
+  "run_done": {
+    "certified": 1680,
+    "n_bytes": 558886,
+    "payload_sha256": "3310f2171e2e79ee229214475809403008cafdad3b11b09203baa8e6df0d84f1",
+    "status": "verified"
+  },
+  "scheduler": {
+    "attempts_hist": [
+      [
+        "1",
+        8071
+      ],
+      [
+        "2",
+        2247
+      ],
+      [
+        "3-5",
+        3891
+      ],
+      [
+        "6-10",
+        304
+      ],
+      [
+        ">10",
+        208
+      ]
+    ],
+    "available": true,
+    "churn": "color: 5.2 cpu-s/fire at price 794 \u00b7 26.4 fires/subject; color.pooled_ctx: 3 cpu-s/fire at price 1512 \u00b7 18.8 fires/subject; fields: 1.24 cpu-s/fire at price 40 \u00b7 19.0 fires/subject; fields.collect: 36.3 cpu-s/fire at price 786 \u00b7 9.5 fires/subject; survey: 8.23 cpu-s/fire at price 10 \u00b7 1.0 fires/subject; tiles.union: 0.0729 cpu-s/fire at price 23 \u00b7 3.6 fires/subject",
+    "consult_cpu_s": 0.274,
+    "plugins": [
+      {
+        "certificates": 0,
+        "cpu_s": 1096.571,
+        "inflight": 0,
+        "jobs": 211,
+        "plugin": "color",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 225.022,
+        "inflight": 0,
+        "jobs": 75,
+        "plugin": "color.pooled_ctx",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 23.488,
+        "inflight": 0,
+        "jobs": 19,
+        "plugin": "fields",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 689.947,
+        "inflight": 0,
+        "jobs": 19,
+        "plugin": "fields.collect",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 224.098,
+        "inflight": 0,
+        "jobs": 2513,
+        "plugin": "place",
+        "poses": 880,
+        "queued": 0,
+        "words": 15
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 151.818,
+        "inflight": 0,
+        "jobs": 890,
+        "plugin": "refine.color",
+        "poses": 454,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 16.454,
+        "inflight": 0,
+        "jobs": 2,
+        "plugin": "survey",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 146,
+        "cpu_s": 410.114,
+        "inflight": 0,
+        "jobs": 4397,
+        "plugin": "tiles.cond",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 23,
+        "cpu_s": 812.112,
+        "inflight": 0,
+        "jobs": 416,
+        "plugin": "tiles.local",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 672,
+        "cpu_s": 2323.638,
+        "inflight": 0,
+        "jobs": 1611,
+        "plugin": "tiles.planek",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 0,
+        "cpu_s": 509.705,
+        "inflight": 0,
+        "jobs": 5036,
+        "plugin": "tiles.retry",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 522,
+        "cpu_s": 780.797,
+        "inflight": 0,
+        "jobs": 11841,
+        "plugin": "tiles.scan",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 296,
+        "cpu_s": 1301.749,
+        "inflight": 0,
+        "jobs": 594,
+        "plugin": "tiles.swim",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      },
+      {
+        "certificates": 21,
+        "cpu_s": 303.484,
+        "inflight": 0,
+        "jobs": 4162,
+        "plugin": "tiles.union",
+        "poses": 0,
+        "queued": 0,
+        "words": 0
+      }
+    ],
+    "retire_causes": [
+      [
+        "certified",
+        19870
+      ],
+      [
+        "exhausted",
+        95
+      ],
+      [
+        "page_done",
+        2
+      ],
+      [
+        "placed",
+        880
+      ],
+      [
+        "reach_exhausted",
+        880
+      ]
+    ],
+    "retired": 21727,
+    "stale_skips": 12164,
+    "wakes": 585669
+  }
+}

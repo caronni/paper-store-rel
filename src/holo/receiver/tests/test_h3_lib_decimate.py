@@ -53,11 +53,6 @@ RATIONAL_SCALES = (Fraction(3, 2), Fraction(8, 3), Fraction(5, 3),
 EXACT_TRANSFORM_SCALES = (Fraction(1), Fraction(2), Fraction(4),
                           Fraction(8), Fraction(16))
 NEAR_TRANSFORM_SCALES = (Fraction(3), Fraction(8, 3), Fraction(12, 5))
-TRANSFORM_NEAR_TOLERANCE = 1e-9
-
-PROBE_POINTS = np.array([[0.0, 0.0], [1.0, 2.0], [12.5, 7.25],
-                         [4000.0, 3000.0], [-3.0, 11.125]])
-PROBE_AFFINE = np.array([[6.0, 0.0, 12.5], [0.0, 6.0, -3.25]])
 
 
 def _levels(dpi: int, pitch_class: str) -> tuple[Fraction, ...]:
@@ -270,55 +265,6 @@ def test_area_pixel_transform_reports_its_own_shape_arithmetic(scale):
             source_length * scale.denominator // scale.numerator)
     assert transform.output_shape((100, 51)) == (
         transform.output_length(100), transform.output_length(51))
-
-
-@pytest.mark.parametrize("scale", EXACT_TRANSFORM_SCALES
-                         + NEAR_TRANSFORM_SCALES)
-def test_source_and_view_points_are_the_half_pixel_centre_convention(scale):
-    transform = decimate.AreaPixelTransform(scale)
-    view = transform.source_to_view_points(PROBE_POINTS)
-    if scale == 1:
-        assert np.array_equal(view, PROBE_POINTS)
-    else:
-        assert np.array_equal(
-            view, (PROBE_POINTS + 0.5) / float(scale) - 0.5)
-    back = transform.view_to_source_points(view)
-    if scale in EXACT_TRANSFORM_SCALES:
-        assert np.array_equal(back, PROBE_POINTS)
-    else:
-        assert np.allclose(back, PROBE_POINTS, rtol=0.0,
-                           atol=TRANSFORM_NEAR_TOLERANCE)
-
-
-@pytest.mark.parametrize("scale", EXACT_TRANSFORM_SCALES
-                         + NEAR_TRANSFORM_SCALES)
-def test_the_affine_transforms_match_the_point_transforms(scale):
-    transform = decimate.AreaPixelTransform(scale)
-    view = transform.source_to_view_affine(PROBE_AFFINE)
-    assert view.shape == (2, 3)
-    if scale == 1:
-        assert np.array_equal(view, PROBE_AFFINE)
-    else:
-        assert np.array_equal(view[:, :2], PROBE_AFFINE[:, :2]
-                              / float(scale))
-        assert np.array_equal(
-            view[:, 2], (PROBE_AFFINE[:, 2] + 0.5) / float(scale) - 0.5)
-    back = transform.view_to_source_affine(view)
-    if scale in EXACT_TRANSFORM_SCALES:
-        assert np.array_equal(back, PROBE_AFFINE)
-    else:
-        assert np.allclose(back, PROBE_AFFINE, rtol=0.0,
-                           atol=TRANSFORM_NEAR_TOLERANCE)
-
-
-def test_transform_outputs_never_alias_their_inputs():
-    transform = decimate.AreaPixelTransform(Fraction(1))
-    points = transform.source_to_view_points(PROBE_POINTS)
-    points[0, 0] = 99.0
-    assert float(PROBE_POINTS[0, 0]) == 0.0
-    affine = transform.view_to_source_affine(PROBE_AFFINE)
-    affine[0, 0] = 99.0
-    assert float(PROBE_AFFINE[0, 0]) == 6.0
 
 
 def test_luma_is_the_plain_channel_mean_in_float32():

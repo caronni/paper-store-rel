@@ -1,0 +1,10 @@
+A lane 0 | first fit: [1] | assembly: 65 fires, windows min/median/mean/max 0/3/3.09/12, sum 201 | refit-priced: [0, 28, 0] | windows never assigned: 265 of 495
+A lane 1 | first fit: [11] | assembly: 73 fires, windows min/median/mean/max 0/2/3.71/18, sum 271 | refit-priced: [0, 0, 0] | windows never assigned: 72 of 354
+A lane 2 | first fit: [8] | assembly: 79 fires, windows min/median/mean/max 0/2/3.44/7, sum 272 | refit-priced: [0, 0, 0] | windows never assigned: 71 of 351
+B lane 0 | first fit: [2] | assembly: 62 fires, windows min/median/mean/max 0/3/3.34/9, sum 207 | refit-priced: [] | windows never assigned: 3 of 212
+B lane 1 | first fit: [1] | assembly: 72 fires, windows min/median/mean/max 0/3/3.31/8, sum 238 | refit-priced: [] | windows never assigned: 2 of 241
+W4 lane 0 | first fit: [2] | assembly: 64 fires, windows min/median/mean/max 0/3/3.25/8, sum 208 | refit-priced: [] | windows never assigned: 3 of 213
+W4 lane 1 | first fit: [2] | assembly: 81 fires, windows min/median/mean/max 0/2/3.46/7, sum 280 | refit-priced: [] | windows never assigned: 16 of 298
+W4 lane 2 | first fit: [2] | assembly: 53 fires, windows min/median/mean/max 0/4/3.83/8, sum 203 | refit-priced: [] | windows never assigned: 2 of 207
+W3 lane 0 | first fit: [1] | assembly: 51 fires, windows min/median/mean/max 1/4/3.96/13, sum 202 | refit-priced: [] | windows never assigned: 1 of 204
+W3 lane 1 | first fit: [11] | assembly: 8 fires, windows min/median/mean/max 1/5/5.75/18, sum 46 | refit-priced: [] | windows never assigned: 5 of 62

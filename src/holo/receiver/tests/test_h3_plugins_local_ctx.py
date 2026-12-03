@@ -18,16 +18,31 @@ from holo.receiver.tests import (
     _h3_support,
 )
 
-# PIN LEDGER -- the measured (`assert_measured`) pins of this module.
+# PIN LEDGER -- the measured (`assert_measured`) pins of this module, five
+# (listed 2026-11-24, the whole-lane read; the line before said "one"):
+#   `test_the_radius_bound_is_derived_from_the_window_grid`: the
+#     neighbourhood radius bound, fast;
+#   `test_the_row_fires_on_the_capture_it_exists_for`: tiles.local's job
+#     count on the local patch, LOCAL_PATCH_FIRES, slow;
+#   `test_the_row_is_a_strict_superset_of_the_same_tree_without_it`: the
+#     gained set and the certificates with and without the row,
+#     LOCAL_PATCH_GAINED, LOCAL_PATCH_CERTIFIED and
+#     LOCAL_PATCH_CONTROL_CERTIFIED, slow.
+# The four slow pins are dated in the notes above LOCAL_PATCH_CERTIFIED
+# (RE-MEASURED 2026-09-03 for the b8471fc re-key; MEASURED 2026-09-20).
+# 2026-11-24 (the test diet, SUITE-AUDIT-2026-11.md): the `produces` pin
+# `test_the_row_can_produce_nothing_but_an_attempt_and_a_certificate` is
+# retired; every change of LOCAL_DESCRIPTOR.produces fails
+# test_h3_engine_contract.py::test_the_real_descriptor_set_passes_the_
+# single_writer_check, and the behaviour stays pinned by
+# `test_a_local_job_writes_no_evidence_and_no_region_context`.
 # 2026-10-18 (the owner's price balance): `tiles.local` escalates, base
 # + base x earlier fires -- the "no escalation" pricing test is replaced
 # by `test_the_row_pays_its_base_once_and_its_base_again_per_earlier_fire`
 # (measure/sched_trace/YIELD-OVER-CPU-2026-10-18.md §5-6); no measured
 # value moved.
-# 2026-10-03 S10: reclassified from assert_golden -- receiver-axis
-# vocabulary, not printed format; values unchanged.  Pins in:
-# `test_the_radius_bound_is_derived_from_the_window_grid`,
-# `test_the_row_can_produce_nothing_but_an_attempt_and_a_certificate`.
+# 2026-10-03 S10: the radius bound reclassified from assert_golden --
+# receiver-axis vocabulary, not printed format; value unchanged.
 
 FORMAT_REF = _h3_facts.FORMAT_REF
 COLOR_FORMAT_REF = "c3-cmy8-r0550x0550x0547@10x10"
@@ -176,13 +191,6 @@ def test_the_radius_bound_is_derived_from_the_window_grid():
     for ty, tx in local_ctx.neighbourhood_tiles(store, PAGE, 0, 0, PPC):
         assert abs(ty - TARGET[0]) <= local_ctx.MAX_NEIGHBOUR_TILE_RADIUS
         assert abs(tx - TARGET[1]) <= local_ctx.MAX_NEIGHBOUR_TILE_RADIUS
-
-
-def test_the_neighbourhood_is_deterministic_and_sorted():
-    store = _seeded()
-    first = local_ctx.neighbourhood_tiles(store, PAGE, 0, 0, PPC)
-    second = local_ctx.neighbourhood_tiles(store, PAGE, 0, 0, PPC)
-    assert first == second == tuple(sorted(first))
 
 
 def test_a_window_with_no_evidence_yields_no_neighbourhood():
@@ -408,15 +416,6 @@ def _color_engine() -> engine._Engine:
     return instance
 
 
-def test_the_row_arms_on_a_colour_format_too():
-    instance = _color_engine()
-    fact = _attempt_fact(tiles.STAGE_SCAN, tiles.OUTCOME_FAILED)
-    subjects = local_ctx._local_subjects(instance, fact)
-    assert subjects == ((PAGE, 0, 0, PPC),), (
-        "the colour arm is the crop-parity lever: the row must arm on "
-        "every family, not only K")
-
-
 def test_a_colour_tile_with_no_colour_evidence_still_prepares_nothing():
     instance = _color_engine()
     assert local_ctx._local_eligible(instance, _subject()) is False
@@ -499,16 +498,6 @@ def test_the_local_read_is_a_copy_and_leaves_its_input_alone():
     assert not np.array_equal(read.printed_llr, before)
 
 
-def test_the_row_can_produce_nothing_but_an_attempt_and_a_certificate():
-    _h3_support.assert_measured(
-        "tiles.local produces",
-        tuple(kind.__name__
-              for kind in local_ctx.LOCAL_DESCRIPTOR.produces),
-        ("AttemptFact", "Certificate"))
-    assert data.WindowEvidence not in local_ctx.LOCAL_DESCRIPTOR.produces
-    assert calibrate.CtxOutcome not in local_ctx.LOCAL_DESCRIPTOR.produces
-
-
 def test_a_local_job_writes_no_evidence_and_no_region_context():
     store = _seeded()
     _certify(store, 0, 1)
@@ -544,18 +533,31 @@ def test_a_fit_with_no_labels_refuses_before_the_gate():
     assert fit.offsets.shape == (N_CONTEXT_BINS,)
 
 
-def test_the_fit_runs_the_standing_context_gate_and_reports_it():
+def test_the_fit_runs_the_standing_context_gate_and_reports_it(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    # Spied, not enumerated (2026-11-24, the whole-lane read): a reason
+    # drawn from the gate's vocabulary passed a fit that never called the
+    # gate and said "adopted"; the fit must report the gate's own return.
+    calls: list[tuple] = []
+    standing = calibrate.context_decision
+
+    def spy(search: tuple, validation: tuple) -> tuple:
+        decision = standing(search, validation)
+        calls.append((search, decision))
+        return decision
+
+    monkeypatch.setattr(calibrate, "context_decision", spy)
     evidence = _evidence(WID, SPAN_CELLS)
     values = local_ctx.label_values(PAGE, evidence,
                                     {(PAGE, 0, 1): _donor_field(0, 1)})
     fit = local_ctx.fit_local_context((evidence,), (values,))
+    assert len(calls) == 1, "the fit runs the standing context gate once"
+    search, (offsets, adopted, reason, _baseline, candidate) = calls[0]
+    assert fit.offsets is offsets
+    assert (fit.adopted, fit.reason, fit.validation_logloss) == (
+        adopted, reason, candidate)
+    assert fit.n_search_sites == search[0].size > 0
     assert fit.offsets.shape == (N_CONTEXT_BINS,)
-    assert fit.n_search_sites > 0
-    assert fit.reason in ("adopted", "validation_gate_failed",
-                          "insufficient_search_support",
-                          "search_class_starved",
-                          "insufficient_validation_support",
-                          "validation_class_starved")
 
 
 # --- pricing ------------------------------------------------------------
@@ -592,7 +594,6 @@ def test_the_row_pays_its_base_once_and_its_base_again_per_earlier_fire():
 
 def test_the_heavy_budget_is_the_retry_budget():
     assert tiles.max_iters_for(tiles.STAGE_LOCAL150) == tiles.RETRY_BP_MAX_ITERS
-    assert tiles.max_iters_for(tiles.STAGE_LOCAL150) == 150
 
 
 # --- the union first, then each lane alone ------------------------------
@@ -814,9 +815,14 @@ def test_a_lane_attempt_arms_no_row_the_union_did_not_already_arm():
 # itself the nine tiles that used to need a rescue row.  It was retired
 # with the two whole-page colour existence proofs by the owner's ruling;
 # its episodes, goldens and the overlap case it kept measured are in
-# docs/WIDENED-MATRIX-RETIREMENT-2026-09-20.md §4.  What the three K
-# decodes below cost is seconds, and they are the regression the ruling
-# names.
+# docs/WIDENED-MATRIX-RETIREMENT-2026-09-20.md §4.  The three K decodes
+# (the workers-1 pair below; the eight-worker one's readers in
+# test_h3_local_patch_store.py since 2026-11-24) are the regression the
+# ruling names.  Their cost (restated
+# 2026-11-24; it said "seconds"): the workers-1 pair is cached, about
+# 36 s an arm and so about 72 s once per production change; the
+# eight-worker decode keeps its engine, is never cached, and is paid
+# again on every slow run (about 4 s unloaded).
 
 
 # MEASURED 2026-09-20 (the decode-cache landing): the gain is WORKER-1-ONLY.
@@ -826,7 +832,8 @@ def test_a_lane_attempt_arms_no_row_the_union_did_not_already_arm():
 # schedule's extra work reaches the tile the row exists to rescue.  The
 # on/off proof therefore stays at workers 1 (cached, 36 s once per
 # production change); the engine-keeping consumers read the eight-worker
-# decode instead, where the store is the same law at 4 s.
+# decode instead, where the store is the same law at 4 s
+# (test_h3_local_patch_store.py since 2026-11-24).
 LOCAL_PATCH_CERTIFIED = 48
 LOCAL_PATCH_CONTROL_CERTIFIED = 47
 LOCAL_PATCH_GAINED = ((0, 2, 1, "main"),)
@@ -925,61 +932,7 @@ def test_the_rows_certificates_are_the_volume(
                 == tiles.source_tag(tiles.STAGE_LOCAL150)), key
 
 
-def _assert_zero_wrong(label: str, record: object, reference: object) -> None:
-    checks = _h3_support.Checks(label)
-    truth = reference.certificates
-    for key, certificate in sorted(record.certificates.items()):
-        clean = truth.get(key)
-        checks.check(f"{key} is an address the clean run also certified",
-                     clean is not None)
-        if clean is None:
-            continue
-        checks.check(f"{key} carries the clean run's user bits",
-                     np.array_equal(np.asarray(certificate.user_bits),
-                                    np.asarray(clean.user_bits)),
-                     "a wrong certificate is the one failure no additive "
-                     "tool may ever produce")
-    checks.assert_clean()
-
-
-def test_every_certificate_the_row_mints_carries_the_clean_runs_bits(
-        decode_k_local_patch_w1, decode_k_complete):
-    _assert_zero_wrong("local-patch zero-wrong", decode_k_local_patch_w1,
-                       decode_k_complete)
-
-
-def test_the_row_is_deterministic_and_safe_at_eight_workers(
-        decode_k_local_patch_w1, decode_k_local_patch_w8, decode_k_complete):
-    assert decode_k_local_patch_w1.payload == decode_k_local_patch_w8.payload
-    assert decode_k_local_patch_w8.payload is not None, (
-        "the volume the row rescues at workers 1 must come back at "
-        "workers 8 too: w8 gates payload bytes")
-    _assert_zero_wrong("local-patch w8 zero-wrong", decode_k_local_patch_w8,
-                       decode_k_complete)
-
-
-def test_replaying_a_local_job_on_the_finished_store_writes_no_evidence(
-        decode_k_local_patch_w8):
-    store = decode_k_local_patch_w8.engine
-    assert store is not None
-    jobs = []
-    for plugin, subject in sorted(store._bookmarks, key=repr):
-        if plugin != "tiles.local":
-            continue
-        job = local_ctx.prepare_local(store, subject, local_ctx.STAGE_LOCAL)
-        if job is not None:
-            jobs.append(job)
-    assert jobs, (
-        "no local job could be prepared on the finished store: this "
-        "transience proof would then be vacuous")
-    before, _hold_before = _h3_facts.store_snapshot(store)
-    for job in jobs:
-        for fact in job().facts:
-            store._ingest(fact)
-    after, _hold_after = _h3_facts.store_snapshot(store)
-    written = set(_h3_facts.cells_written(before, after))
-    assert "_evidence" not in written
-    assert "_region_ctx" not in written
-    assert written <= {"_attempt_outcomes", "_attempt_latest",
-                       "_attempt_ever_failed_footing", "_certificates",
-                       "_equations"}
+# The zero-wrong pair (workers 1 and 8) and the replay on the finished
+# store moved 2026-11-24 (the whole-lane review, R7 row 1) to
+# test_h3_local_patch_store.py, with every other reader of the eight-worker
+# decode: it keeps its engine, so each module asking for it decodes again.

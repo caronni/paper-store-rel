@@ -39,6 +39,8 @@ page).  Not re-proved here: the demap itself
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -53,6 +55,10 @@ from holo.receiver.plugins import color_region_ctx as ctx
 from holo.receiver.plugins import color_region_head as region_head
 
 CMY_REF = "c3-cmy-r0850@10x10"
+#: The pooled fits' page: 2x2 tiles hold the gate plumbing the 10x10 page
+#: did (2026-11-24, the whole-lane review: the three ids 0.22 s against
+#: 1.2 s, the pooled gate reached and handed the erasure on both).
+POOLED_REF = "c3-cmy-r0850@2x2"
 CMY8_FOSSIL = "L:c2-cmy8-p120-v0@3328x2304"
 STATE_IDS = tile_codec.CMY_STATE_IDS
 #: e043c sheet 3's solid bars (`_h3_sims_cmy.e043c_sheet3_bars`) as
@@ -359,17 +365,56 @@ def _gate_calls(monkeypatch: pytest.MonkeyPatch) -> dict[str, list]:
     return calls
 
 
-def test_a_cmy_lane_hands_its_erasure_to_the_context_gate(monkeypatch):
-    row, selection, rows, features = _page_case(CMY_REF, 19, dead=(4,))
-    calls = _gate_calls(monkeypatch)
-    result = region_head.fit_region_stack(
-        row, selection, (rows,), (features,), None,
-        (np.ones(features.shape[0], bool),), region_head.StackConfig())
+def _pooled_fit(dead: tuple[int, ...]) -> tuple[
+        region_head.StackResult, dict[str, list],
+        list[tuple[ctx.StreamErasure | None, int]]]:
+    """One whole-page cmy fit with a zero pooled head offered and every
+    gate spy on: the lane's own verdict and emission calls, and per pooled
+    admission the erasure it saw with the emission calls made before it
+    (the lane's own).  Shared by the two tests below, which fitted the
+    same page twice before the test diet of 2026-11-24."""
+    row, selection, rows, features = _page_case(POOLED_REF, 19, dead=dead)
+    pooled = ctx.ContextHead(np.zeros((3, 3, ctx.N_CONTEXT_BINS)),
+                             np.ones((3, 3), bool))
+    seen: list[tuple[ctx.StreamErasure | None, int]] = []
+    with pytest.MonkeyPatch.context() as patch:
+        calls = _gate_calls(patch)
+        gate = ctx.improves_region
+
+        def recording_gate(*args, **kwargs):
+            if args[3] is pooled:
+                seen.append((args[5] if len(args) > 5
+                             else kwargs.get("erasure"),
+                             len(calls["emission"])))
+            return gate(*args, **kwargs)
+
+        patch.setattr(ctx, "improves_region", recording_gate)
+        result = region_head.fit_region_stack(
+            row, selection, (rows,), (features,), None,
+            (np.ones(features.shape[0], bool),), region_head.StackConfig(),
+            pooled=pooled)
+    return result, calls, seen
+
+
+@pytest.fixture(scope="module")
+def pooled_fit() -> Callable[[tuple[int, ...]], tuple]:
+    cache: dict[tuple[int, ...], tuple] = {}
+
+    def fit(dead: tuple[int, ...]) -> tuple:
+        if dead not in cache:
+            cache[dead] = _pooled_fit(dead)
+        return cache[dead]
+
+    return fit
+
+
+def test_a_cmy_lane_hands_its_erasure_to_the_context_gate(pooled_fit):
+    result, calls, seen = pooled_fit((4,))
     assert result.selected.erased_streams == (1,)
     assert calls["verdict"] == [ctx.StreamErasure(
         (1,), region_head.CMY7_RELATIVE_SCORE_BOUND)]
-    assert calls["emission"] and all(erased == (1,)
-                                     for erased in calls["emission"])
+    lane_own = calls["emission"][:seen[0][1]]
+    assert lane_own and all(erased == (1,) for erased in lane_own)
 
 
 def test_the_erasure_helper_is_never_entered_for_a_cmy8_fit(monkeypatch):
@@ -387,28 +432,14 @@ def test_the_erasure_helper_is_never_entered_for_a_cmy8_fit(monkeypatch):
     assert calls["emission"] == []
 
 
-@pytest.mark.parametrize("dead, erased", [((4,), (1,)), ((), ())])
+@pytest.mark.parametrize("dead, erased", [((4,), (1,)), ((), ())],
+                         ids=["dead-Y", "live"])
 def test_the_pooled_head_is_admitted_through_the_lane_erasure(
-        monkeypatch, dead, erased):
+        pooled_fit, dead, erased):
     """The pooled candidate's admission (`color.pooled_ctx`'s head on
     this lane) is the same region gate, so it sees the lane's erasure --
     and None on a lane that erases nothing."""
-    row, selection, rows, features = _page_case(CMY_REF, 19, dead=dead)
-    pooled = ctx.ContextHead(np.zeros((3, 3, ctx.N_CONTEXT_BINS)),
-                             np.ones((3, 3), bool))
-    seen: list[ctx.StreamErasure | None] = []
-    gate = ctx.improves_region
-
-    def recording_gate(*args, **kwargs):
-        if args[3] is pooled:
-            seen.append(args[5] if len(args) > 5 else kwargs.get("erasure"))
-        return gate(*args, **kwargs)
-
-    monkeypatch.setattr(ctx, "improves_region", recording_gate)
-    result = region_head.fit_region_stack(
-        row, selection, (rows,), (features,), None,
-        (np.ones(features.shape[0], bool),), region_head.StackConfig(),
-        pooled=pooled)
+    result, _calls, seen = pooled_fit(dead)
     assert result.selected.erased_streams == erased
-    assert seen == [ctx.StreamErasure(
+    assert [erasure for erasure, _before in seen] == [ctx.StreamErasure(
         erased, region_head.CMY7_RELATIVE_SCORE_BOUND) if erased else None]

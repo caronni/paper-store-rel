@@ -6,7 +6,7 @@ paper-store prints a file as thousands of tiny tiles, each carrying its own addr
 
 - **Printed dense.** In the extreme, one side of A4 holds 2.2 MB uncompressed. Fragile to anything and everything, but a practical, measured number.
 - **Printed to survive.** By turning up redundancy and addressability you can, aspirationally, shred (P-1 to P-4) sheets and still recover them. A sheet carrying 1 MiB went through a paper cutter into hundreds of pieces and was recovered.
-- **Printed for deep time.** Type 28 lines from a printed listing, and the paper teaches a computer with nothing but Python to read the rest. That chain bootstraps the release source tree from nothing.
+- **Printed for deep time.** Type 21 lines from a printed listing, and the paper teaches a computer with nothing but Python to read the rest. That chain bootstraps the release source tree from nothing.
 
 ![Sheet J: the scraps on the platen, and the receiver's page pane with every scrap placed](docs/images/sheet-j-confetti.jpg)
 
@@ -26,10 +26,11 @@ One object, four levers. A tile certifies or it does not. The format id sets how
 
 A sheet in a drawer needs no power, no vendor and no file system. Black toner is carbon, the pigment of inks still readable on 2,000-year-old manuscripts, fused into the page, and the aim is to keep the files readable for as long as that lasts. The [bootstrap](bootstrap/README.md) prints the means of reading them, and each stage recovers the next:
 
-1. Type the **28-line program** from its listing. Each line carries a check code, and a wrong line names itself.
+1. Type the **21-line program** from its listing. Each line carries a check code, and a wrong line names itself.
 2. Enter the **data sheet** at its prompt. The program rebuilds a reader for coarse printed marks.
-3. That reader takes **two pages of big printed bullseyes**, from a photo or a scan, and produces a 24 KB archive decoder in plain Python, with no imports.
-4. The decoder reads the **dense archive pages**, checks the file and unpacks it.
+3. That reader takes **two pages of big printed bullseyes** (labelled STAGE 3), from a photo or a scan, and produces a 15 KB archive decoder in plain Python, with no imports.
+4. The decoder reads the **dense archive pages** (labelled STAGE 4), checks the file and unpacks it: a program and its data, which restore the release's stripped receiver and analyzer.
+5. The receiver reads the STAGE 5 pages (b/w, shallow or deep colour), and the resulting TAR file emits a last program and its data. Together with STAGE 4 as input they restore the whole shallow repository.
 
 ![The bootstrap chain, one page per stage](docs/images/bootstrap-stages.png)
 
@@ -65,7 +66,7 @@ A printer and a scanner move data with nothing between them but a sheet: no cabl
 
 *Sheet H at 1200 dpi. No line shows where a tile begins.*
 
-**Tiny programs, serious compression.** Getting the bootstrap onto paper took two compressors. The first is a context-mixing decoder with a big-integer rANS state, 14 lines of Python: the next reader comes back out of one enormous integer, and its model is primed with the program's own printed source. The second, context mixing plus arithmetic coding, a model that blends its predictions, packed the project's source and docs **23% smaller than `xz -9e`**. Both decoders are integer arithmetic with no imported libraries, so a later machine does not need this one. [The compressor shelf](bootstrap/README.md#compressor-shelf).
+**Tiny programs, serious compression.** Getting the bootstrap onto paper took two compressors. The first is a context-mixing decoder with a big-integer rANS state, 10 lines of Python: the next reader comes back out of one enormous integer, and its model is primed with the program's own printed source. The second, context mixing plus arithmetic coding, a model that blends its predictions, packed the project's source and docs **23% smaller than `xz -9e`**. Both decoders are integer arithmetic with no imported libraries, so a later machine does not need this one. [The compressor shelf](bootstrap/README.md#compressor-shelf).
 
 **Short a few pages? Send a few more.** If a copy arrives with pages missing or unreadable, you do not reprint the file, and you do not need to find out which parts failed. Print a few new pages from the same file and send those. Each one carries a share of every block, so they fill whatever hole arrived. [The fountain](docs/HOLO-DESIGN.md#72-fountain--fountain-v2-block-assignment-revised-1310).
 
@@ -83,7 +84,7 @@ An **80 MB download** and a real scan from a Canon office printer. [The first-ru
 VERIFIED 122892 bytes sha256 930d4d07…
 ```
 
-That page closed in 97 CPU seconds. No printer or scanner at hand? `scripts/demo.sh` prints, scans and decodes a small volume entirely in software, and a second tool cuts a simulated scan into scraps. Something to photograph? [qr-toy](qr-toy/README.md) makes one 4 cm tile of 263 bytes for your phone. The guide goes on to installation, your own sheets and the analyzer. The software runs on CPython 3.14, gains from the free-threaded build, and the big colour sheets want a 64 GB machine.
+That page closed in 97 CPU seconds. No printer or scanner at hand? `scripts/demo.sh` prints, scans and decodes a small volume entirely in software, and a second tool cuts a simulated scan into scraps. Something to photograph? [qr-toy](qr-toy/README.md) makes one 4 cm tile of 263 bytes for your phone. The guide goes on to installation, your own sheets and the analyzer. The software runs on CPython 3.11 or newer, gains from the free-threaded build, and the big colour sheets want a 64 GB machine.
 
 The [evidence releases](docs/evidence-archive/TORRENTS.md) hold about 177 GB of scans, print jobs and payloads, by torrent or by individual HTTP download, covering experiments 001 to 042; the newest captures are not in them yet.
 
@@ -100,6 +101,6 @@ Kudos: [Optar](http://ronja.twibright.com/optar/) and [PaperBack](http://ollydbg
 
 ## About this repository
 
-A squashed export of a private repository, in two commits: the tree of 2026-09-04, and the tree at release. Commit shas, tags and branch names cited in the documents resolve only in the private repository. Some cited working papers were withheld. Angle-bracket placeholders stand for removed private strings, and "machine N" names a workstation. The [regeneration record](docs/evidence-archive/REGENERATION-2026-10-22.md) and the [reproduction tools](measure/evidence_regen/README.md) say which trees reproduce the published evidence byte-identically. The manual's first run was verified on the exported tree. 
+A squashed export of a private repository, one commit per release. Commit shas, tags and branch names cited in the documents resolve only in the private repository. Some cited working papers were withheld. Angle-bracket placeholders stand for removed private strings, and "machine N" names a workstation. The [regeneration record](docs/evidence-archive/REGENERATION-2026-10-22.md) and the [reproduction tools](measure/evidence_regen/README.md) say which trees reproduce the published evidence byte-identically. The manual's first run was verified on some of the trees. 
 
 MIT licence, [LICENSE](LICENSE), (c) by Germano Caronni <gec@acm.org> in 2026. Have fun!

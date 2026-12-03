@@ -97,8 +97,10 @@ def _decode(tmp_path, format_ref: str, label: str, *, oversample: int,
 # footing — MEASURED 2026-09-05: c3 full 48, c2 clean 8 px 48.  The v1
 # counts beside each arm (49/49, 92/100) were run-to-completion numbers
 # and are not comparable; the resolution-monotonicity arm that lived on
-# that comparison is owed a stimulus whose fountain actually binds.
-_METADATA_FLOOR = 48
+# that comparison is owed a stimulus whose fountain actually binds
+# (k_total > 48, the metadata trust floor; docs/TODO.md).  2026-11-24: the
+# arms' `certified >= 48` went, entailed by the verified close (48
+# distinct equations, one per tile on a one-stream row).
 
 
 @_SLOW
@@ -108,7 +110,6 @@ def test_c3_full_measured_channel_byte_exact(tmp_path) -> None:
     assert decode.exit_code == 0, decode.stdout
     assert decode.status == "verified"
     assert decode.payload == _PAYLOAD
-    assert decode.certified >= _METADATA_FLOOR   # holo3 48; v1 49/49
 
 
 @_SLOW
@@ -119,7 +120,6 @@ def test_c2_clean_channel_byte_exact_at_8px(tmp_path) -> None:
     assert decode.exit_code == 0, decode.stdout
     assert decode.status == "verified"
     assert decode.payload == _PAYLOAD
-    assert decode.certified >= _METADATA_FLOOR   # holo3 48; v1 92/100
 
 
 @_SLOW
@@ -138,4 +138,3 @@ def test_c2_full_measured_channel_verifies(tmp_path) -> None:
     assert decode.exit_code == 0, decode.stdout
     assert decode.status == "verified"
     assert decode.payload == _PAYLOAD
-    assert decode.certified >= _METADATA_FLOOR   # holo3 48; v1 71

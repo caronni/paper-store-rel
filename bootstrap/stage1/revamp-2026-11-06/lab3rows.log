@@ -1,0 +1,8 @@
+== the missing combinations and the stored weight (base 2,794)
+V2  Astra nested, orders, & key (reference)          d() 369 chars 12 lines | a.py 755 | glyphs 1884 on 32 | TOTAL 2767 (-27) | rt True
+V14 nested + masks M+1 (&): ~ + no parameter         d() 392 chars 12 lines | a.py 778 | glyphs 1858 on 31 | TOTAL 2760 (-34) | rt True
+V15 flat walrus + masks M+1 (&): ~ + no parameter    d() 382 chars 10 lines | a.py 768 | glyphs 1868 on 32 | TOTAL 2764 (-30) | rt True
+V16 nested, orders: stored weight (no enumerate)     d() 361 chars 12 lines | a.py 747 | glyphs 1889 on 32 | TOTAL 2764 (-30) | rt True
+V17 nested, orders: stored weight + ~ + no parameter d() 352 chars 12 lines | a.py 739 | glyphs 8605 on 144 | TOTAL 9920 (+7126) | rt True
+V18 flat walrus, orders: stored weight + ~ + no param d() 342 chars 10 lines | a.py 729 | glyphs 8593 on 144 | TOTAL 9898 (+7104) | rt True
+V19 flat walrus, orders: % + stored weight + ~ + no param d() 340 chars 10 lines | a.py 727 | glyphs 8595 on 144 | TOTAL 9898 (+7104) | rt True

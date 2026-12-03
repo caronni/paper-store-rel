@@ -61,7 +61,9 @@ REPRO_TOL = 1e-4
 MapSlot = tuple[color_model.PavaMap, Blocks] | None
 E044 = {"B": ("1i200-cmy-r0850-p120-v1@35x24", "E044-B-c3-cmy-r0850-hp-scan.tiff", "E044-B"),
         "A": ("1i300-cmy-r0775x0700-p120-v1@53x37", "E044-A-c2-cmy-r0775x0700-hp-scan.tiff", "E044-A")}
-E044_ROOT = Path("scratch/e044")
+_ROOT: Path = Path(__file__).resolve().parents[2]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / "env/bin/python").exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+E044_ROOT = MAIN / "scratch/e044"
 
 # ---------------------------------------------------------------- the spies
 

@@ -91,7 +91,7 @@ and the string is the AES seed.
 | Cell pitch | named classes c1…c4 or explicit rational n/d inch | free per sheet | format-id |
 | Codec family | k, cmy7, cmy8 (closed enum) | free | format-id |
 | Rungs | k: one rung; cmy8: triplet (r_C,r_M,r_Y); cmy7: baked per generation | any LADDER member; ladder appendable | format-id |
-| Furniture | p ≥ 100: 100 word sites + (p−100) dust/filler | k, cmy8 free; cmy7 baked | format-id + site seed |
+| Pilot density | p ≥ 100: 100 word sites + (p−100) dust/filler | k, cmy8 free; cmy7 baked | format-id + site seed |
 | Generation | v{G} per family, default FROZEN (v1 for every family today) — never "current"; always spelled in the canonical form | append-only semantic bundles | format-id |
 | Tile matrix | any TY×TX ≥ 1×1 within counter space | free (10×10 scraps to A3 fields) | format-id |
 | Engine grid (`--dpi`), paper profile (`--paper`), placement | emission facts | free | **never** |
@@ -161,12 +161,12 @@ ImportErrors enumerate every consumer for the behavior-table rewrite.
 **k(rung, p=100)** — 1 stream `"main"`, W/K alphabet, word states (W,K).
 Extra sites beyond 100 are keystream-known filler cells (placement/
 context evidence). Shortening = p (all mothers n=4096, transmitted =
-4096−p = payload cells); user bits = k_bits − p − 32 (CRC).
+4096−p = data cells); user bits = k_bits − p − 32 (CRC).
 
 **cmy7(p=120, gen=v1)** — 1 stream `"main"`, 7-state pack7 (11 bits / 4
 cells), word states (W,CM), dust from the 20-entry base cycle. The rung
 axis is *coarser by nature*: pack7's FEC is a joint 3-child bank whose
-shortening is baked to the payload cell count, so rung/site variation
+shortening is baked to the data cell count, so rung/site variation
 means a new baked bank = a new **generation**. gen v1 ≙ today's bank
 (r0550 + 2×r0625/677, p120 fixed). A future generation may rebake.
 
@@ -188,7 +188,7 @@ gate on width at all (the grouping is derived where generation and
 planning need it); holo3's identity checks the grouping's feasibility
 after the per-rung floor.
 
-**Furniture bound (k, cmy8):** 100 ≤ p ≤ min_stream(k_bits) − 34 (at
+**Pilot bound (k, cmy8):** 100 ≤ p ≤ min_stream(k_bits) − 34 (at
 least one payload bit + metadata after CRC). Large p (e.g. p300 = 200
 dust sites) is a legitimate design point: more known-content cells for
 cold search, placement-by-context, and smaller recoverable scraps, priced
@@ -206,7 +206,7 @@ p=120)** — 2 streams `hi`/`lo` carrying the two LABEL bits of a
 four-state single-toner alphabet {W, C, M, Y}, per-stream independent
 LDPC at its own rung, pooled fountain always (as cmy8, at n = 2, column
 groups for an uneven pair), word '1' = C / '0' a keyed W or Y, dust by
-the per-tile balance law; the furniture bound is cmy8's.
+the per-tile balance law; the pilot bound is cmy8's.
 
 ## 6. The identity grammar
 
@@ -522,7 +522,7 @@ expressiveness.
    input/display sugar (§16); family ∈ {k, cmy7, cmy8}.
 2. Every rung ∈ LADDER; arity 1 (k), 3-or-contracted-1 (cmy8), 0 (cmy7).
 3. cmy7: p and rungs fixed by generation (v1: p120).
-4. k: p ≥ 100; cmy8: p > 100 (colour furniture includes dust);
+4. k: p ≥ 100; cmy8: p > 100 (colour pilots include dust);
    both ≤ min_stream(k_bits) − 34; p < 100 reserved.
 5. TY, TX ≥ 1; pages × TY × TX ≤ 2¹⁸.
 6. Canonical form at every serialization point; parser normalizes.
@@ -548,7 +548,7 @@ are already on main.
 
 - **P0 — Fossil shim + seed goldens.** New `format/fossils.py` (the
   catalogue above, verbatim strings); a golden test freezing all 14 row
-  seeds + the p100/p120 family seeds as exact bytes; zero behavior
+  seeds + the p100/p120 site seeds as exact bytes; zero behavior
   change. *Exit: goldens green on main; current receiver provably
   untouched.*
 - **P1 — Lattice core.** Pitch registry (rational type), family
@@ -778,6 +778,15 @@ covers src/holo, holo2 and holo3. The public doors are string +
 parameters: holo3 `resolve_format_ref` / `mint_format`; src/holo
 `resolve_format_ref` / `parse_format_id` / `mint` / `make_format`.
 
+**Case (2026-11-02, 3cf7be15).** Both string doors lower-case a
+non-fossil reference before parsing, so a printed margin may spell the
+id in capitals (`C3-K-R0547@35x24`, the stage-4 pages' header) and the
+receiver, the analyzer and the generator read it; the parsed row, display
+id and seed are those of the lower-case spelling. A fossil reference
+(`L:`) stays byte-exact. Every catalogue key is lower-case, so nothing
+that resolved before resolves differently. `parse_format_id` called
+directly is unchanged (lower-case only).
+
 **Also in this amendment.** The *family seed* is renamed the **site
 seed** (`sites_seed`): it is keyed by site count alone and has nothing to
 do with the `Family` enum, which the old name implied. The bytes
@@ -844,13 +853,13 @@ p120 for the record: S = k_bits − p − 33 (2087 / 2407 / 2727 / 3047 /
 3367 for r0550 / r0625 / r0700 / r0775 / r0850). F14 unchanged: nothing
 is printed.
 
-## 18. Amendment — the furniture density axis is emittable and readable (2026-09-16)
+## 18. Amendment — the pilot density axis is emittable and readable (2026-09-16)
 
-Amends §5 (the furniture bound) with a repair, a corollary and a price.
+Amends §5 (the pilot bound) with a repair, a corollary and a price.
 Branch `p-axis`; the design record it was built from is
 docs/P-AXIS-DESIGN.md.
 
-**The ask.** `p` — the cells a tile spends on furniture, 100 indexed
+**The ask.** `p` — the cells a tile spends on pilots, 100 indexed
 word sites plus `p − 100` known-content cells — is an axis of every
 identity this grammar mints, and §5 already called large `p` a
 legitimate design point: more known cells for cold search and
@@ -877,8 +886,8 @@ its addressing reference over a mask carrying 12,000 of a p300 page's
 
 **The mechanism.** Both derivations now take the count from the object
 that already carries it — `row.n_dust` in the receiver,
-`spec.n_dust` in the writer, with the writer's payload cells derived as
-the complement of the furniture it just drew, as the receiver's
+`spec.n_dust` in the writer, with the writer's data cells derived as
+the complement of the pilots it just drew, as the receiver's
 `payload_flat` already was. Ten lines in two function bodies. Neither
 copy of `pilots.py` was touched, and after the change their
 `color_site_cells_yx` and `color_payload_cell_indices` have no
@@ -931,9 +940,9 @@ every plane, never a page whose problem is per-plane asymmetry (that is
 the column-group pool's case, §17).
 
 **p101–119 is lawful and is NOT refused.** The precise rule is §11.4 —
-`k: p >= 100; cmy8: p > 100` (colour furniture includes dust), both
+`k: p >= 100; cmy8: p > 100` (colour pilots include dust), both
 `<= min_stream(k_bits) - 34`, `p < 100` reserved — which §5 states as
-the furniture bound. Measured on this tree, `c2-cmy8-r0550` admits `p`
+the pilot bound. Measured on this tree, `c2-cmy8-r0550` admits `p`
 in **[101, 2206], contiguous** (2,106 values, no gaps), and p100 is
 refused for want of dust. The band below p120 is inside that and now
 works with no code of its own, which is the ruling (2026-09-16): a
@@ -985,16 +994,16 @@ decoded blind and closed byte-exact
 p101–119 is lawful, not qualified.
 
 Three exposures are OPEN and none of them is closed by this amendment.
-(1) The receiver's gate constants were written for p120 furniture error
+(1) The receiver's gate constants were written for p120 pilot error
 rates and have NOT been re-derived. The support floor
 (`place.BER_ENVELOPE`) is not a bar but the error the floor's formula
-assumes, and under a dead plane the pooled furniture error is
+assumes, and under a dead plane the pooled pilot error is
 `(1/3)·n_dust/p` — so above p ~ 132 the assumption is false and the
 floor errs toward FALSE ACCEPT, the design record sizing it 2.5× too
-small at p300. Anything that admits on furniture at high `p` is
+small at p300. Anything that admits on pilots at high `p` is
 unguarded until that is re-derived. (2) docs/DESIGN.md R3 concedes ONE
 measured structure: "a hidden 2.5%-density site pattern" (DESIGN.md
-:164). p300 furniture is 300 of 4,096 cells = 7.3%, three times the
+:164). p300's pilots are 300 of 4,096 cells = 7.3%, three times the
 conceded density — a DESIGN.md amendment is owed before a high-`p` row
 is printed, not after. (3) The column-grouped RECEIVE path at `p != 120`
 is UNEXERCISED: the uneven triplet at p300 is verified writer-side only
@@ -1078,7 +1087,7 @@ tests/holo/test_lattice.py and test_cmy_vectors.py):
 `c2-cmy-r0700x0700@53x37` parses to the contracted canonical
 `1i300-cmy-r0700-p120-v1@53x37`.
 
-**Furniture.** The sites are p's lattice (`holo/v1/sites/p{p}`, §5): a
+**Pilots.** The sites are p's lattice (`holo/v1/sites/p{p}`, §5): a
 p120 cmy row shares every printed colour sheet's site positions and
 inherits none of their values or contrast; any other p inherits nothing
 (§18). The word is the K word (BCH, the `PLANE_K` scramble), rendered by

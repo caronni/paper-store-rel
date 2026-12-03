@@ -3,10 +3,10 @@
 The synthetic half builds a ledger by hand around a real format row, so
 the certificate comparison, the per-rung bits-wrong columns (read out of
 the packed hard vectors the ledger now carries) and the WRONG report can
-be exercised with no run dir and no pixels.  The sheet-I half runs the
-whole command against a three-row ledger over a volume emitted at test
-time (2026-10-09; it was sheet I's `I-resume3` ledger and payload under
-scratch/), and then against a payload with one byte flipped — which is
+be exercised with no run dir and no pixels.  The emitted-volume half
+(F1) runs the whole command against a three-row ledger over a volume
+emitted at test time (2026-10-09; it was sheet I's `I-resume3` ledger and
+payload under scratch/), and then against a payload with one byte flipped — which is
 what replaced the oracle-permutation control: the blind columns come
 straight off the ledger and do not move, the oracle columns do.
 """
@@ -88,12 +88,12 @@ def test_the_ledgers_are_streamed_not_materialised(tmp_path, monkeypatch):
 
     `read_headers` reads one line per file and the row loop goes
     through `ledger.iter_rows_latest`, so nothing ever holds a whole
-    ledger.  The grep says the call is written; the spy below says a
-    scoring run actually went through it (2026-09-20).
+    ledger.  The spy below says a scoring run actually went through it
+    (2026-09-20); the grep says the 26 GB call is not written beside it,
+    which no spy of `iter_rows` can see.
     """
     import inspect
     source = inspect.getsource(score_mod)
-    assert "ledger_mod.iter_rows" in source
     assert "ledger_mod.read_rows" not in source   # the 26 GB call
 
     frame = syn.build_frame()
@@ -386,6 +386,7 @@ def test_a_flipped_byte_is_reported_wrong_and_the_cli_exits_2(tmp_path):
     """
     from analyzer import cli
     from analyzer import truth as truth_mod
+    from analyzer.commands import EXIT_WRONG
     volume = emitted_volume()
     ledger = _emitted_ledger(tmp_path)
     corrupt = _flipped_payload(tmp_path, 1000, 0xFF)
@@ -402,7 +403,7 @@ def test_a_flipped_byte_is_reported_wrong_and_the_cli_exits_2(tmp_path):
                      "--out", str(tmp_path / "good")]) == 0
     assert cli.main(["score", "--ledger", str(ledger),
                      "--payload", str(corrupt),
-                     "--out", str(tmp_path / "bad")]) == cli.EXIT_WRONG
+                     "--out", str(tmp_path / "bad")]) == EXIT_WRONG
     good = _score_header(tmp_path / "good")
     bad = _score_header(tmp_path / "bad")
     assert bad["n_wrong"] == len(reached) and good["n_wrong"] == 0

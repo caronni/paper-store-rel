@@ -1,7 +1,7 @@
 # Printer discovery and calibration workflow
 
 This instrument measures one exact printer, driver/path, media, request
-footing, and scanner mode. It does not discover every hidden printer mode,
+configuration, and scanner mode. It does not discover every hidden printer mode,
 and it does not produce a production format profile by itself.
 Here, `discover` means printer/scanner channel metrology, not receiver format
 discovery.
@@ -44,7 +44,7 @@ Use a new output directory for every bundle:
 
 The output contains separate one-page B/W and color PostScript jobs, a
 manifest for each page, and a bundle manifest. The default jobs omit
-`/HWResolution`; this is the printer path's default-rendering footing.
+`/HWResolution`; this is the printer path's default-rendering configuration.
 
 Print each PostScript file as a one-page job through the path being measured.
 Disable application-side “fit to page” or scaling. Record printer, driver or
@@ -89,7 +89,7 @@ decoded raster would exceed 256 MiB is refused instead of being expanded
 into RAM.
 Disable automatic crop, geometric correction, sharpening, despeckle, and
 adaptive contrast. Those settings may be measured later as their own scanner
-footings.
+configurations.
 
 **Inset the page ~5 mm from the platen origin on both axes** (028.2
 protocol): all four physical paper edges then land in-frame with visible
@@ -99,9 +99,9 @@ placement, and keeps the smallest edge probes observable. A page placed
 flush loses its origin-side edges to the frame boundary.
 
 A rescanned same physical sheet permits a manual scanner comparison: analyze
-it under a separate scanner footing and compare capture, geometry,
+it under a separate scanner configuration and compare capture, geometry,
 quiet-zone, tone, and candidate fields. The tool intentionally does not merge
-different scanner footings. A newly printed sheet mixes printer and scanner
+different scanner configurations. A newly printed sheet mixes printer and scanner
 variation.
 
 ## 4. Analyze each scan
@@ -148,7 +148,7 @@ stays the evidence record; the block is derived and never authoritative.
 
 The main result is `summary.dpi_and_cells.grids`: for every authored grid it
 lists the smallest provisionally usable tested cell by alphabet. The
-`highest_useful_authored_grid_dpi` is local to this evidence footing and is
+`highest_useful_authored_grid_dpi` is local to this evidence basis and is
 not a claim about manufacturer-native resolution. Also inspect:
 
 - `equal_physical_pitch_controls` before crediting a higher authored grid
@@ -187,7 +187,7 @@ report:
   --copy-index 1
 ```
 
-The request footing must match the discovery report. Calibration gives every
+The request configuration must match the discovery report. Calibration gives every
 candidate six position-balanced fields with a fresh copy seed. Edge canaries
 use the selected smallest- and largest-pitch candidates. Emit later copies
 with new copy indices.
@@ -206,7 +206,7 @@ reports:
 The combined result uses the worst position within each copy and the worst
 copy, including the worst 4.7 mm window's Wilson upper bound. Combination
 requires at least two different copy indices, the same
-printer/path/media/scanner/mode and scanner-DPI footing, and a declared print
+printer/path/media/scanner/mode and scanner-DPI configuration, and a declared print
 session on every report. It also requires the same stable HCAL-R1
 device-footing digest; the impression nonce is excluded so separately printed
 copies can combine. `source_evidence` binds each copy index to the exact
@@ -214,7 +214,7 @@ analysis-report digest, capture SHA-256, layout digest, and page-plan digest,
 so the combined result remains auditable. Promotion into a production device
 registry is a separate reviewed action.
 
-## 6. Optional requested-resolution footings
+## 6. Optional requested-resolution configurations
 
 Only after the default pair, emit a separate bundle such as:
 
@@ -225,8 +225,8 @@ Only after the default pair, emit a separate bundle such as:
 
 This asks the PostScript device for that resolution under `stopped`; it does
 not prove the request was honored. Never merge its results with `default`,
-another request value, another print path, or another media footing.
-When emitting calibration from this footing, repeat `--request 1200`.
+another request value, another print path, or another media configuration.
+When emitting calibration from this configuration, repeat `--request 1200`.
 
 The tool does not perform E007/DISC-1-style trial enumeration inside the
 science job. If several requested modes matter, emit, print, scan, and analyze

@@ -13,6 +13,12 @@ FIXTURE_CACHE_ENV = "HOLO3_FIXTURE_CACHE"
 WORKTREE_ROOT = Path(__file__).resolve().parents[4]   # src/holo/receiver/tests/
 TESTS_DIR = Path(__file__).resolve().parent
 HOLO3_ROOT = TESTS_DIR.parent
+#: The sawtooth tool's tests, in the receiver lane since 2026-11-27 (the
+#: owner's ruling): `env/bin/python -m pytest src/holo -q` runs this tree and
+#: TESTS_DIR, the only test trees under src/holo, and the gates that sweep
+#: the lane's test trees read both.
+SAWTOOTH_TESTS_DIR = HOLO3_ROOT.parent / "sawtooth" / "tests"
+LANE_TEST_DIRS = (TESTS_DIR, SAWTOOTH_TESTS_DIR)
 
 _FALSE = ("", "0", "false", "False", "no", "off")
 
@@ -59,10 +65,16 @@ def source_files(root: Path,
     for path in root.rglob(f"*{suffix}"):
         if not path.is_file():
             continue
-        if any(part in exclude_dirs for part in path.parts):
+        if any(part in exclude_dirs for part in path.relative_to(root).parts):
             continue
         found.append(path)
     return tuple(sorted(found))
+
+
+def lane_test_files() -> tuple[Path, ...]:
+    """Every source file of the receiver lane's two test trees."""
+    return tuple(path for directory in LANE_TEST_DIRS
+                 for path in source_files(directory))
 
 
 def assert_golden(name: str, actual: object, expected: object) -> None:

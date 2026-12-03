@@ -20,7 +20,7 @@ from fractions import Fraction
 import numpy as np
 
 from .. import data
-from ..lib import geometry
+from ..lib import geometry, page_map
 from ..lib.decimate import as_fraction
 from . import pose, words
 
@@ -132,7 +132,9 @@ REGIONAL_SEED: str = "regional-affine"
 TRIED_COLD: str = "cold-page"
 
 #: v1's order, kept, and since 2026-09-21 this set is the WHOLE of it
-#: that a fold decides: a window whose own fit refused, and one whose
+#: that a fold decides: a window whose own fit refused (`pose_refused`;
+#: `terms_refused` where its lines or joints could not be applied to the
+#: fitted pose, the same refusal by another name), and one whose
 #: straddle audit refused an address it had already accepted, ARM the
 #: rung and quarter with rungs still on the ladder.  Every other
 #: refusal reaches the same rung the LAZY way -- through a spent
@@ -142,7 +144,7 @@ TRIED_COLD: str = "cold-page"
 #: reaches the rung lazily.  `stage_of` is the law; there is no second
 #: predicate to keep in step with it.
 SUBDIVISION_DIRECT: frozenset[str] = frozenset(
-    {"pose_refused", "straddle_audit_refused"})
+    {"pose_refused", "terms_refused", "straddle_audit_refused"})
 #: The `subdivide` rung's own outcome -- the parent is quartered.  It
 #: is not a pass verdict: no pixels were read.
 OUTCOME_SUBDIVIDED: str = "subdivided"
@@ -242,12 +244,14 @@ def cold_flavour_pages(page_domain: tuple[int, ...], flavour: str,
     return tuple(page for page in page_domain if page not in live_pages)
 
 
+#: `scale` is the level's own, exact (`data.Level.scale`): native pixels
+#: per level pixel, not a whole number at a level such as 3/2 or 27/20.
 @dataclass(frozen=True)
 class RegionFrame:
     capture_id: str
     level_index: int
     region_index: int
-    scale: int
+    scale: Fraction
     origin_native_yx: tuple[int, int]
     origin_level_yx: tuple[int, int]
     pitch_native_px: float
@@ -282,7 +286,7 @@ def region_frame(region: data.Region, level: data.Level,
                  pitch_in: Fraction, dpi: float,
                  backing: float) -> RegionFrame | None:
     pitch_native = as_fraction(dpi) * pitch_in
-    scale = int(level.scale)
+    scale = level.scale
     pitch_level = pitch_native / scale
     rows = max(1, int(Fraction(region.extent_px[0]) / pitch_native))
     cols = max(1, int(Fraction(region.extent_px[1]) / pitch_native))
@@ -296,8 +300,9 @@ def region_frame(region: data.Region, level: data.Level,
         region_index=region.region_index,
         scale=scale,
         origin_native_yx=origin_native,
-        origin_level_yx=(origin_native[0] // scale,
-                         origin_native[1] // scale),
+        origin_level_yx=(
+            geometry.level_pixel_containing(origin_native[0], scale),
+            geometry.level_pixel_containing(origin_native[1], scale)),
         pitch_native_px=float(pitch_native),
         pitch_level_px=float(pitch_level),
         shape_cells=(rows, cols),
@@ -397,25 +402,6 @@ def child_windows(frame: RegionFrame, window: data.Window,
     return tuple(out)
 
 
-# THE HALF-CELL CONVENTION: these affines map page-cell EDGES to
-# native pixels (v1 mapped cell centres), which is what the
-# -linear @ (0.5, 0.5) term is for -- dropping it is a silent
-# half-cell error everywhere downstream.  Rescale via exact Fraction.
-def page_affine_terms(jacobian: np.ndarray,
-                      origin_level_yx: tuple[float, float],
-                      patch_shape_yx: tuple[int, int], rot_k: int,
-                      page_origin_yx: tuple[int, int],
-                      scale: int) -> tuple[float, ...]:
-    rotation, translation = pose.rotation_affine(rot_k, patch_shape_yx)
-    linear = jacobian @ rotation.T
-    shift = translation + np.asarray(page_origin_yx, np.float64)
-    offset = (np.asarray(origin_level_yx, np.float64) - linear @ shift
-              - linear @ np.full(2, 0.5))
-    terms = (float(linear[0, 0]), float(linear[0, 1]), float(offset[0]),
-             float(linear[1, 0]), float(linear[1, 1]), float(offset[1]))
-    return geometry.compose_to_native(terms, Fraction(scale))
-
-
 # rot_k is RECOVERED, not carried: the four candidates are 90 apart,
 # so the argmin is exact and a wrong pick simply fails the gates.
 # The origin rounds half-to-even on purpose -- rot90 transport lands
@@ -425,12 +411,12 @@ def predict_from_page_affine(
     target_jacobian: np.ndarray,
     target_origin_level_yx: tuple[float, float],
     target_shape_yx: tuple[int, int],
-    scale: int,
+    scale: Fraction,
 ) -> tuple[int, tuple[int, int]]:
-    affine = geometry.compose_from_native(page_affine, Fraction(scale))
+    affine = geometry.compose_from_native(page_affine, scale)
     matrix = geometry.affine_matrix(affine)
     page_jacobian = matrix[:, :2]
-    rotations = [pose.rotation_affine(rot_k, target_shape_yx)
+    rotations = [geometry.rotation_affine(rot_k, target_shape_yx)
                  for rot_k in range(4)]
     rot_k = min(range(4), key=lambda k: float(np.linalg.norm(
         target_jacobian @ rotations[k][0].T - page_jacobian)))
@@ -502,7 +488,9 @@ def consult_seeds(extent_cells: tuple[int, int, int, int],
 # ONE page per fit, and one pose per anchor: poses of different pages
 # pool into a correspondence that exists nowhere, and a revised
 # anchor that contributed its four corners twice double-weighted
-# itself in the least squares (07-placement.md:540-542).
+# itself in the least squares (07-placement.md:540-542).  Each anchor
+# gives the centres of its extent's four corner region cells, as native
+# pixels by centre (`page_map.region_to_native`), and their page cells.
 def regional_seed(frame: RegionFrame, anchors: tuple[AnchorPose, ...],
                   page_domain: tuple[int, ...]) -> Seed | None:
     by_page: dict[int, list[np.ndarray]] = {}
@@ -510,20 +498,14 @@ def regional_seed(frame: RegionFrame, anchors: tuple[AnchorPose, ...],
         if anchor.page not in page_domain:
             continue
         cy0, cx0, cy1, cx1 = anchor.extent_cells
-        pitch = frame.pitch_native_px
-        corners_y = np.asarray(
-            [frame.origin_native_yx[0] + pitch * (cy0 + 0.5),
-             frame.origin_native_yx[0] + pitch * (cy1 - 1 + 0.5)],
-            np.float64)
-        corners_x = np.asarray(
-            [frame.origin_native_yx[1] + pitch * (cx0 + 0.5),
-             frame.origin_native_yx[1] + pitch * (cx1 - 1 + 0.5)],
-            np.float64)
+        corners_y, corners_x = page_map.region_to_native(
+            frame.origin_native_yx, frame.pitch_native_px,
+            np.asarray([cy0 + 0.5, cy1 - 1 + 0.5], np.float64),
+            np.asarray([cx0 + 0.5, cx1 - 1 + 0.5], np.float64))
         native_y = np.repeat(corners_y, 2)
         native_x = np.tile(corners_x, 2)
-        page_y, page_x = geometry.apply_affine(
-            geometry.invert_affine(anchor.native_affine),
-            native_y, native_x)
+        page_y, page_x = page_map.to_page_cells(anchor.native_affine,
+                                                native_y, native_x)
         by_page.setdefault(int(anchor.page), []).append(
             np.stack([page_y, page_x, native_y, native_x], axis=1))
     if not by_page:

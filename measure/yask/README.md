@@ -88,7 +88,7 @@ The one thing that must not be fudged, so it is stated flatly.
 |---|---|---|
 | poses, page, addresses | the production harvest's own committed poses | yes — ordinary receiver knowledge |
 | C and M cell values | the emitted payload, **only at addresses production certified** | yes in substance: those are the bits that run's own certificates hold |
-| yellow labels for calibration | format truth — 100 word sites (yellow-blank) and 20 dust sites per tile — plus payload cells of Y-certified neighbours | yes |
+| yellow labels for calibration | format truth — 100 word sites (yellow-blank) and 20 dust sites per tile — plus data cells of Y-certified neighbours | yes |
 | the emitted CELL FIELD | d', cell error rate, and the X1 oracle arm | **NO — measurement only**, never on a path that can mint a certificate |
 
 Yellow never self-addresses, and that is format law, not an accident:
@@ -168,8 +168,8 @@ Library calls into unchanged holo3:
 One thing genuinely differs from a K page, and it is a format fact:
 **which cells carry labels.** On a K page the 100 word sites per tile
 are a BCH codeword under a keystream scramble — about half ones. On the
-yellow plane they are all zeros, so the only yellow marks in the
-furniture are the 20 dust sites, cycling {1, 2, 4, 5, 6, 7}. This is
+yellow plane they are all zeros, so the only yellow marks among the
+pilots are the 20 dust sites, cycling {1, 2, 4, 5, 6, 7}. This is
 the lead's "fill back tile addresses according to dust locations", and
 sections 4.2 and 4.3 are what it turned out to be good for — and what
 it turned out not to be enough for.
@@ -426,7 +426,7 @@ crop's re-derivation of them.
    certificates. That is the part most worth carrying over, and it
    belongs in that line, not in a new one.
 2. **A per-plane spectral head.** The production colour lane fits an
-   8-state QDA over (R, G, B) on furniture plus tiles certified in
+   8-state QDA over (R, G, B) on pilot sites plus tiles certified in
    **all three** streams. In a failing band no tile is certified in all
    three, so a tile with C and M certified contributes **nothing** to
    the head today — `build_window_rows` requires `known.all(axis=1)`.

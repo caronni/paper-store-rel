@@ -34,6 +34,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 R2R = os.path.dirname(HERE)
@@ -43,7 +44,7 @@ sys.path.insert(0, DIET)
 import w4_sets as ws          # noqa: E402  (its F, SETS, P2 point at build/w4: the frozen captures)
 import w4_harness as wh       # noqa: E402
 import w4_ladder as wl        # noqa: E402
-import make_typed             # noqa: E402  (loader/make_typed.py, via w4_harness's sys.path)
+import make_typed_v3 as make_typed   # noqa: E402  (loader/make_typed_v3.py, via w4_harness's sys.path)
 
 OUT = os.path.join(ROOT, 'build', 'changeset')
 GRIDS = os.path.join(OUT, 'grids')
@@ -51,7 +52,9 @@ os.makedirs(GRIDS, exist_ok=True)
 wh.OUT = OUT                  # ws.verdict_i reads slots-NAME.json from here
 PY = wh.PY
 G2P = os.path.join(R2R, 'grid_to_pgm.py')
-PHOTOS = 'scratch/typed'
+_ROOT: Path = Path(__file__).resolve().parents[3]
+MAIN: Path = next((d for d in (_ROOT, *_ROOT.parents) if (d / 'env/bin/python').exists()), _ROOT)  # the main checkout, bootstrap/env.py's rule
+PHOTOS = str(MAIN / 'scratch/typed')
 PHOTO_N2, PHOTO_B2 = 50533, 327353449
 PHOTO_ORDERS = ((1, 2, 3), (1, 2, 4))
 # The slot pass's names for the reader's globals; --names FILE (a JSON object

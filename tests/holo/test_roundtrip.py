@@ -15,6 +15,7 @@ from holo.core import fountain, keystream
 from holo.core.ldpc import tile as ldpc_tile
 from holo.format import envelope, metadata, pilots
 from holo.format.fossils import resolve_fossil_spec
+from holo.format.resolve import resolve_format_ref
 from holo.gen import compose, emit, plan
 
 ROW = resolve_fossil_spec("c3-r0550@2240x1536")
@@ -140,33 +141,49 @@ def test_roundtrip_byte_exact(first_page):
     _fountain_close(symbols, md, vplan.symbol_bits, ROW, 0.30, PAYLOAD)
 
 
+# The two decodes below run on 7x7 v2 rows since 2026-11-24 (SUITE-AUDIT-
+# 2026-11 section 8, H3 rows 18 and 19): a v2 FormatSpec carries every
+# attribute reference_decode_page reads, so two 840-tile pages and a
+# 1,872-tile c2 page were decode cost without a law of their own. The c2
+# r0700 fossil keeps its compose golden.
 def test_multipage_roundtrip_byte_exact():
     """Pages >= 1: page-keyed scramble, page-offset counters, metadata
     equations across pages, fountain spanning the page boundary."""
-    payload = hashlib.sha256(b"holo-multipage").digest() * 7000  # 224,000 B
-    vplan, pages = _compose_pages(ROW, payload, 0.55, pages=(0, 1))
-    # source symbols SPAN the page boundary (K=851 > 840 tiles/page)
-    assert vplan.n_pages == 2 and vplan.k_total > ROW.tiles_per_page
+    row = resolve_format_ref("c3-k-r0550@7x7")
+    payload = hashlib.sha256(b"holo-multipage").digest() * 450  # 14,400 B
+    vplan, pages = _compose_pages(row, payload, 0.75, pages=(0, 1))
+    # source symbols SPAN the page boundary (K=55 > 49 tiles/page)
+    assert vplan.n_pages == 2 and vplan.k_total > row.tiles_per_page
     observations = None
     symbols: dict[int, np.ndarray] = {}
     for page, cells in pages.items():
         n_ok, observations, syms = reference_decode_page(
-            cells, ROW, page=page, observations=observations)
-        assert n_ok == ROW.tiles_per_page
+            cells, row, page=page, observations=observations)
+        assert n_ok == row.tiles_per_page
         symbols.update(syms)
     md = metadata.decode_metadata(observations)
     assert md.ok and md.version == 0 and md.k == vplan.k_total
-    _fountain_close(symbols, md, vplan.symbol_bits, ROW, 0.15, payload)
+    _fountain_close(symbols, md, vplan.symbol_bits, row, 0.15, payload)
 
 
-def test_c2_r0700_roundtrip_byte_exact():
-    """The c2 geometry (52x36 tiles) + the r0700 rung through the whole
-    stack — the 'max' profile's row."""
+def test_c2_r0700_compose_golden():
+    """The c2 geometry (52x36 tiles) + the r0700 rung composed — the 'max'
+    profile's row."""
     row = resolve_fossil_spec("c2-r0700@3328x2304")
     payload = hashlib.sha256(b"holo-c2").digest() * 320  # 10,240 bytes
-    vplan, pages = _compose_pages(row, payload, 0.75, pages=(0,))
+    _, pages = _compose_pages(row, payload, 0.75, pages=(0,))
     digest = hashlib.sha256(np.packbits(pages[0]).tobytes()).hexdigest()
     assert digest == GOLDEN_C2_R0700_PAGE0, "format fork"
+
+
+def test_r0700_roundtrip_byte_exact():
+    """The r0700 rung through the whole stack: the module's only r0700
+    tile decode (test_holo_ldpc.py fixes r0550)."""
+    row = resolve_format_ref("c2-k-r0700@7x7")
+    assert row.rate_id == "r0700"
+    payload = hashlib.sha256(b"holo-c2").digest() * 160  # 5,120 bytes
+    vplan, pages = _compose_pages(row, payload, 0.75, pages=(0,))
+    assert vplan.n_pages == 1
     n_ok, observations, symbols = reference_decode_page(pages[0], row)
     assert n_ok == row.tiles_per_page
     md = metadata.decode_metadata(observations)

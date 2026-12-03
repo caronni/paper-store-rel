@@ -22,7 +22,7 @@ project (this is project 3 in a series of explorations starting summer
 ## Models and agent tools used
 
 - Claude Opus 4.6+, 5.5, the workhorses.
-- Claude Fable 5, 5.1, design, orchestration.
+- Claude Fable 5+, design, orchestration.
 - Claude Mythos: A tiny bit, for crypto/coding related work.
 - ChatGPT 4o, 5.5+, 5.6, 6, 6.1 Sol/Astra. Mostly reviews.
 - Grok 4.6+, mostly ideation / lateral thinking.

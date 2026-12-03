@@ -1,0 +1,13 @@
+# Provenance of the run this measurement reads (the owner's machine 5, its checkout <repo>, 2026-11-22 00:09:46 to 00:43:15 local)
+# path on that machine	bytes	sha256
+scratch/switch-e042-sheetI-run.7770/argv	372	20fea0f5422d6d2d2383f23069ef02a44c2623b28d2f15c98cae68a719c40a84
+scratch/switch-e042-sheetI-run.7770/tree	83	5e603e904c715afa89fb44f28d0ad50bed9938ab69c6356e1efa14b381923309
+scratch/switch-e042-sheetI-run.7770/report.json	16850	4db0250727d8efb066eefcdefe41d55deb336c2d8ed00fcc6ff8db0771ef3275
+scratch/switch-e042-sheetI-run.7770/events.jsonl	86765843	36afa7b73bb0b526512c1a5c2a2978a5e82342f58743760b5b3f4c9684d1da5d
+scratch/switch-e042-sheetI-run.7770/facts.npz	186088343	1c3d6f4b5708da1b5d76d5df947d56dd302e17c90f38bc59f30f155e5fb2f6ae
+scratch/switch-e042-sheetI-payload.bin	1973446	0d248fb3404083ad2e67f3830d2190fb3ca6d24f3ae9c31e0c1681996ac3c2fd
+scratch/switch-e042-sheetI.log	2718	97c5ad229306344bb10a93341e483175d6691ab3ca4ed19695ed0ad09100b1c1
+scratch/e042-canon-i-6.10-2400-a.tiff	1718864112	(not hashed here; experiments/042-altalink-cell-encodings.md:362-365 records the shas)
+scratch/e042-canon-i-6.10-2400-b.tiff	1718864112	(not hashed here; experiments/042-altalink-cell-encodings.md:362-365 records the shas)
+scratch/e042-canon-i-6.10-2400-c.tiff	1718864112	(not hashed here; experiments/042-altalink-cell-encodings.md:362-365 records the shas)
+scratch/e042-canon-i-6.10-2400-d.tiff	1718864112	(not hashed here; experiments/042-altalink-cell-encodings.md:362-365 records the shas)
